@@ -1,35 +1,81 @@
 openapi: 3.0.4
 info:
   title: Centralizuota pardavimų sistema
-  version: 1.0.0
+  version: 1.0.1
 tags:
-  - name: tables
+  - name: spots
   - name: reservations
   - name: orders
   - name: orderItems
   - name: menuItems
-  - name: reports
-  - name: user
-    description: Operations about user
+  - name: employee
+  - name: payments
+  - name: discounts
+    
 paths:
-  /tables:
+  /spots:
     get:
       tags:
-        - tables
-      summary: Get all tables
-      description: Get list of all tables
-      operationId: get_collectionTables
+        - spots
+      summary: Get all spots
+      description: Get list of all spots
+      operationId: get_collectionSpots
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          default: 1
+        description: Page number for pagination
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          default: 20
+        description: Number of items per page
+      - in: query
+        name: sortBy
+        schema:
+          type: string
+          enum: [name, capacity]
+        description: Field to sort by
+      - in: query
+        name: sortDirection
+        schema:
+          type: string
+          enum: [asc, desc]
+        description: Sort direction
+      - in: query
+        name: filterByName
+        schema:
+          type: string
+        description: Filter spots by name
       responses:
         '200':
           description: Successful operation
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Table.jsonId'
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Spot.jsonId'
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 20
+                  total:
+                    type: integer
+                    example: 240
+                  totalPages:
+                    type: integer
+                    example: 12
         '404':
-          description: Tables not found
+          description: Spots not found
         default:
           description: Unexpected error
           content:
@@ -38,24 +84,24 @@ paths:
                 $ref: "#/components/schemas/Error"
     post:
       tags:
-        - tables
-      summary: Add table
-      description: Add new table
-      operationId: createTable
+        - spots
+      summary: Add spot
+      description: Add new spot
+      operationId: createSpot
       requestBody:
         description: Create a new reservation in restaurant
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Table'
+              $ref: '#/components/schemas/Spot'
         required: true
       responses:
         '201':
-          description: Successfully created new table
+          description: Successfully created new spot
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Table.jsonId'
+                $ref: '#/components/schemas/Spot.jsonId'
         '400':
           description: Invalid input
         default:
@@ -65,17 +111,17 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
                 
-  /tables/{tableId}:
+  /spots/{spotId}:
     get:
       tags:
-        - tables
-      summary: Get table by id
-      description: Returns a single table
-      operationId: getTableById
+        - spots
+      summary: Get spot by id
+      description: Returns a single spot
+      operationId: getspotById
       parameters:
-        - name: tableId
+        - name: spotId
           in: path
-          description: ID of table to return
+          description: ID of spot to return
           required: true
           schema:
             type: integer
@@ -86,11 +132,11 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Table.jsonId'
+                $ref: '#/components/schemas/Spot.jsonId'
         '400':
           description: Invalid input
         '404':
-          description: Table not found
+          description: Spot not found
         default:
           description: Unexpected error
           content:
@@ -99,36 +145,36 @@ paths:
                 $ref: "#/components/schemas/Error"  
     patch:
       tags:
-        - tables
-      summary:  Modify table
-      description: Modify table
-      operationId: modifyTable
+        - spots
+      summary:  Modify spot
+      description: Modify spot
+      operationId: modifySpot
       parameters:
-        - name: tableId
+        - name: spotId
           in: path
-          description: ID of table to modify
+          description: ID of spot to modify
           required: true
           schema:
             type: integer
             format: int64
       requestBody:
-        description: Modify table in restaurant
+        description: Modify spot in restaurant
         content:
           application/merge-patch+json:
             schema:
-              $ref: '#/components/schemas/Table'
+              $ref: '#/components/schemas/Spot'
         required: true
       responses:
         '201':
-          description: Successfully modified table
+          description: Successfully modified spot
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Table.jsonId'
+                $ref: '#/components/schemas/Spot.jsonId'
         '400':
           description: Invalid input
         '404':
-          description: Table not found
+          description: Spot not found
         default:
           description: Unexpected error
           content:
@@ -137,25 +183,25 @@ paths:
                 $ref: "#/components/schemas/Error"
     delete:
       tags:
-        - tables
-      summary:  Delete table
-      description: Delete table
-      operationId: deleteTable
+        - spots
+      summary:  Delete spot
+      description: Delete spot
+      operationId: deleteSpot
       parameters:
-        - name: tableId
+        - name: spotId
           in: path
-          description: ID of table to delete
+          description: ID of spot to delete
           required: true
           schema:
             type: integer
             format: int64
       responses:
         '200':
-          description: Successfully deleted table
+          description: Successfully deleted spot
         '400':
           description: Invalid input
         '404':
-          description: Table not found
+          description: Spot not found
         default:
           description: Unexpected error
           content:
@@ -170,15 +216,70 @@ paths:
       summary: Get all reservations
       description: Returns a list of reservations
       operationId: get_collectionReservations
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          default: 1
+        description: Page number for pagination
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          default: 20
+        description: Number of items per page
+      - in: query
+        name: sortBy
+        schema:
+          type: string
+          enum: [startTime, endTime, createdBy]
+        description: Field to sort by
+      - in: query
+        name: sortDirection
+        schema:
+          type: string
+          enum: [asc, desc]
+      - in: query
+        name: filterByName
+        schema:
+          type: string
+        description: Filter reservations by customer name
+      - in: query
+        name: filterByPhone
+        schema:
+          type: string
+        description: Filter reservastions by customer phone
+      - in: query
+        name: filterByStartTime
+        schema:
+          type: string
+          format: date-time
+        description: Filter reservation by start time
       responses:
         '200':
           description: Successful operation
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Reservation'
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Reservation.jsonId'
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 20
+                  total:
+                    type: integer
+                    example: 240
+                  totalPages:
+                    type: integer
+                    example: 12
         '404':
           description: Reservations not found
         default:
@@ -313,17 +414,17 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
       
-  /reservations/{tableId}:
+  /reservations/{spotId}:
     get:
       tags:
         - reservations
-      summary: Get reservation by table id
+      summary: Get reservation by spot id
       description: Returns a single reservation
-      operationId: getReservationByTableId
+      operationId: getReservationBySpotId
       parameters:
-        - name: tableId
+        - name: spotId
           in: path
-          description: ID of table associated with reservation to return
+          description: ID of spot associated with reservation to return
           required: true
           schema:
             type: integer
@@ -352,15 +453,60 @@ paths:
       summary: Get all orders
       description: Get a list of orders
       operationId: get_collectionOrders
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          default: 1
+        description: Page number for pagination
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          default: 20
+        description: Number of items per page
+      - in: query
+        name: sortBy
+        schema:
+          type: string
+          enum: [subTotal, discount, tax, total, createdBy, updatedAt, status]
+        description: Field to sort by
+      - in: query
+        name: sortDirection
+        schema:
+          type: string
+          enum: [asc, desc]
+      - in: query
+        name: filterByStatus
+        schema:
+          type: string
+          enum: [Draft, Placed, Paid, Cancelled]
+        description: Filter orders by status
       responses:
         '200':
           description: Successful operation
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Order.jsonId'
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Order.jsonId'
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 20
+                  total:
+                    type: integer
+                    example: 240
+                  totalPages:
+                    type: integer
+                    example: 12
         '404':
           description: Orders not found
         default:
@@ -503,15 +649,54 @@ paths:
       summary: Get all order items
       description: Get a list of order items
       operationId: get_collectionOrderItems
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          default: 1
+        description: Page number for pagination
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          default: 20
+        description: Number of items per page
+      - in: query
+        name: sortBy
+        schema:
+          type: string
+          enum: [quantity, price]
+        description: Field to sort by
+      - in: query
+        name: sortDirection
+        schema:
+          type: string
+          enum: [asc, desc]
       responses:
         '200':
           description: Successful operation
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/OrderItem.jsonId'
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OrderItem.jsonId'
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 20
+                  total:
+                    type: integer
+                    example: 240
+                  totalPages:
+                    type: integer
+                    example: 12
         '404':
           description: Order items not found
         default:
@@ -654,15 +839,63 @@ paths:
       summary: Get all menu items
       description: Get a list of menu items
       operationId: get_collectionMenuItems
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          default: 1
+        description: Page number for pagination
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          default: 20
+        description: Number of items per page
+      - in: query
+        name: sortBy
+        schema:
+          type: string
+          enum: [name, price, tags, available]
+        description: Field to sort by
+      - in: query
+        name: sortDirection
+        schema:
+          type: string
+          enum: [asc, desc]
+      - in: query
+        name: filterByTags
+        schema:
+          type: array
+          items:
+            type: string
+        style: form
+        explode: false
+        description: Filter menu items by tags
       responses:
         '200':
           description: Successful operation
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/MenuItem.jsonId'
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MenuItem.jsonId'
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 20
+                  total:
+                    type: integer
+                    example: 240
+                  totalPages:
+                    type: integer
+                    example: 12
         '404':
           description: Menu items not found
         default:
@@ -796,26 +1029,83 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"    
+                $ref: "#/components/schemas/Error"
                 
-  /reports:
+  /payments:
     get:
       tags:
-        - reports
-      summary: Get all reports
-      description: Get a list of reports
-      operationId: get_collectionReports
+        - payments
+      summary: Get all payments
+      description: Get a list of payments
+      operationId: get_collectionPayments
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          default: 1
+        description: Page number for pagination
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          default: 20
+        description: Number of items per page
+      - in: query
+        name: sortBy
+        schema:
+          type: string
+          enum: [amount, method, paidAt, createdBy, status]
+        description: Field to sort by
+      - in: query
+        name: sortDirection
+        schema:
+          type: string
+          enum: [asc, desc]
+      - in: query
+        name: filterByMethod
+        schema:
+          type: string
+          enum: [Cash, Card]
+        description: Filter payments by payment method
+      - in: query
+        name: filterByPayDate
+        schema:
+          type: string
+          format: date-time
+        description: Filter payments by pay date
+      - in: query
+        name: filterByStatus
+        schema:
+          type: string
+          enum: [Pending, Completed, Failed, Refunded]
+        description: Filter payments by payment status
       responses:
         '200':
           description: Successful operation
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Report.jsonId'
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Payment.jsonId'
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 20
+                  total:
+                    type: integer
+                    example: 240
+                  totalPages:
+                    type: integer
+                    example: 12
         '404':
-          description: Reports not found
+          description: Payments not found
         default:
           description: Unexpected error
           content:
@@ -824,24 +1114,24 @@ paths:
                 $ref: "#/components/schemas/Error"
     post:
       tags:
-        - reports
-      summary: Create report
-      description: Create new report
-      operationId: createReport
+        - payments
+      summary: Create payment
+      description: Create new payment
+      operationId: createPayment
       requestBody:
-        description: Create a new report
+        description: Create a new payment
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Report'
+              $ref: '#/components/schemas/Payment'
         required: true
       responses:
         '201':
-          description: Successfully created report
+          description: Successfully created payment
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Report.jsonId'
+                $ref: '#/components/schemas/Payment.jsonId'
         '400':
           description: Invalid input
         default:
@@ -851,17 +1141,17 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
   
-  /reports/{reportId}:
+  /payments/{paymentId}:
     get:
       tags:
-        - reports
-      summary: Get report by id
-      description: Returns a single report
-      operationId: getReportById
+        - payments
+      summary: Get payment by id
+      description: Returns a single payment
+      operationId: getPaymentById
       parameters:
-        - name: reportId
+        - name: paymentId
           in: path
-          description: ID of report to return
+          description: ID of payment to return
           required: true
           schema:
             type: integer
@@ -872,11 +1162,11 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Report.jsonId'
+                $ref: '#/components/schemas/Payment.jsonId'
         '400':
           description: Invalid input
         '404':
-          description: Report not found
+          description: Payment not found
         default:
           description: Unexpected error
           content:
@@ -885,36 +1175,36 @@ paths:
                 $ref: "#/components/schemas/Error"
     patch:
       tags:
-        - reports
-      summary: Modify report
-      description: Change information in specific report fields
-      operationId: modifyReport
+        - payments
+      summary: Modify payment
+      description: Change information in specific payment fields
+      operationId: modifyPayment
       parameters:
-        - name: reportId
+        - name: paymentId
           in: path
-          description: ID of report to modify
+          description: ID of payment to modify
           required: true
           schema:
             type: integer
             format: int64
       requestBody:
-        description: Modify report
+        description: Modify payment
         content:
           application/merge-patch+json:
             schema:
-              $ref: '#/components/schemas/Report'
+              $ref: '#/components/schemas/Payment'
         required: true
       responses:
         '200':
-          description: Successfully modified report
+          description: Successfully modified payment
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Report.jsonId'
+                $ref: '#/components/schemas/Payment.jsonId'
         '400':
           description: Invalid input
         '404':
-          description: Report not found
+          description: Payment not found
         default:
           description: Unexpected error
           content:
@@ -923,36 +1213,454 @@ paths:
                 $ref: "#/components/schemas/Error"
     delete:
       tags:
-        - reports
-      summary: Delete report
-      description: Delete a report
-      operationId: deleteReport
+        - payments
+      summary: Delete payment
+      description: Delete a payment
+      operationId: deletePayment
       parameters:
-        - name: reportId
+        - name: paymentId
           in: path
-          description: ID of report to delete
+          description: ID of payment to delete
           required: true
           schema:
             type: integer
             format: int64
       responses:
         '200':
-          description: Successfully deleted report
+          description: Successfully deleted payment
         '400':
           description: Invalid input
         '404':
-          description: Report not found
+          description: Payment not found
         default:
           description: Unexpected error
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"              
-      
+                $ref: "#/components/schemas/Error"
+                
+  /discounts:
+    get:
+      tags:
+        - discounts
+      summary: Get all discounts
+      description: Get a list of discounts
+      operationId: get_collectionDiscounts
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          default: 1
+        description: Page number for pagination
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          default: 20
+        description: Number of items per page
+      - in: query
+        name: sortBy
+        schema:
+          type: string
+          enum: [name, type, value, validFrom, validTo, active, createdBy]
+        description: Field to sort by
+      - in: query
+        name: sortDirection
+        schema:
+          type: string
+          enum: [asc, desc]
+      - in: query
+        name: filterByName
+        schema:
+          type: string
+        description: Filter discounts by name
+      - in: query
+        name: filterByType
+        schema:
+          type: string
+          enum: [Percentage, Fixed]
+        description: Filter discounts by type
+      - in: query
+        name: filterByValidFrom
+        schema:
+          type: string
+          format: date-time
+        description: Filter discounts by valid from
+      - in: query
+        name: filterByValidTo
+        schema:
+          type: string
+          format: date-time
+        description: Filter discounts by valid to
+      - in: query
+        name: filterByActive
+        schema:
+          type: boolean
+        description: Filter discounts by active status
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Discount.jsonId'
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 20
+                  total:
+                    type: integer
+                    example: 240
+                  totalPages:
+                    type: integer
+                    example: 12
+        '404':
+          description: Discounts not found
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      tags:
+        - discounts
+      summary: Create discount
+      description: Create new discount
+      operationId: createDiscount
+      requestBody:
+        description: Create a new discount
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Discount'
+        required: true
+      responses:
+        '201':
+          description: Successfully created discount
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Discount.jsonId'
+        '400':
+          description: Invalid input
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  
+  /discounts/{discountId}:
+    get:
+      tags:
+        - discounts
+      summary: Get discount by id
+      description: Returns a single discount
+      operationId: getDiscountById
+      parameters:
+        - name: discountId
+          in: path
+          description: ID of discount to return
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Discount.jsonId'
+        '400':
+          description: Invalid input
+        '404':
+          description: Discount not found
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      tags:
+        - discounts
+      summary: Modify discount
+      description: Change information in specific discount fields
+      operationId: modifyDiscount
+      parameters:
+        - name: discountId
+          in: path
+          description: ID of discount to modify
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        description: Modify discount
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/Discount'
+        required: true
+      responses:
+        '200':
+          description: Successfully modified discount
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Discount.jsonId'
+        '400':
+          description: Invalid input
+        '404':
+          description: Discount not found
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - discounts
+      summary: Delete discount
+      description: Delete a discount
+      operationId: deleteDiscount
+      parameters:
+        - name: discountId
+          in: path
+          description: ID of discount to delete
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Successfully deleted discount
+        '400':
+          description: Invalid input
+        '404':
+          description: Discount not found
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+                
+  /employees:
+    get:
+      tags:
+        - employees
+      summary: Get all employees
+      description: Get a list of employees
+      operationId: get_collectionEmployees
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          default: 1
+        description: Page number for pagination
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          default: 20
+        description: Number of items per page
+      - in: query
+        name: sortBy
+        schema:
+          type: string
+          enum: [name, phone]
+        description: Field to sort by
+      - in: query
+        name: sortDirection
+        schema:
+          type: string
+          enum: [asc, desc]
+      - in: query
+        name: filterByName
+        schema:
+          type: string
+        description: Filter employees by name
+      - in: query
+        name: filterByPhone
+        schema:
+          type: string
+        description: Filter employees by phone
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Employee.jsonId'
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 20
+                  total:
+                    type: integer
+                    example: 240
+                  totalPages:
+                    type: integer
+                    example: 12
+        '404':
+          description: Employees not found
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      tags:
+        - employees
+      summary: Create employee
+      description: Create new employee
+      operationId: createEmployees
+      requestBody:
+        description: Create a new employee
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Employee'
+        required: true
+      responses:
+        '201':
+          description: Successfully created employee
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee.jsonId'
+        '400':
+          description: Invalid input
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  
+  /employees/{employeeId}:
+    get:
+      tags:
+        - employees
+      summary: Get employee by id
+      description: Returns a single employee
+      operationId: getEmployeeById
+      parameters:
+        - name: employeeId
+          in: path
+          description: ID of employee to return
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee.jsonId'
+        '400':
+          description: Invalid input
+        '404':
+          description: Employee not found
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      tags:
+        - employees
+      summary: Modify employee
+      description: Change information in specific employee fields
+      operationId: modifyEmployees
+      parameters:
+        - name: employeeId
+          in: path
+          description: ID of employee to modify
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        description: Modify employee
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/Employee'
+        required: true
+      responses:
+        '200':
+          description: Successfully modified employee
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee.jsonId'
+        '400':
+          description: Invalid input
+        '404':
+          description: Employee not found
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - employees
+      summary: Delete employee
+      description: Delete a employee
+      operationId: deleteEmployee
+      parameters:
+        - name: employeeId
+          in: path
+          description: ID of employee to delete
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Successfully deleted employee
+        '400':
+          description: Invalid input
+        '404':
+          description: Employee not found
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+                
   
 components:
   schemas:
-    Table.jsonId:
+    Spot.jsonId:
       type: object
       properties:
         id:
@@ -961,30 +1669,28 @@ components:
           example: 15
         name:
           type: string
-          description: Table name
-          example: Table 17
+          description: Spot name
         capacity:
           type: integer
           format: int64
           example: 2
         notes:
           type: string
-          description: Notes about table
-          example: Next to entrance
-    Table:
+          description: Notes about spot
+    Spot:
       type: object
       properties:
         name:
           type: string
-          description: Table name
-          example: Table 17
+          description: spot name
+          example: spot 17
         capacity:
           type: integer
           format: int64
           example: 2
         notes:
           type: string
-          description: Notes about table
+          description: Notes about spot
           example: Next to entrance
     Reservation.jsonId:
       type: object
@@ -993,7 +1699,7 @@ components:
           type: integer
           format: int64
           example: 15
-        tableId:
+        spotId:
           type: integer
           format: int64
           example: 15
@@ -1017,12 +1723,12 @@ components:
         createdBy:
           type: integer
           format: int64
-          description: ID of user that created reservation
+          description: ID of employee that created reservation
           example: 15
     Reservation:
       type: object
       properties:
-        tableId:
+        spotId:
           type: integer
           format: int64
           example: 15
@@ -1046,7 +1752,7 @@ components:
         createdBy:
           type: integer
           format: int64
-          description: ID of user that created reservation
+          description: ID of employee that created reservation
           example: 15
     Order.jsonId:
       type: object
@@ -1054,18 +1760,24 @@ components:
         id: 
           type: integer
           format: int64
-        tableId:
+        spotId:
           type: integer
           format: int64
         createdBy:
           type: integer
           format: int64
-          description: ID of user that created order
+          description: ID of employee that created order
         items:
           type: array
           items: 
             $ref: "#/components/schemas/OrderItem.jsonId"
-        price:
+        subTotal:
+          type: number
+          format: float
+        discount:
+          type: number
+          format: float
+        tax:
           type: number
           format: float
         updatedAt:
@@ -1081,18 +1793,24 @@ components:
     Order:
       type: object
       properties:
-        tableId:
+        spotId:
           type: integer
           format: int64
         createdBy:
           type: integer
           format: int64
-          description: ID of user that created order
+          description: ID of employee that created order
         items:
           type: array
           items: 
             $ref: "#/components/schemas/OrderItem.jsonId"
-        price:
+        subTotal:
+          type: number
+          format: float
+        discount:
+          type: number
+          format: float
+        tax:
           type: number
           format: float
         updatedAt:
@@ -1175,29 +1893,146 @@ components:
             type: string
         available:
           type: boolean
-          
-    Report.jsonId:
+    
+    Payment.jsonId:
       type: object
       properties:
         id:
           type: integer
           format: int64
-        type:
+        orderId:
+          type: integer
+          format: int64
+        amount:
+          type: number
+          format: float
+        method:
           type: string
           enum:
-            - DailySales
-            - MonthlyRevenue
-            
-    Report:
+            - Cash
+            - Card
+        transactionId:
+          type: string
+        paidAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+            - Pending
+            - Completed
+            - Failed
+            - Refunded
+    
+    Payment:
       type: object
       properties:
+        orderId:
+          type: integer
+          format: int64
+        amount:
+          type: number
+          format: float
+        method:
+          type: string
+          enum:
+            - Cash
+            - Card
+        transactionId:
+          type: string
+        paidAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+            - Pending
+            - Completed
+            - Failed
+            - Refunded
+            
+    Discount.jsonId:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
         type:
           type: string
           enum:
-            - DailySales
-            - MonthlyRevenue
+            - Percentage
+            - Fixed
+        value:
+          type: number
+          format: float
+        validFrom:
+          type: string
+          format: date-time
+        validTo:
+          type: string
+          format: date-time
+        active:
+          type: boolean
+        createdBy:
+          type: integer
+          format: int64
       
+    Discount:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+            - Percentage
+            - Fixed
+        value:
+          type: number
+          format: float
+        validFrom:
+          type: string
+          format: date-time
+        validTo:
+          type: string
+          format: date-time
+        active:
+          type: boolean
+        createdBy:
+          type: integer
+          format: int64
           
+    Employee.jsonId:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        password:
+          type: string
+        phone:
+          type: string
+        
+    Employee:
+      type: object
+      properties:
+        name:
+          type: string
+        password:
+          type: string
+        phone:
+          type: string
+      
     Error:
       type: object
       properties:
