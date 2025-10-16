@@ -1,14 +1,14 @@
 openapi: 3.0.4
 info:
   title: Centralizuota pardavimų sistema
-  version: 1.0.2
+  version: 1.0.3
 tags:
   - name: tables
   - name: businesses
   - name: reservations
   - name: orders
   - name: orderItems
-  - name: user
+  - name: users
   - name: payments
   - name: discounts
   - name: taxes
@@ -52,6 +52,18 @@ paths:
           type: string
           enum: [asc, desc]
         description: Sort direction
+      - in: query
+        name: filterByRoleId
+        schema:
+          type: integer
+          format: int64
+        description: Filter role permissions by role id
+      - in: query
+        name: filterByPermissionId
+        schema:
+          type: integer
+          format: int64
+        description: Filter role permissions by permission id
 
       responses:
         '200':
@@ -465,6 +477,18 @@ paths:
           type: string
           format: date-time
         description: Filter user roles by assignment time
+      - in: query
+        name: filterByUserId
+        schema:
+          type: integer
+          format: int64
+        description: Filter user roles by user id
+      - in: query
+        name: filterByRoleId
+        schema:
+          type: integer
+          format: int64
+        description: Filter user roles by role id
 
       responses:
         '200':
@@ -668,6 +692,12 @@ paths:
           type: string
           enum: [active, inactive]
         description: Filter roles by activity
+      - in: query
+        name: filterByBusinessId
+        schema:
+          type: integer
+          format: int64
+        description: Filter roles by businessId
 
       responses:
         '200':
@@ -890,6 +920,30 @@ paths:
           type: string
           enum: [Pending, Completed, Failed]
         description: Filter refunds by status
+      - in: query
+        name: filterByOrderId
+        schema:
+          type: integer
+          format: int64
+        description: Filter refunds by order id
+      - in: query
+        name: filterByPaymentId
+        schema:
+          type: integer
+          format: int64
+        description: Filter refunds by payment id
+      - in: query
+        name: filterByRefunderId
+        schema:
+          type: integer
+          format: int64
+        description: Filter refunds by refunder id
+      - in: query
+        name: filterByTransactionId
+        schema:
+          type: string
+        description: Filter refunds by transaction id
+      
       responses:
         '200':
           description: Successful operation
@@ -1110,6 +1164,12 @@ paths:
         schema:
           type: integer
         description: Filter products by duration
+      - in: query
+        name: filterByBusinessId
+        schema:
+          type: integer
+          format: int64
+        description: Filter products by business id
       responses:
         '200':
           description: Successful operation
@@ -1336,6 +1396,12 @@ paths:
           type: string
           format: date-time
         description: Filter taxes by effective to date
+      - in: query
+        name: filterByBusinessId
+        schema:
+          type: integer
+          format: int64
+        description: Filter taxes by business id
       responses:
         '200':
           description: Successful operation
@@ -1565,6 +1631,12 @@ paths:
           type: string
           enum: [??] # TODO: add plans
         description: Filter businesses by subscription plan
+      - in: query
+        name: filterByOwnerId
+        schema:
+          type: integer
+          format: int64
+        description: Filter businesses by owner id
       responses:
         '200':
           description: Successful operation
@@ -1766,6 +1838,17 @@ paths:
         schema:
           type: string
         description: Filter tables by status
+      - in: query
+        name: filterByCapacity
+        schema:
+          type: integer
+        description: Filter tables by capacity  
+      - in: query
+        name: filterByBusinessId
+        schema:
+          type: integer
+          format: int64
+        description: Filter tables by business id
       responses:
         '200':
           description: Successful operation
@@ -1925,7 +2008,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
                 
-  /avations:
+  /reservations:
     get:
       tags:
         - reservations
@@ -1984,6 +2067,24 @@ paths:
           type: string
           enum: [scheduled, completed, cancelled]
         description: Filter reservations by status
+      - in: query
+        name: filterByBusinessId
+        schema:
+          type: integer
+          format: int64
+        description: Filter reservations by business id
+      - in: query
+        name: filterByUserId
+        schema:
+          type: integer
+          format: int64
+        description: Filter reservations by user id
+      - in: query
+        name: filterByTableId
+        schema:
+          type: integer
+          format: int64
+        description: Filter reservations by table id
       responses:
         '200':
           description: Successful operation
@@ -2142,38 +2243,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
       
-  /reservations/{tableId}:
-    get:
-      tags:
-        - reservations
-      summary: Get reservation by table id
-      description: Returns a single reservation
-      operationId: getReservationByTableId
-      parameters:
-        - name: tableId
-          in: path
-          description: ID of table associated with reservation to return
-          required: true
-          schema:
-            type: integer
-            format: int64
-      responses:
-        '200':
-          description: Successful operation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Reservation.jsonId'
-        '400':
-          description: Invalid input
-        '404':
-          description: Reservation not found
-        default:
-          description: Unexpected error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
   /orders:
     get:
       tags:
@@ -2217,6 +2286,24 @@ paths:
           type: string
           format: date-time
         description: Filter orders by update date
+      - in: query
+        name: filterByBusinessId
+        schema:
+          type: integer
+          format: int64
+        description: Filter orders by business id
+      - in: query
+        name: filterByReservationId
+        schema:
+          type: integer
+          format: int64
+        description: Filter orders by reservation id
+      - in: query
+        name: filterByTableId
+        schema:
+          type: integer
+          format: int64
+        description: Filter orders by table id
       responses:
         '200':
           description: Successful operation
@@ -2407,6 +2494,18 @@ paths:
         schema:
           type: string
           enum: [asc, desc]
+      - in: query
+        name: filterByProductId
+        schema:
+          type: integer
+          format: int64
+        description: Filter order items by product id
+      - in: query
+        name: filterByTaxId
+        schema:
+          type: integer
+          format: int64
+        description: Filter order items by tax id
       responses:
         '200':
           description: Successful operation
@@ -2621,6 +2720,17 @@ paths:
           type: string
           enum: [Pending, Completed, Failed, Refunded]
         description: Filter payments by payment status
+      - in: query
+        name: filterByOrderId
+        schema:
+          type: integer
+          format: int64
+        description: Filter payments by order id
+      - in: query
+        name: filterByTransactionId
+        schema:
+          type: string
+        description: Filter payments by transaction id
       responses:
         '200':
           description: Successful operation
@@ -2852,6 +2962,12 @@ paths:
           type: string
           enum: [active, inactive]
         description: Filter discounts by activity status
+      - in: query
+        name: filterByBusinessId
+        schema:
+          type: integer
+          format: int64
+        description: Filter discounts by business id
       responses:
         '200':
           description: Successful operation
@@ -3063,6 +3179,12 @@ paths:
           type: string
           enum: [active, inactive]
         description: Filter users by activity
+      - in: query
+        name: filterByBusinessId
+        schema:
+          type: integer
+          format: int64
+        description: Filter users by business id
       responses:
         '200':
           description: Successful operation
