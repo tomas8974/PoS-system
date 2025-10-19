@@ -22,6 +22,7 @@ tags:
   - name: itemVariations
   - name: itemVariationOptions
   - name: authentication
+  - name: giftCards
     
 paths:
   /auth/login:
@@ -45,6 +46,243 @@ paths:
                 $ref: '#/components/schemas/TokenResponse'
         '401':
           description: Invalid input
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  
+  /giftCards:
+    get:
+      tags:
+        - giftCards
+      summary: Get all gift card
+      description: Get list of all gift card
+      operationId: get_collectionGiftCard
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          default: 1
+        description: Page number for pagination
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          default: 20
+        description: Number of items per page
+      - in: query
+        name: sortBy
+        schema:
+          type: string
+          enum: [initialValue, currentBalance, issuedAt, expiresAt, issuedTo, status]
+        description: Field to sort by
+      - in: query
+        name: sortDirection
+        schema:
+          type: string
+          enum: [asc, desc]
+        description: Sort direction
+      - in: query
+        name: filterByCode
+        schema:
+          type: string
+        description: Filter gift cards by code
+      - in: query
+        name: filterByCurrency
+        schema:
+          type: string
+        description: Filter gift cards by currency
+      - in: query
+        name: filterByIssuedBy
+        schema:
+          type: integer
+          format: int
+        description: Filter gift cards by issued by
+      - in: query
+        name: filterByIssuedTo
+        schema:
+          type: string
+        description: Filter gift cards by issued to
+      - in: query
+        name: filterByBusinessId
+        schema:
+          type: integer
+          format: int
+        description: Filter gift cards by business id
+      - in: query
+        name: filterByStatus
+        schema:
+          type: string
+          enum: [valid, expired, redeemed, void]
+        description: Filter gift cards by status
+      - in: query
+        name: filterByIssueDate
+        schema:
+          type: string
+          format: date-time
+        description: Filter gift cards by issue date
+      - in: query
+        name: filterByExpirationDate
+        schema:
+          type: string
+          format: date-time
+        description: Filter gift cards by expiration date
+
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GiftCard.jsonId'
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 20
+                  total:
+                    type: integer
+                    example: 240
+                  totalPages:
+                    type: integer
+                    example: 12
+        '404':
+          description: Gift cards not found
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      tags:
+        - giftCards
+      summary: Add gift card
+      description: Add gift card
+      operationId: createGiftCard
+      requestBody:
+        description: Create a new gift card
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GiftCard'
+        required: true
+      responses:
+        '201':
+          description: Successfully created new gift card
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GiftCard.jsonId'
+        '400':
+          description: Invalid input
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+                
+  /giftCards/{giftCardId}:
+    get:
+      tags:
+        - giftCards
+      summary: Get gift card by id
+      description: Returns a single gift card
+      operationId: getGiftCardById
+      parameters:
+        - name: giftCardId
+          in: path
+          description: ID of gift card to return
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GiftCard.jsonId'
+        '400':
+          description: Invalid input
+        '404':
+          description: Gift card not found
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"  
+    patch:
+      tags:
+        - giftCards
+      summary:  Modify gift card
+      description: Modify gift card
+      operationId: modifyGiftCard
+      parameters:
+        - name: giftCardId
+          in: path
+          description: ID of gift card to modify
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        description: Modify gift card
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/GiftCard'
+        required: true
+      responses:
+        '201':
+          description: Successfully modified gift card
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GiftCard.jsonId'
+        '400':
+          description: Invalid input
+        '404':
+          description: Gift card not found
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - giftCards
+      summary:  Delete gift card
+      description: Delete gift card
+      operationId: deleteGiftCard
+      parameters:
+        - name: giftCardId
+          in: path
+          description: ID of gift card to delete
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Successfully deleted gift card
+        '400':
+          description: Invalid input
+        '404':
+          description: Gift card not found
         default:
           description: Unexpected error
           content:
@@ -230,7 +468,7 @@ paths:
     delete:
       tags:
         - itemVariationOptions
-      summary:  Delete item  option
+      summary:  Delete item variation option
       description: Delete item variation option
       operationId: deleteItemVariationOption
       parameters:
@@ -4980,6 +5218,86 @@ components:
         priceAdjustment:
           type: number
           format: float
+          
+    GiftCard.jsonId:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        redemptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Payment.jsonId"
+        initialValue:
+          type: number
+          format: float
+        currentBalance:
+          type: number
+          format: float
+        currency:
+          type: string
+          enum:
+            - EUR
+            - USD
+        issuedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        issuedBy:
+          type: integer
+          format: int64
+        issuedTo:
+          type: string
+        status:
+          type: string
+          enum:
+           - valid
+           - expired
+           - redeemed
+           - void
+    GiftCard:
+      type: object
+      properties:
+        code:
+          type: string
+        redemptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Payment.jsonId"
+        initialValue:
+          type: number
+          format: float
+        currentBalance:
+          type: number
+          format: float
+        currency:
+          type: string
+          enum:
+            - EUR
+            - USD
+        issuedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        issuedBy:
+          type: integer
+          format: int64
+        issuedTo:
+          type: string
+        status:
+          type: string
+          enum:
+           - valid
+           - expired
+           - redeemed
+           - void
           
     TokenResponse:
       type: object
