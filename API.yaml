@@ -21,8 +21,37 @@ tags:
   - name: serviceCharges
   - name: itemVariations
   - name: itemVariationOptions
+  - name: authentication
     
 paths:
+  /auth/login:
+    post:
+      tags:
+        - authentication
+      summary: Login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserLogin'
+      responses:
+        '200':
+          description: Token returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: Invalid input
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /itemVariationOptions:
     get:
       tags:
@@ -3840,7 +3869,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/User'
+              $ref: '#/components/schemas/UserCreate'
         required: true
       responses:
         '201':
@@ -3909,7 +3938,7 @@ paths:
         content:
           application/merge-patch+json:
             schema:
-              $ref: '#/components/schemas/User'
+              $ref: '#/components/schemas/UserCreate'
         required: true
       responses:
         '200':
@@ -4363,8 +4392,6 @@ components:
           type: string
         email:
           type: string
-        password:
-          type: string
         phone:
           type: string
         activity:
@@ -4373,7 +4400,7 @@ components:
             - active
             - inactive
         
-    User:
+    UserCreate:
       type: object
       properties:
         businessId:
@@ -4385,6 +4412,7 @@ components:
           type: string
         password:
           type: string
+          format: password
         phone:
           type: string
         activity:
@@ -4392,6 +4420,16 @@ components:
           enum:
             - active
             - inactive
+            
+    UserLogin:
+      type: object
+      required: ['email', 'password']
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+          format: password
             
     Business.jsonId:
       type: object
@@ -4942,6 +4980,12 @@ components:
         priceAdjustment:
           type: number
           format: float
+          
+    TokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
       
     Error:
       type: object
@@ -4953,4 +4997,13 @@ components:
       required:
         - code
         - message
+        
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+            
+      
+security:
+   - bearerAuth: []
       
