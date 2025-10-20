@@ -15,6 +15,8 @@ It may be subject to change, please refer to the latest information provided bel
 
 **Team's desired grade:** 7.00
 
+**Implementation part programming language / framework:** Java + Spring Boot
+
 **Decision making approach and key team rules:** Be helpful, get the bare-minimum done, but do more when possible. Get tasks done before the deadline. Communicate what you are working on and are having trouble with.
 
 **Work distribution principles:** Leader hands out tasks to team members, based off their preferences and areas of expertise.
