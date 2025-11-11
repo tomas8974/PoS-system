@@ -1,35 +1,35 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+// src/App.jsx
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import SignIn from "./pages/auth/SignIn";
+import Register from "./pages/auth/Register";
+import Home from "./pages/user/Home"; // Example next page after login
+import Dashboard from "./pages/employee/Dashboard"; // Employee Dashboard
+import EmployeeManagement from "./pages/admin/EmployeeManagement"; // Admin Employee Management
 
 function App() {
-  const [count, setCount] = useState(0)
-
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.jsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
+    <BrowserRouter>
+      <Routes>
+        {/* Default route - SignIn */}
+        <Route path="/" element={<SignIn />} />
+
+        {/* Registration route */}
+        <Route path="/register" element={<Register />} />
+
+        {/* Example of protected route after login */}
+        <Route path="/user/home" element={<Home />} />
+
+        {/*Employee Dashboard Route*/}
+        <Route path="/employee/dashboard" element={<Dashboard />} />
+
+        {/*Admin Employee Management Route*/}
+        <Route path="/admin/employee-management" element={<EmployeeManagement />} />
+
+        {/* Catch all unknown routes - redirect to SignIn */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
 }
 
-export default App
+export default App;
