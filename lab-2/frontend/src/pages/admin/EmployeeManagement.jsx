@@ -1,10 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   AppBar,
   Toolbar,
   Typography,
   Box,
-  IconButton,
   Avatar,
   Button,
   Table,
@@ -12,16 +11,28 @@ import {
   TableBody,
   TableRow,
   TableCell,
+  TableContainer,
   Paper,
+  IconButton,
   Stack,
+  TextField,
 } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import EditIcon from "@mui/icons-material/Edit";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
+import { useNavigate } from "react-router-dom";
 
 export default function EmployeeManagement() {
-  // Generate test employee entries for scrolling
-  const employees = Array.from({ length: 25 }).map((_, i) => ({
+  const navigate = useNavigate();
+  const navItems = [
+    { label: "Employee", path: "/admin/employee-management" },
+    { label: "Business", path: "/admin/business-management" },
+    { label: "Order", path: "/admin/order-management" },
+    { label: "Catalogue", path: "/admin/catalogue-management" },
+  ];
+
+  // Generate test employee entries
+  const allEmployees = Array.from({ length: 25 }).map((_, i) => ({
     id: `EMP-${String(i + 1).padStart(3, "0")}`,
     name: `Test Employee ${i + 1}`,
     email: `employee${i + 1}@example.com`,
@@ -30,110 +41,197 @@ export default function EmployeeManagement() {
     status: i % 2 === 0 ? "Active" : "Inactive",
   }));
 
-  return (
-    <Box sx={{ bgcolor: "#f5f5f5", minHeight: "100vh", p: 6 }}> {/* increased margins */}
-      {/* Topbar */}
-      <AppBar
-        position="static"
-        color="default"
-        elevation={0}
-        sx={{ mb: 4, borderBottom: 1, borderColor: "divider", px: 4 }}
-      >
-        <Toolbar sx={{ display: "flex", justifyContent: "space-between" }}>
-          <Avatar alt="Admin" />
-          <Box sx={{ display: "flex", gap: 4 }}>
-            <Button variant="text">Employee</Button>
-            <Button variant="text">Business</Button>
-            <Button variant="text">Order</Button>
-            <Button variant="text">Catalogue</Button>
-          </Box>
-          <Typography variant="h6" sx={{ fontWeight: "bold" }}>
-            LOGO
-          </Typography>
-        </Toolbar>
-      </AppBar>
+  // State for search
+  const [searchTerm, setSearchTerm] = useState("");
 
-      {/* Title + Add Button */}
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 4 }}>
+  // Filtered list based on search term
+  const employees = allEmployees.filter(
+    (emp) =>
+      emp.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      emp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      emp.email.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  return (
+  <Box sx={{ flexGrow: 1, bgcolor: "#fafafa", minHeight: "100vh" }}>
+    {/* Top App Bar */}
+    <AppBar
+      position="static"
+      color="default"
+      elevation={0}
+      sx={{ borderBottom: 1, borderColor: "divider", px: 10 }}
+    >
+      <Toolbar sx={{ display: "flex", justifyContent: "space-between" }}>
+        {/* Left: Logo */}
+        <Typography
+          variant="h6"
+          sx={{ fontWeight: "bold", cursor: "pointer" }}
+          onClick={() => navigate("/")}
+        >
+          LOGO
+        </Typography>
+
+        {/* Middle: Navigation */}
+        <Box sx={{ display: "flex", gap: 4 }}>
+          {navItems.map((item) => (
+            <Typography
+              key={item.label}
+              variant="body1"
+              sx={{
+                cursor: "pointer",
+                "&:hover": { color: "primary.main" },
+                fontWeight: 500,
+                textDecoration:
+                  window.location.pathname === item.path ? "underline" : "none",
+              }}
+              onClick={() => navigate(item.path)}
+            >
+              {item.label}
+            </Typography>
+          ))}
+        </Box>
+
+        {/* Right: Profile */}
+        <Avatar />
+      </Toolbar>
+    </AppBar>
+
+    {/* Page Content */}
+    <Box sx={{ px: 10, mt: 6 }}>
+      {/* Header row */}
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          mb: 3,
+        }}
+      >
         <Typography variant="h5" sx={{ fontWeight: "bold" }}>
           Employee Management
         </Typography>
-        <Button variant="contained" sx={{ bgcolor: "#333", color: "#fff" }}>
+        <Button
+          variant="contained"
+          sx={{
+            backgroundColor: "#424242",
+            "&:hover": { backgroundColor: "#333333" },
+            textTransform: "none",
+            fontWeight: 600,
+          }}
+        >
           Add Employee
         </Button>
       </Box>
 
-      {/* Table container */}
-      <Paper sx={{ maxHeight: "70vh", overflowY: "auto" }}>
+      {/* Search bar */}
+      <TextField
+        fullWidth
+        placeholder="Search by ID, name, or email"
+        value={searchTerm}
+        onChange={(e) => setSearchTerm(e.target.value)}
+        sx={{ mb: 2 }}
+        size="medium"
+      />
+
+      {/* Table */}
+      <TableContainer
+        component={Paper}
+        sx={{
+          borderRadius: 2,
+          boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
+          maxHeight: 550,
+          overflowY: "auto",
+        }}
+      >
         <Table stickyHeader>
-          <TableHead sx={{ bgcolor: "#e0e0e0" }}>
-            <TableRow>
-              <TableCell>Employee-ID</TableCell>
-              <TableCell>Full Name</TableCell>
-              <TableCell>Email</TableCell>
-              <TableCell>Role</TableCell>
-              <TableCell>Hire Date</TableCell>
-              <TableCell>Status</TableCell>
-              <TableCell>Actions</TableCell>
+          <TableHead>
+            <TableRow sx={{ bgcolor: "#f5f5f5" }}>
+              {[
+                "Employee-ID",
+                "Full Name",
+                "Email",
+                "Role",
+                "Hire Date",
+                "Status",
+                "Actions",
+              ].map((head) => (
+                <TableCell
+                  key={head}
+                  sx={{ fontWeight: "bold", color: "text.primary" }}
+                >
+                  {head}
+                </TableCell>
+              ))}
             </TableRow>
           </TableHead>
           <TableBody>
-            {employees.map((emp) => (
-              <TableRow key={emp.id}>
-                <TableCell>{emp.id}</TableCell>
-                <TableCell>{emp.name}</TableCell>
-                <TableCell>{emp.email}</TableCell>
-                <TableCell>
-                  <Box
-                    sx={{
-                      display: "inline-block",
-                      px: 1.5,
-                      py: 0.5,
-                      borderRadius: 2,
-                      bgcolor: "#e0f0ff",
-                      color: "#0066cc",
-                      fontWeight: 500,
-                      fontSize: "0.875rem",
-                    }}
-                  >
-                    {emp.role}
-                  </Box>
-                </TableCell>
-                <TableCell>{emp.hireDate}</TableCell>
-                <TableCell>
-                  <Box
-                    sx={{
-                      display: "inline-block",
-                      px: 1.5,
-                      py: 0.5,
-                      borderRadius: 2,
-                      bgcolor: "#e0ffe0",
-                      color: "#006600",
-                      fontWeight: 500,
-                      fontSize: "0.875rem",
-                    }}
-                  >
-                    {emp.status}
-                  </Box>
-                </TableCell>
-                <TableCell>
-                  <Stack direction="row" spacing={1}>
-                    <IconButton color="primary">
-                      <VisibilityIcon />
-                    </IconButton>
-                    <IconButton color="inherit">
-                      <EditIcon />
-                    </IconButton>
-                    <IconButton color="secondary">
-                      <AccountCircleIcon />
-                    </IconButton>
-                  </Stack>
-                </TableCell>
-              </TableRow>
-            ))}
+            {employees
+              .filter(
+                (emp) =>
+                  emp.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                  emp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                  emp.email.toLowerCase().includes(searchTerm.toLowerCase())
+              )
+              .map((emp) => (
+                <TableRow key={emp.id} hover>
+                  <TableCell>{emp.id}</TableCell>
+                  <TableCell>{emp.name}</TableCell>
+                  <TableCell>{emp.email}</TableCell>
+                  <TableCell>
+                    <Box
+                      component="span"
+                      sx={{
+                        display: "inline-block",
+                        px: 1.5,
+                        py: 0.5,
+                        borderRadius: 2,
+                        bgcolor: "#e0f0ff",
+                        color: "#0066cc",
+                        fontWeight: 500,
+                        fontSize: "0.875rem",
+                      }}
+                    >
+                      {emp.role}
+                    </Box>
+                  </TableCell>
+                  <TableCell>{emp.hireDate}</TableCell>
+                  <TableCell>
+                    <Box
+                      component="span"
+                      sx={{
+                        display: "inline-block",
+                        px: 1.5,
+                        py: 0.5,
+                        borderRadius: 2,
+                        bgcolor: "#e0ffe0",
+                        color: "#006600",
+                        fontWeight: 500,
+                        fontSize: "0.875rem",
+                      }}
+                    >
+                      {emp.status}
+                    </Box>
+                  </TableCell>
+                  <TableCell>
+                    <Stack direction="row" spacing={1}>
+                      <IconButton sx={{ color: "#1976d2" }}>
+                        <VisibilityIcon />
+                      </IconButton>
+                      <IconButton sx={{ color: "#424242" }}>
+                        <EditIcon />
+                      </IconButton>
+                      <IconButton sx={{ color: "#6a1b9a" }}>
+                        <AccountCircleIcon />
+                      </IconButton>
+                    </Stack>
+                  </TableCell>
+                </TableRow>
+              ))}
           </TableBody>
         </Table>
-      </Paper>
+      </TableContainer>
     </Box>
-  );
+  </Box>
+);
+
 }

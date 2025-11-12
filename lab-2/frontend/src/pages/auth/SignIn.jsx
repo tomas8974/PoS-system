@@ -1,18 +1,25 @@
 import { useState } from "react";
 import { Container, TextField, Button, Typography, Checkbox, FormControlLabel } from "@mui/material";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext"; // adjust path if needed
+
 
 export default function SignIn() {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   const handleLogin = () => {
-    if (email.trim() === "a") {
+    const key = email.trim();
+    if (key === "a") {
+      login({ role: "user" });
       navigate("/user/home");
-    } else if (email.trim() === "b") {  
+    } else if (key === "b") {
+      login({ role: "employee" });
       navigate("/employee/dashboard");
-    } else if (email.trim() === "c") {
+    } else if (key === "c") {
+      login({ role: "admin" });
       navigate("/admin/employee-management");
     } else {
       alert("Invalid test user. Use 'a', 'b', or 'c'.");
