@@ -15,11 +15,13 @@ import {
 } from "@mui/material";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 import MenuIcon from "@mui/icons-material/Menu";
+import { useNavigate } from "react-router-dom";
 
 export default function Dashboard() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const navigate = useNavigate();
 
-  // Sample appointments — more items added for scrolling demonstration
+  // Sample appointments — more items for scroll testing
   const appointments = Array.from({ length: 15 }).map((_, i) => ({
     name: `Client ${i + 1}`,
     time: `${9 + i}:00 AM`,
@@ -32,11 +34,19 @@ export default function Dashboard() {
   const formattedDate = today.toLocaleDateString(undefined, options);
 
   return (
-    <Box sx={{ display: "flex", flexGrow: 1, position: "relative", bgcolor: "#f0f0f0", minHeight: "100vh" }}>
-      {/* Floating left vertical menu */}
+    <Box
+      sx={{
+        display: "flex",
+        flexGrow: 1,
+        position: "relative",
+        bgcolor: "#ffffff",
+        minHeight: "100vh",
+      }}
+    >
+                  {/* Floating left vertical menu */}
       <Box
         sx={{
-          position: "absolute",
+          position: "fixed",      // fixed to viewport
           left: 16,
           top: "50%",
           transform: "translateY(-50%)",
@@ -61,22 +71,41 @@ export default function Dashboard() {
 
           <Collapse in={menuOpen} timeout="auto">
             <Stack spacing={1} sx={{ width: "100%", alignItems: "center" }}>
-              <Button fullWidth variant="text">New order</Button>
-              <Button fullWidth variant="text">Orders</Button>
-              <Button fullWidth variant="text">Clock-in/out</Button>
+              <Button
+                fullWidth
+                variant="text"
+                sx={{ color: "black", textTransform: "none" }}
+              >
+                New Order
+              </Button>
+              <Button
+                fullWidth
+                variant="text"
+                sx={{ color: "black", textTransform: "none" }}
+                onClick={() => navigate("/employee/history")}
+              >
+                Orders
+              </Button>
+              <Button
+                fullWidth
+                variant="text"
+                sx={{ color: "black", textTransform: "none" }}
+              >
+                Clock-in/out
+              </Button>
             </Stack>
           </Collapse>
         </Paper>
       </Box>
 
       {/* Main content */}
-      <Box sx={{ flexGrow: 1, mx: 12, py: 4 }}>
+      <Box sx={{ flexGrow: 1, mx: 0, py: 0 }}>
         {/* Top bar */}
         <AppBar
           position="static"
           color="default"
           elevation={0}
-          sx={{ borderBottom: 1, borderColor: "divider", mb: 3, px: 4 }}
+          sx={{ borderBottom: 1, borderColor: "divider", mb: 3, px: 0 }}
         >
           <Toolbar sx={{ display: "flex", justifyContent: "space-between" }}>
             <Typography variant="h6" sx={{ fontWeight: "bold" }}>
@@ -92,7 +121,7 @@ export default function Dashboard() {
         </AppBar>
 
         {/* Date and section header */}
-        <Container sx={{ mb: 2 }}>
+        <Container sx={{ mb: 2, ml:12 }}>
           <Typography variant="h5" sx={{ fontWeight: "bold" }}>
             My Day - {formattedDate}
           </Typography>
@@ -101,16 +130,16 @@ export default function Dashboard() {
           </Typography>
         </Container>
 
-        {/* Scrollable appointment container */}
-        <Container>
+        {/* Scrollable appointment list */}
+        <Container sx={{ ml:12 }}>
           <Paper
-            elevation={2}
+            elevation={0}
             sx={{
               p: 3,
-              borderRadius: 4,
+              borderRadius: 0,
               bgcolor: "#ffffff",
-              maxHeight: "70vh", // container height
-              overflowY: "auto", // scroll when overflow
+              maxHeight: "70vh",
+              overflowY: "auto",
             }}
           >
             <Stack spacing={3}>
@@ -127,7 +156,13 @@ export default function Dashboard() {
                     }}
                   />
                   {/* Right: Details and buttons */}
-                  <Box sx={{ flexGrow: 1, display: "flex", flexDirection: "column" }}>
+                  <Box
+                    sx={{
+                      flexGrow: 1,
+                      display: "flex",
+                      flexDirection: "column",
+                    }}
+                  >
                     <Typography variant="h6">
                       {appt.name} | {appt.time}
                     </Typography>
@@ -138,7 +173,12 @@ export default function Dashboard() {
                       Note: {appt.note}
                     </Typography>
                     <Box sx={{ mt: 2, display: "flex", gap: 2 }}>
-                      <Button variant="outlined">View Details</Button>
+                      <Button
+                        variant="outlined"
+                        onClick={() => navigate("/employee/orders", { state: { order: appt } })}
+                      >
+                        View Details
+                      </Button>
                       <Button variant="contained">Start Service</Button>
                     </Box>
                   </Box>

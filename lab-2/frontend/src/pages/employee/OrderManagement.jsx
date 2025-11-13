@@ -1,275 +1,292 @@
-import React, { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   AppBar,
   Toolbar,
   Typography,
-  Box,
-  Avatar,
-  Button,
-  Table,
-  TableHead,
-  TableBody,
-  TableRow,
-  TableCell,
-  TableContainer,
-  Paper,
   IconButton,
-  TextField,
+  Avatar,
+  Box,
+  Button,
+  Paper,
+  Collapse,
+  Stack,
 } from "@mui/material";
-import VisibilityIcon from "@mui/icons-material/Visibility";
-import EditIcon from "@mui/icons-material/Edit";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import { useNavigate } from "react-router-dom";
+import NotificationsIcon from "@mui/icons-material/Notifications";
+import MenuIcon from "@mui/icons-material/Menu";
+import { useState } from "react";
 
 export default function OrderManagement() {
+  const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState("");
+  const location = useLocation();
 
-  const navItems = [
-    { label: "Employee", path: "/admin/employee-management" },
-    { label: "Business", path: "/admin/business-management" },
-    { label: "Order", path: "/admin/order-management" },
-    { label: "Catalogue", path: "/admin/catalogue-management" },
-  ];
-
-  // ---------- MOCK ORDER DATA ----------
-  const baseOrders = [
+  // Example order data
+  const defaultOrder = {
+  id: 123,
+  client: "Jane Doe",
+  stylist: "David D.",
+  items: [
     {
-      id: "ORD-001",
-      customer: "Alice Johnson",
-      total: "$49.99",
-      status: "Completed",
-      date: "2024-11-01",
+      name: "Full Balayage Color",
+      qty: 1,
+      price: 185.0,
+      note: "Used 1/2 tube extra color.",
     },
     {
-      id: "ORD-002",
-      customer: "Brian Smith",
-      total: "$72.50",
-      status: "Pending",
-      date: "2024-11-03",
+      name: "Olaplex Treatment",
+      qty: 1,
+      price: 40.0,
+      note: "",
     },
     {
-      id: "ORD-003",
-      customer: "Carla Diaz",
-      total: "$120.00",
-      status: "In-Progress",
-      date: "2024-11-04",
+      name: "Haircut + Blowdry",
+      qty: 1,
+      price: 75.0,
+      note: "Added deep-conditioning treatment.",
     },
     {
-      id: "ORD-004",
-      customer: "Daniel Wu",
-      total: "$25.00",
-      status: "Cancelled",
-      date: "2024-11-05",
+      name: "Toner Refresh",
+      qty: 1,
+      price: 53.2,
+      note: "Applied to roots only.",
     },
-  ];
+  ],
+};
 
-  const testOrders = Array.from({ length: 16 }, (_, i) => {
-    const statuses = ["Completed", "Pending", "In-Progress", "Cancelled"];
-    const status = statuses[i % 4];
-    return {
-      id: `ORD-${(i + 5).toString().padStart(3, "0")}`,
-      customer: `Test Customer ${i + 5}`,
-      total: `$${(30 + i * 5).toFixed(2)}`,
-      status,
-      date: `2024-11-${(i % 28) + 1}`,
-    };
-  });
+const order = {
+  ...defaultOrder,
+  ...(location.state?.order || {}),
+  items: location.state?.order?.items || defaultOrder.items,
+};
 
-  const orders = [...baseOrders, ...testOrders];
 
-  // ---------- STATUS STYLING ----------
-  const getStatusStyle = (status) => {
-    switch (status) {
-      case "Completed":
-        return {
-          backgroundColor: "#e8f5e9",
-          color: "#2e7d32",
-          borderRadius: "12px",
-          px: 2,
-          py: 0.5,
-          fontWeight: 600,
-          textAlign: "center",
-        };
-      case "Pending":
-      case "In-Progress":
-        return {
-          backgroundColor: "#fff8e1",
-          color: "#f9a825",
-          borderRadius: "12px",
-          px: 2,
-          py: 0.5,
-          fontWeight: 600,
-          textAlign: "center",
-        };
-      case "Cancelled":
-        return {
-          backgroundColor: "#ffebee",
-          color: "#c62828",
-          borderRadius: "12px",
-          px: 2,
-          py: 0.5,
-          fontWeight: 600,
-          textAlign: "center",
-        };
-      default:
-        return {};
-    }
-  };
-
-  // ---------- SEARCH FILTER ----------
-  const filteredOrders = orders.filter(
-    (ord) =>
-      ord.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      ord.customer.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      ord.status.toLowerCase().includes(searchTerm.toLowerCase())
+  // Compute totals
+  const subtotal = (order.items || []).reduce(
+  (sum, item) => sum + (item.price || 0) * (item.qty || 0),
+     0
   );
 
-  // ---------- RETURN ----------
+  const discount = 0;
+  const taxRate = 0.08;
+  const tax = subtotal * taxRate;
+  const total = subtotal - discount + tax;
+
   return (
-    <Box sx={{ flexGrow: 1, bgcolor: "#fafafa", minHeight: "100vh" }}>
-      {/* Top App Bar */}
-      <AppBar
-        position="static"
-        color="default"
-        elevation={0}
-        sx={{ borderBottom: 1, borderColor: "divider", px: 10 }}
+    <Box
+      sx={{
+        display: "flex",
+        flexGrow: 1,
+        position: "relative",
+        bgcolor: "#fff",
+        minHeight: "100vh",
+      }}
+    >
+                  {/* Floating left vertical menu */}
+      <Box
+        sx={{
+          position: "fixed",      // fixed to viewport
+          left: 16,
+          top: "50%",
+          transform: "translateY(-50%)",
+          zIndex: 10,
+        }}
       >
-        <Toolbar sx={{ display: "flex", justifyContent: "space-between" }}>
-          {/* Logo */}
-          <Typography
-            variant="h6"
-            sx={{ fontWeight: "bold", cursor: "pointer" }}
-            onClick={() => navigate("/")}
-          >
-            LOGO
-          </Typography>
-
-          {/* Navigation */}
-          <Box sx={{ display: "flex", gap: 4 }}>
-            {navItems.map((item) => (
-              <Typography
-                key={item.label}
-                variant="body1"
-                sx={{
-                  cursor: "pointer",
-                  "&:hover": { color: "primary.main" },
-                  fontWeight: 500,
-                  textDecoration:
-                    window.location.pathname === item.path
-                      ? "underline"
-                      : "none",
-                }}
-                onClick={() => navigate(item.path)}
-              >
-                {item.label}
-              </Typography>
-            ))}
-          </Box>
-
-          {/* Profile */}
-          <Avatar />
-        </Toolbar>
-      </AppBar>
-
-      {/* Page Content */}
-      <Box sx={{ px: 10, mt: 6 }}>
-        {/* Header row */}
-        <Box
+        <Paper
+          elevation={4}
           sx={{
+            bgcolor: "#e0e0e0",
+            borderRadius: 8,
             display: "flex",
-            justifyContent: "space-between",
+            flexDirection: "column",
             alignItems: "center",
-            mb: 3,
+            p: 1,
+            boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
           }}
         >
-          <Typography variant="h5" sx={{ fontWeight: "bold" }}>
-            Order Management
+          <IconButton onClick={() => setMenuOpen(!menuOpen)} sx={{ mb: 1 }}>
+            <MenuIcon />
+          </IconButton>
+
+          <Collapse in={menuOpen} timeout="auto">
+            <Stack spacing={1} sx={{ width: "100%", alignItems: "center" }}>
+              <Button
+                fullWidth
+                variant="text"
+                sx={{ color: "black", textTransform: "none" }}
+              >
+                New Order
+              </Button>
+              <Button
+                fullWidth
+                variant="text"
+                sx={{ color: "black", textTransform: "none" }}
+                onClick={() => navigate("/employee/history")}
+              >
+                Orders
+              </Button>
+              <Button
+                fullWidth
+                variant="text"
+                sx={{ color: "black", textTransform: "none" }}
+              >
+                Clock-in/out
+              </Button>
+            </Stack>
+          </Collapse>
+        </Paper>
+      </Box>
+
+      {/* Main content */}
+      <Box sx={{ flexGrow: 1 }}>
+        {/* Top Bar */}
+        <AppBar
+          position="static"
+          color="default"
+          elevation={0}
+          sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}
+        >
+          <Toolbar sx={{ display: "flex", justifyContent: "space-between" }}>
+            <Typography
+              variant="h6"
+              sx={{ fontWeight: "bold", cursor: "pointer" }}
+              onClick={() => navigate("/employee/dashboard")}
+            >
+              LOGO
+            </Typography>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+              <Avatar alt="User" />
+              <IconButton>
+                <NotificationsIcon />
+              </IconButton>
+            </Box>
+          </Toolbar>
+        </AppBar>
+
+        {/* Digital Receipt Section */}
+        <Box sx={{ px: 12, pl: 20 }}>
+          <Typography variant="h5" sx={{ fontWeight: "bold", mb: 2 }}>
+            Digital receipt
           </Typography>
-          <Button
-            variant="contained"
+
+          <Paper
+            elevation={3}
             sx={{
-              backgroundColor: "#424242",
-              "&:hover": { backgroundColor: "#333333" },
-              textTransform: "none",
-              fontWeight: 600,
+              borderRadius: 4,
+              p: 4,
+              width: "60%",
+              bgcolor: "#fafafa",
             }}
           >
-            Create Order
-          </Button>
-        </Box>
+            {/* Header */}
+            <Typography variant="h6" sx={{ fontWeight: "bold", mb: 1 }}>
+              Order #{order.id} - {order.client}
+            </Typography>
 
-        {/* Search Bar */}
-        <TextField
-          fullWidth
-          placeholder="Search by ID, customer, or status"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          sx={{ mb: 2 }}
-          size="medium"
-        />
-
-        {/* Orders Table */}
-        <TableContainer
-          component={Paper}
-          sx={{
-            borderRadius: 2,
-            boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
-            maxHeight: 550,
-            overflowY: "auto",
-          }}
-        >
-          <Table stickyHeader>
-            <TableHead>
-              <TableRow sx={{ bgcolor: "#f5f5f5" }}>
-                {[
-                  "Order ID",
-                  "Customer",
-                  "Total",
-                  "Status",
-                  "Date",
-                  "Actions",
-                ].map((head) => (
-                  <TableCell
-                    key={head}
-                    sx={{ fontWeight: "bold", color: "text.primary" }}
+            {/* Line Items */}
+            <Box sx={{ mt: 2, mb: 2 }}>
+              {order.items.map((item, i) => (
+                <Box key={i} sx={{ mb: 2 }}>
+                  <Box
+                    sx={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontSize: "1rem",
+                      color: "black",
+                    }}
                   >
-                    {head}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
+                    <Typography
+                      sx={{ fontSize: "1rem", color: "text.primary" }}
+                    >
+                      {item.qty}x {item.name}
+                    </Typography>
+                    <Typography
+                      sx={{ fontSize: "1rem", color: "text.primary" }}
+                    >
+                      ${item.price.toFixed(2)}
+                    </Typography>
+                  </Box>
 
-            <TableBody>
-              {filteredOrders.map((order) => (
-                <TableRow key={order.id} hover>
-                  <TableCell>{order.id}</TableCell>
-                  <TableCell>{order.customer}</TableCell>
-                  <TableCell>{order.total}</TableCell>
-                  <TableCell>
-                    <Box component="span" sx={getStatusStyle(order.status)}>
-                      {order.status}
-                    </Box>
-                  </TableCell>
-                  <TableCell>{order.date}</TableCell>
-                  <TableCell>
-                    <Box sx={{ display: "flex", gap: 1 }}>
-                      <IconButton sx={{ color: "#1976d2" }}>
-                        <VisibilityIcon />
-                      </IconButton>
-                      <IconButton sx={{ color: "#424242" }}>
-                        <EditIcon />
-                      </IconButton>
-                      <IconButton sx={{ color: "#2e7d32" }}>
-                        <CheckCircleIcon />
-                      </IconButton>
-                    </Box>
-                  </TableCell>
-                </TableRow>
+                  <Typography variant="body2" color="text.secondary" sx={{ ml: 2 }}>
+                    - Stylist: {order.stylist}
+                  </Typography>
+
+                  {item.note && (
+                    <Typography variant="body2" color="text.secondary" sx={{ ml: 2 }}>
+                      - Note: {item.note}
+                    </Typography>
+                  )}
+                </Box>
               ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+            </Box>
+
+            {/* Totals */}
+            <Box sx={{ mt: 3 }}>
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  color: "gray",
+                  mb: 0.5,
+                }}
+              >
+                <Typography>Subtotal:</Typography>
+                <Typography>${subtotal.toFixed(2)}</Typography>
+              </Box>
+
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  color: "gray",
+                  mb: 0.5,
+                }}
+              >
+                <Typography>Discount:</Typography>
+                <Typography>-${discount.toFixed(2)}</Typography>
+              </Box>
+
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  color: "gray",
+                  mb: 1,
+                }}
+              >
+                <Typography>Tax (8%):</Typography>
+                <Typography>${tax.toFixed(2)}</Typography>
+              </Box>
+
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  fontWeight: "bold",
+                  fontSize: "1.1rem",
+                  mt: 1,
+                }}
+              >
+                <Typography>Total:</Typography>
+                <Typography>${total.toFixed(2)}</Typography>
+              </Box>
+            </Box>
+
+            {/* Go to Payment button */}
+            <Box sx={{ mt: 4 }}>
+              <Button
+                variant="contained"
+                sx={{ 
+                  bgcolor: "#b0b0b0",
+                  color: "black",
+                  "&:hover": { bgcolor: "#9e9e9e" },
+                }}
+                onClick={() => navigate("/employee/payment", { state: { order } })}
+              >
+                Go to Payment
+              </Button>
+            </Box>
+          </Paper>
+        </Box>
       </Box>
     </Box>
   );

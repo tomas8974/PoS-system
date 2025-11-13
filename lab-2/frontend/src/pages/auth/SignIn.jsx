@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Container, TextField, Button, Typography, Checkbox, FormControlLabel } from "@mui/material";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext"; // adjust path if needed
+import { useAuth } from "../../context/AuthContext";
 
 
 export default function SignIn() {

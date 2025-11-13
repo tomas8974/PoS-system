@@ -13,47 +13,57 @@ import {
 } from "@mui/material";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import SearchIcon from "@mui/icons-material/Search";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useState } from "react";
 
 export default function Home() {
+  const navigate = useNavigate();
+  const [searchTerm, setSearchTerm] = useState("");
+
   const placeholderCategories = ["Category 1", "Category 2", "Category 3", "Category 4", "Category 5"];
   const placeholderPlaces = ["Place 1", "Place 2", "Place 3", "Place 4", "Place 5"];
   const placeholderTrending = ["Trending 1", "Trending 2", "Trending 3", "Trending 4", "Trending 5"];
+  const [orderedServices, setOrderedServices] = useState([]);
+  
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter") {
+      navigate("/user/search", { state: { query: searchTerm } });
+    }
+  };
+
+  const handleCartClick = () => {
+    navigate("/user/payment", { state: { orderedServices } });
+  };
 
   return (
     <Box sx={{ flexGrow: 1 }}>
       {/* Header / Navbar */}
-      <AppBar
-        position="static"
-        color="default"
-        elevation={0}
-        sx={{
-          borderBottom: 1,
-          borderColor: "divider",
-          px: 10, // horizontal padding (margins)
-        }}
-      >
+      <AppBar position="static" color="default" elevation={0} sx={{ borderBottom: 1, borderColor: "divider", px: 10 }}>
         <Toolbar sx={{ display: "flex", justifyContent: "space-between" }}>
-          {/* Left: Logo */}
           <Typography variant="h6" sx={{ fontWeight: "bold" }}>
             LOGO
           </Typography>
 
-          {/* Middle: Search Bar */}
+          {/* Search Bar */}
           <Box sx={{ width: "40%", display: "flex", alignItems: "center" }}>
             <TextField
               fullWidth
               placeholder="Search..."
               size="small"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onKeyDown={handleKeyDown}
               InputProps={{
                 startAdornment: <SearchIcon sx={{ mr: 1, color: "text.secondary" }} />,
               }}
             />
           </Box>
 
-          {/* Right: Profile + Cart */}
+          {/* Profile + Cart */}
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Avatar alt="User" />
-            <IconButton>
+            <Avatar />
+            <IconButton onClick={handleCartClick}>
               <ShoppingCartIcon />
             </IconButton>
           </Box>
@@ -81,7 +91,6 @@ export default function Home() {
                   flexDirection: "column",
                   justifyContent: "flex-end",
                   alignItems: "center",
-                  overflow: "hidden",
                 }}
               >
                 <Typography variant="body2">{cat}</Typography>
@@ -107,7 +116,6 @@ export default function Home() {
                   flexDirection: "column",
                   justifyContent: "flex-end",
                   alignItems: "center",
-                  overflow: "hidden",
                 }}
               >
                 <Typography variant="body2">{place}</Typography>
@@ -133,14 +141,9 @@ export default function Home() {
                   flexDirection: "column",
                   justifyContent: "flex-end",
                   alignItems: "center",
-                  overflow: "hidden",
                 }}
               >
-                <Typography
-                  variant="body2"
-                  noWrap
-                  sx={{ width: "100%", textOverflow: "ellipsis", textAlign: "center" }}
-                >
+                <Typography variant="body2" noWrap sx={{ textAlign: "center" }}>
                   {trend}
                 </Typography>
               </Button>
