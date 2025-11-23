@@ -1,0 +1,74 @@
+package com.sales.pos_system.reservation.controller;
+
+import com.sales.pos_system.reservation.dto.*;
+import com.sales.pos_system.reservation.service.ReservationService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/reservations")
+@RequiredArgsConstructor
+public class ReservationController {
+
+    private final ReservationService reservationService;
+
+    @PostMapping
+    public ResponseEntity<ReservationResponse> createReservation(
+            @RequestParam UUID merchantId,
+            @Valid @RequestBody ReservationCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(reservationService.createReservation(merchantId, request));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ReservationResponse> getReservationById(@PathVariable UUID id) {
+        return ResponseEntity.ok(reservationService.getReservationById(id));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<ReservationResponse>> getReservationsByMerchant(
+            @RequestParam UUID merchantId) {
+        return ResponseEntity.ok(reservationService.getReservationsByMerchant(merchantId));
+    }
+
+    @GetMapping("/employee/{employeeId}")
+    public ResponseEntity<List<ReservationResponse>> getReservationsByEmployee(
+            @PathVariable UUID employeeId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end) {
+        return ResponseEntity.ok(reservationService.getReservationsByEmployee(employeeId, start, end));
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<ReservationResponse> updateReservationStatus(
+            @PathVariable UUID id,
+            @Valid @RequestBody ReservationStatusUpdateRequest request) {
+        return ResponseEntity.ok(reservationService.updateReservationStatus(id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ReservationResponse> cancelReservation(@PathVariable UUID id) {
+        return ResponseEntity.ok(reservationService.cancelReservation(id));
+    }
+
+    @GetMapping("/availability")
+    public ResponseEntity<Boolean> checkAvailability(
+            @RequestParam UUID employeeId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime) {
+        return ResponseEntity.ok(reservationService.isEmployeeAvailable(employeeId, startTime, endTime));
+    }
+
+    @PostMapping("/{id}/generate-order")
+    public ResponseEntity<UUID> generateOrderFromReservation(@PathVariable UUID id) {
+        return ResponseEntity.ok(reservationService.generateOrderFromReservation(id));
+    }
+}

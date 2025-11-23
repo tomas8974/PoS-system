@@ -1,0 +1,19 @@
+package com.sales.pos_system.pricing.dto;
+
+import com.sales.pos_system.pricing.entity.Discount;
+import lombok.Builder;
+import lombok.Data;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+@Data
+@Builder
+public class DiscountResponse {
+    private UUID id;
+    private String name;
+    private String code;
+    private Discount.DiscountType discountType;
+    private BigDecimal value;
+    private Boolean isActive;
+}

@@ -1,0 +1,52 @@
+package com.sales.pos_system.merchant.controller;
+
+import com.sales.pos_system.merchant.dto.MerchantCreateRequest;
+import com.sales.pos_system.merchant.dto.MerchantResponse;
+import com.sales.pos_system.merchant.dto.MerchantUpdateRequest;
+import com.sales.pos_system.merchant.service.MerchantService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/merchants")
+@RequiredArgsConstructor
+public class MerchantController {
+
+    private final MerchantService merchantService;
+
+    @PostMapping
+    public ResponseEntity<MerchantResponse> createMerchant(
+            @Valid @RequestBody MerchantCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(merchantService.createMerchant(request));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<MerchantResponse> getMerchantById(@PathVariable UUID id) {
+        return ResponseEntity.ok(merchantService.getMerchantById(id));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<MerchantResponse>> getAllMerchants() {
+        return ResponseEntity.ok(merchantService.getAllMerchants());
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<MerchantResponse> updateMerchant(
+            @PathVariable UUID id,
+            @Valid @RequestBody MerchantUpdateRequest request) {
+        return ResponseEntity.ok(merchantService.updateMerchant(id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteMerchant(@PathVariable UUID id) {
+        merchantService.deleteMerchant(id);
+        return ResponseEntity.noContent().build();
+    }
+}
