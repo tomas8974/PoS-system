@@ -1,8 +1,5 @@
 #!/bin/bash
 
-# ChillBill - Start Backend and Frontend
-# Usage: ./start.sh
-
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,7 +8,6 @@ echo "=========================================="
 echo "  ChillBill POS System Launcher"
 echo "=========================================="
 
-# Function to cleanup background processes on exit
 cleanup() {
     echo ""
     echo "Shutting down services..."
@@ -27,18 +23,16 @@ cleanup() {
 
 trap cleanup SIGINT SIGTERM
 
-# Start Backend
+# BACKEND
 echo ""
 echo "[1/2] Starting Backend (Spring Boot on port 8080)..."
 cd "$SCRIPT_DIR/backend"
 ./mvnw spring-boot:run -q &
 BACKEND_PID=$!
-
-# Wait for backend to start
 echo "      Waiting for backend to initialize..."
 sleep 10
 
-# Start Frontend
+# FRONTEND
 echo ""
 echo "[2/2] Starting Frontend (Vite on port 3000)..."
 cd "$SCRIPT_DIR/frontend"
@@ -59,5 +53,4 @@ echo ""
 echo "  Press Ctrl+C to stop all services"
 echo "=========================================="
 
-# Wait for any process to exit
 wait
