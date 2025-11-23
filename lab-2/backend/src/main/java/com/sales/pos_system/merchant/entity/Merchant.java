@@ -26,7 +26,7 @@ public class Merchant extends BaseEntity {
     private UUID ownerUserId;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(columnDefinition = "jsonb")
+    @Column(name = "address")
     private Map<String, Object> address;
 
     private String phone;

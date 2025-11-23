@@ -28,7 +28,7 @@ public class Reservation extends BaseEntity {
 
     // Lightweight customer contact (GDPR-friendly: no full customer entity)
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "customer_contact", columnDefinition = "jsonb")
+    @Column(name = "customer_contact")
     private Map<String, String> customerContact; // {name, phone, email}
 
     @ManyToOne(fetch = FetchType.LAZY)
