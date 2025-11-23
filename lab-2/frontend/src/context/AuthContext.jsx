@@ -1,5 +1,6 @@
 // src/context/AuthContext.jsx
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { loginUser, mapRole } from "../api/authApi";
 
 const AuthContext = createContext(null);
 
@@ -12,22 +13,46 @@ export function AuthProvider({ children }) {
       return null;
     }
   });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     if (user) localStorage.setItem("app_user", JSON.stringify(user));
     else localStorage.removeItem("app_user");
   }, [user]);
 
-  const login = ({ role, name = "Test User" }) => {
-    // for now, minimal user object with role
-    const u = { role, name };
-    setUser(u);
+  // Authenticate against backend API
+  const login = async (email, password) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await loginUser(email, password);
+      const u = {
+        id: response.id,
+        email: response.email,
+        name: response.fullName,
+        role: mapRole(response.role),
+        backendRole: response.role,
+      };
+      setUser(u);
+      return u;
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const logout = () => setUser(null);
+  const logout = () => {
+    setUser(null);
+    setError(null);
+  };
+
+  const clearError = () => setError(null);
 
   return (
-    <AuthContext.Provider value={{ user, login, logout }}>
+    <AuthContext.Provider value={{ user, login, logout, loading, error, clearError }}>
       {children}
     </AuthContext.Provider>
   );

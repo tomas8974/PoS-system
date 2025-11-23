@@ -30,7 +30,7 @@ public class Discount extends BaseEntity {
     @Column(name = "discount_type", nullable = false)
     private DiscountType discountType;
 
-    @Column(precision = 10, scale = 2)
+    @Column(name = "discount_value", precision = 10, scale = 2)
     private BigDecimal value;
 
     @Column(name = "effective_from")

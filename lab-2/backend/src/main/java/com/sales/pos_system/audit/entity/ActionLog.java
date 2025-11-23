@@ -36,11 +36,11 @@ public class ActionLog {
     private UUID targetId;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "data_before", columnDefinition = "jsonb")
+    @Column(name = "data_before")
     private Map<String, Object> dataBefore;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "data_after", columnDefinition = "jsonb")
+    @Column(name = "data_after")
     private Map<String, Object> dataAfter;
 
     @CreationTimestamp
