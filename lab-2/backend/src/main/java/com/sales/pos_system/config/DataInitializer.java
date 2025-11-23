@@ -52,6 +52,32 @@ public class DataInitializer implements CommandLineRunner {
             merchantRepository.save(merchant);
 
             log.info("Default admin user created: email='admin', password='123'");
+
+            // Create employee user with password "123"
+            User employeeUser = User.builder()
+                    .email("employee")
+                    .fullName("Employee User")
+                    .passwordHash(passwordEncoder.encode("123"))
+                    .role(UserRole.EMPLOYEE)
+                    .status(UserStatus.ACTIVE)
+                    .merchant(merchant)
+                    .build();
+            userRepository.save(employeeUser);
+
+            log.info("Default employee user created: email='employee', password='123'");
+
+            // Create regular user with password "123"
+            User regularUser = User.builder()
+                    .email("user")
+                    .fullName("Regular User")
+                    .passwordHash(passwordEncoder.encode("123"))
+                    .role(UserRole.USER)
+                    .status(UserStatus.ACTIVE)
+                    .merchant(merchant)
+                    .build();
+            userRepository.save(regularUser);
+
+            log.info("Default regular user created: email='user', password='123'");
         } else {
             log.info("Admin user already exists, skipping initialization");
         }
