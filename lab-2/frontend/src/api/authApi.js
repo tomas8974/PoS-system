@@ -23,6 +23,7 @@ export function mapRole(backendRole) {
         'OWNER': 'admin',
         'MANAGER': 'admin',
         'EMPLOYEE': 'employee',
+        'USER': 'user',
     };
     return roleMap[backendRole] || 'user';
 }
