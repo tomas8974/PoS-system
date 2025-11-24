@@ -8,6 +8,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -19,6 +20,7 @@ public class CatalogController {
 
     // Products
     @PostMapping("/products")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
     public ResponseEntity<ProductResponse> createProduct(
         @RequestParam UUID merchantId,
         @Valid @RequestBody ProductCreateRequest request
@@ -29,6 +31,7 @@ public class CatalogController {
     }
 
     @GetMapping("/products/{id}")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ProductResponse> getProductById(
         @PathVariable UUID id
     ) {
@@ -36,6 +39,7 @@ public class CatalogController {
     }
 
     @GetMapping("/products")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<ProductResponse>> getProductsByMerchant(
         @RequestParam UUID merchantId
     ) {
@@ -45,6 +49,7 @@ public class CatalogController {
     }
 
     @PatchMapping("/products/{id}")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
     public ResponseEntity<ProductResponse> updateProduct(
         @PathVariable UUID id,
         @Valid @RequestBody ProductUpdateRequest request
@@ -54,6 +59,7 @@ public class CatalogController {
 
     // Services
     @PostMapping("/services")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
     public ResponseEntity<ServiceResponse> createService(
         @RequestParam UUID merchantId,
         @Valid @RequestBody ServiceCreateRequest request
@@ -64,6 +70,7 @@ public class CatalogController {
     }
 
     @GetMapping("/services/{id}")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ServiceResponse> getServiceById(
         @PathVariable UUID id
     ) {
@@ -71,6 +78,7 @@ public class CatalogController {
     }
 
     @GetMapping("/services")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<ServiceResponse>> getServicesByMerchant(
         @RequestParam UUID merchantId
     ) {
@@ -80,6 +88,7 @@ public class CatalogController {
     }
 
     @PatchMapping("/services/{id}")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
     public ResponseEntity<ServiceResponse> updateService(
         @PathVariable UUID id,
         @Valid @RequestBody ServiceUpdateRequest request

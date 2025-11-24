@@ -2,6 +2,7 @@ package com.sales.pos_system.auth.controller;
 
 import com.sales.pos_system.auth.dto.LoginRequest;
 import com.sales.pos_system.auth.dto.LoginResponse;
+import com.sales.pos_system.auth.dto.RefreshTokenRequest;
 import com.sales.pos_system.auth.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,5 +19,10 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<LoginResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+        return ResponseEntity.ok(authService.refreshToken(request));
     }
 }

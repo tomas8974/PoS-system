@@ -74,7 +74,7 @@ Detailed documentation is available in the `/docs` folder:
 - `BACKEND.md` - Backend architecture, modules, and implementation status
 - `FRONTEND.md` - Frontend architecture, pages, and component patterns
 - `API.md` - API endpoint documentation with request/response examples
-
+Update the files as frequently as needed.
 ---
 
 ## Current Implementation Status

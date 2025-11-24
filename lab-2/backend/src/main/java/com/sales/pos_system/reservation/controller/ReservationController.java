@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -21,6 +22,7 @@ public class ReservationController {
     private final ReservationService reservationService;
 
     @PostMapping
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ReservationResponse> createReservation(
             @RequestParam UUID merchantId,
             @Valid @RequestBody ReservationCreateRequest request) {
@@ -29,17 +31,20 @@ public class ReservationController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ReservationResponse> getReservationById(@PathVariable UUID id) {
         return ResponseEntity.ok(reservationService.getReservationById(id));
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<ReservationResponse>> getReservationsByMerchant(
             @RequestParam UUID merchantId) {
         return ResponseEntity.ok(reservationService.getReservationsByMerchant(merchantId));
     }
 
     @GetMapping("/employee/{employeeId}")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<ReservationResponse>> getReservationsByEmployee(
             @PathVariable UUID employeeId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
@@ -48,6 +53,7 @@ public class ReservationController {
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<ReservationResponse> updateReservationStatus(
             @PathVariable UUID id,
             @Valid @RequestBody ReservationStatusUpdateRequest request) {
@@ -55,11 +61,13 @@ public class ReservationController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ReservationResponse> cancelReservation(@PathVariable UUID id) {
         return ResponseEntity.ok(reservationService.cancelReservation(id));
     }
 
     @GetMapping("/availability")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Boolean> checkAvailability(
             @RequestParam UUID employeeId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
@@ -68,6 +76,7 @@ public class ReservationController {
     }
 
     @PostMapping("/{id}/generate-order")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<UUID> generateOrderFromReservation(@PathVariable UUID id) {
         return ResponseEntity.ok(reservationService.generateOrderFromReservation(id));
     }

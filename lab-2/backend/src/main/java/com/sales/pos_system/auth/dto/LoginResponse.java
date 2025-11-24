@@ -10,8 +10,11 @@ import java.util.UUID;
 @Builder
 public class LoginResponse {
     private UUID id;
+    private UUID merchantId;
     private String email;
     private String fullName;
     private UserRole role;
+    private String accessToken;
+    private String refreshToken;
     private String message;
 }
