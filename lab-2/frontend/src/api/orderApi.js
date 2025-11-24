@@ -1,0 +1,57 @@
+import apiClient from '../utils/apiClient';
+
+// Fetch all orders
+export async function fetchOrders(merchantId) {
+    const response = await apiClient.get('/orders', {
+        params: merchantId ? { merchantId } : {}
+    });
+    return response.data;
+}
+
+// Fetch single order by ID
+export async function fetchOrderById(orderId) {
+    const response = await apiClient.get(`/orders/${orderId}`);
+    return response.data;
+}
+
+// Create a new order
+export async function createOrder(orderData) {
+    const response = await apiClient.post('/orders', orderData);
+    return response.data;
+}
+
+// Update an existing order
+export async function updateOrder(orderId, orderData) {
+    const response = await apiClient.patch(`/orders/${orderId}`, orderData);
+    return response.data;
+}
+
+// Update order status
+export async function updateOrderStatus(orderId, status) {
+    const response = await apiClient.patch(`/orders/${orderId}/status`, { status });
+    return response.data;
+}
+
+// Close order
+export async function closeOrder(orderId) {
+    const response = await apiClient.post(`/orders/${orderId}/close`);
+    return response.data;
+}
+
+// Cancel order
+export async function cancelOrder(orderId) {
+    const response = await apiClient.post(`/orders/${orderId}/cancel`);
+    return response.data;
+}
+
+// Add order line
+export async function addOrderLine(orderId, lineData) {
+    const response = await apiClient.post(`/orders/${orderId}/lines`, lineData);
+    return response.data;
+}
+
+// Remove order line
+export async function removeOrderLine(orderId, lineId) {
+    await apiClient.delete(`/orders/${orderId}/lines/${lineId}`);
+    return true;
+}

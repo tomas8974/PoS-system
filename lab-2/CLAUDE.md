@@ -94,6 +94,8 @@ Update the files as frequently as needed.
 | Reservation Service (Read) | Working | Queries + `isEmployeeAvailable()` |
 | Frontend Login | Working | SignIn page wired to API |
 | Frontend Routes | Working | Role-based routing with `ProtectedRoute` |
+| Frontend Admin Pages | Working | All 4 admin pages have functional View/Add/Edit/Delete modals |
+| Frontend API Files | Partial | `authApi.js`, `merchantApi.js`, `userApi.js`, `catalogApi.js`, `orderApi.js` |
 
 ### What's NOT Working / Scaffolded Only
 
@@ -107,8 +109,9 @@ Update the files as frequently as needed.
 | Payment Service | All TODO | All 6 methods throw `UnsupportedOperationException` |
 | Pricing Service | All TODO | All 7 methods throw `UnsupportedOperationException` |
 | Reservation Service (Write) | TODO | `createReservation()`, `updateStatus()`, `generateOrder()` |
-| Frontend API Files | Missing | Only `authApi.js` and `merchantApi.js` exist |
-| Frontend Pages | UI Only | All pages use hardcoded test data |
+| Frontend API Files | Partial | Missing `paymentApi.js`, `reservationApi.js`, `pricingApi.js`, `inventoryApi.js` |
+| Frontend Employee/User Pages | UI Only | Employee and User pages still use hardcoded test data |
+| Admin Pages Backend Integration | Pending | Admin pages use local state, need to wire to backend APIs |
 
 ### Infrastructure Checklist
 
@@ -121,9 +124,12 @@ Update the files as frequently as needed.
 - [x] JWT (jjwt) dependency in `pom.xml`
 - [x] Test users auto-created (`DataInitializer`)
 - [x] Global exception handler (`GlobalExceptionHandler`)
+- [x] Frontend admin page modals (View/Add/Edit/Delete)
+- [x] Frontend API files for core modules (user, catalog, order)
 - [ ] JWT authentication filter implementation
 - [ ] `@PreAuthorize` annotations on controllers
 - [ ] Audit logging interceptor
+- [ ] Wire admin pages to backend APIs
 
 ---
 
@@ -156,13 +162,16 @@ Update the files as frequently as needed.
 2. Create Axios interceptor to attach `Authorization: Bearer <token>` header
 3. Handle 401 responses globally (redirect to login)
 4. Wire Registration page to `POST /api/users`
+5. ~~Create `userApi.js` for employee CRUD~~ **DONE**
+6. ~~Implement Employee Management UI~~ **DONE** - View/Add/Edit/Delete modals
+7. Wire `/admin/employee-management` to backend API (replace local state)
 
 #### Files to Modify
 ```
 backend/src/main/java/.../config/SecurityConfig.java
 backend/src/main/java/.../auth/service/impl/AuthServiceImpl.java
 backend/src/main/java/.../user/service/UserServiceImpl.java
-frontend/src/api/authApi.js
+frontend/src/pages/admin/EmployeeManagement.jsx (wire to API)
 frontend/src/context/AuthContext.jsx
 ```
 
@@ -187,27 +196,16 @@ frontend/src/context/AuthContext.jsx
    - `getCurrentTaxRate(merchantId)` - query by current timestamp
 
 #### Frontend Tasks
-1. Create `catalogApi.js`:
-   ```javascript
-   getProducts(merchantId)
-   getProductById(id)
-   createProduct(data)
-   updateProduct(id, data)
-   deleteProduct(id)
-   getServices(merchantId)
-   createService(data)
-   // ... similar patterns
-   ```
-2. Wire `/admin/catalogue-management` page to API
-3. Implement Add Product / Add Service forms
-4. Display product variations with price modifiers
+1. ~~Create `catalogApi.js`~~ **DONE** - Full CRUD for products, services, variations
+2. ~~Implement Add Product / Add Service forms~~ **DONE** - Modal dialogs with validation
+3. ~~Display product variations with price modifiers~~ **DONE** - View dialog shows variations with Chips
+4. Wire `/admin/catalogue-management` page to backend API (replace local state)
 
 #### Files to Modify
 ```
 backend/src/main/java/.../catalog/service/CatalogServiceImpl.java
 backend/src/main/java/.../pricing/service/PricingServiceImpl.java
-frontend/src/api/catalogApi.js (new)
-frontend/src/pages/admin/CatalogueManagement.jsx
+frontend/src/pages/admin/CatalogueManagement.jsx (wire to API)
 ```
 
 ---
@@ -228,16 +226,16 @@ frontend/src/pages/admin/CatalogueManagement.jsx
    - Plan hierarchy: FREE < BASIC < PRO
 
 #### Frontend Tasks
-1. Extend `merchantApi.js` with create/update/delete
-2. Wire `/admin/business-management` page to API
-3. Display plan badges with upgrade prompts
-4. Show feature availability per plan
+1. ~~Extend `merchantApi.js` with create/update/delete~~ **DONE** - Already exists
+2. ~~Implement Add/Edit/Delete Business forms~~ **DONE** - Modal dialogs with plan selection
+3. ~~Display plan badges~~ **DONE** - Pro/Basic/Free with color coding
+4. Wire `/admin/business-management` page to backend API (replace local state)
+5. Show feature availability per plan
 
 #### Files to Modify
 ```
 backend/src/main/java/.../merchant/service/MerchantServiceImpl.java
-frontend/src/api/merchantApi.js
-frontend/src/pages/admin/BusinessManagement.jsx
+frontend/src/pages/admin/BusinessManagement.jsx (wire to API)
 ```
 
 ---
@@ -269,20 +267,20 @@ frontend/src/pages/admin/BusinessManagement.jsx
    - `createOrderFromReservation(reservationId)` - pre-populate with service line
 
 #### Frontend Tasks
-1. Create `orderApi.js` with full CRUD
-2. Wire `/employee/order-management` - active order detail
-3. Wire `/employee/dashboard` - today's orders list
-4. Implement "Add to Order" flow from catalog selection
-5. Wire `/admin/order-management` - all orders overview
+1. ~~Create `orderApi.js` with full CRUD~~ **DONE** - Full lifecycle operations
+2. ~~Implement `/admin/order-management` UI~~ **DONE** - View/Create/Edit/Complete/Cancel modals
+3. Wire `/admin/order-management` page to backend API (replace local state)
+4. Wire `/employee/order-management` - active order detail
+5. Wire `/employee/dashboard` - today's orders list
+6. Implement "Add to Order" flow from catalog selection
 
 #### Files to Modify
 ```
 backend/src/main/java/.../order/service/OrderServiceImpl.java
 backend/src/main/java/.../pricing/service/PricingServiceImpl.java
-frontend/src/api/orderApi.js (new)
+frontend/src/pages/admin/OrderManagement.jsx (wire to API)
 frontend/src/pages/employee/OrderManagement.jsx
 frontend/src/pages/employee/Dashboard.jsx
-frontend/src/pages/admin/OrderManagement.jsx
 ```
 
 ---
@@ -489,10 +487,11 @@ CONTINUOUS:
 
 ## Quick Wins
 
-1. **Create frontend API files** - `catalogApi.js`, `orderApi.js`, etc. (unlocks frontend integration)
+1. ~~**Create frontend API files** - `catalogApi.js`, `orderApi.js`, etc. (unlocks frontend integration)~~ **DONE**
 2. **Wire JWT filter** - Secures all API endpoints
 3. **Implement UserService CRUD** - Enables employee management
-4. **Connect Admin pages to APIs** - Replace hardcoded test data
+4. **Connect Admin pages to APIs** - Replace local state with API calls (API files ready)
+5. **Implement backend services** - CatalogService, OrderService to enable full integration
 
 ## Test Credentials (DataInitializer)
 

@@ -23,7 +23,10 @@ CPS (Centralized Point of Sales) frontend is a React 19 single-page application 
 frontend/src/
 ├── api/                    # API integration modules
 │   ├── authApi.js          # Authentication API
-│   └── merchantApi.js      # Merchant CRUD API
+│   ├── merchantApi.js      # Merchant CRUD API
+│   ├── userApi.js          # User/Employee CRUD API
+│   ├── catalogApi.js       # Products, Services, Variations API
+│   └── orderApi.js         # Order management API
 ├── components/
 │   ├── common/             # Reusable UI components
 │   │   ├── ActionButton.jsx
@@ -72,10 +75,10 @@ frontend/src/
 
 | Page | Route | Purpose | Status |
 |------|-------|---------|--------|
-| EmployeeManagement.jsx | `/admin/employee-management` | Manage employees | UI with test data |
-| BusinessManagement.jsx | `/admin/business-management` | Manage merchants | UI with test data |
-| OrderManagement.jsx | `/admin/order-management` | View all orders | UI with test data |
-| CatalogueManagement.jsx | `/admin/catalogue-management` | Products & services | UI with test data |
+| EmployeeManagement.jsx | `/admin/employee-management` | Manage employees | **Functional UI** - View/Add/Edit/Delete modals |
+| BusinessManagement.jsx | `/admin/business-management` | Manage merchants | **Functional UI** - View/Add/Edit/Delete modals |
+| OrderManagement.jsx | `/admin/order-management` | View all orders | **Functional UI** - View/Create/Edit/Complete/Cancel modals |
+| CatalogueManagement.jsx | `/admin/catalogue-management` | Products & services | **Functional UI** - Full CRUD + Variations |
 
 ### Employee Pages (`pages/employee/`)
 
@@ -152,15 +155,56 @@ updateMerchant(id, data)   → PATCH /api/merchants/{id}
 deleteMerchant(id)         → DELETE /api/merchants/{id}
 ```
 
+#### userApi.js
+```javascript
+fetchUsers()                → GET /api/users
+fetchUserById(id)           → GET /api/users/{id}
+fetchUsersByMerchant(id)    → GET /api/users/merchant/{id}
+createUser(data)            → POST /api/users
+updateUser(id, data)        → PATCH /api/users/{id}
+deleteUser(id)              → DELETE /api/users/{id}
+```
+
+#### catalogApi.js
+```javascript
+// Products
+fetchProducts(merchantId)           → GET /api/products
+fetchProductById(id)                → GET /api/products/{id}
+createProduct(data)                 → POST /api/products
+updateProduct(id, data)             → PATCH /api/products/{id}
+deleteProduct(id)                   → DELETE /api/products/{id}
+
+// Product Variations
+fetchProductVariations(productId)   → GET /api/products/{id}/variations
+createProductVariation(productId, data) → POST /api/products/{id}/variations
+
+// Services
+fetchServices(merchantId)           → GET /api/services
+fetchServiceById(id)                → GET /api/services/{id}
+createService(data)                 → POST /api/services
+updateService(id, data)             → PATCH /api/services/{id}
+deleteService(id)                   → DELETE /api/services/{id}
+```
+
+#### orderApi.js
+```javascript
+fetchOrders(merchantId)     → GET /api/orders
+fetchOrderById(id)          → GET /api/orders/{id}
+createOrder(data)           → POST /api/orders
+updateOrder(id, data)       → PATCH /api/orders/{id}
+updateOrderStatus(id, status) → PATCH /api/orders/{id}/status
+closeOrder(id)              → POST /api/orders/{id}/close
+cancelOrder(id)             → POST /api/orders/{id}/cancel
+addOrderLine(id, lineData)  → POST /api/orders/{id}/lines
+removeOrderLine(id, lineId) → DELETE /api/orders/{id}/lines/{lineId}
+```
+
 ### Missing API Modules (Need Implementation)
 
 | Module | Endpoints | Priority |
 |--------|-----------|----------|
-| `catalogApi.js` | Products, Services, Variations | High |
-| `orderApi.js` | Orders, OrderLines | High |
 | `paymentApi.js` | Payments, Refunds | High |
 | `reservationApi.js` | Reservations | High |
-| `userApi.js` | User CRUD | Medium |
 | `pricingApi.js` | Tax rates, Discounts | Medium |
 | `inventoryApi.js` | Stock management | Low |
 
@@ -327,6 +371,25 @@ export default {
 
 1. **No JWT Token Handling** - Auth stores user data but not JWT tokens
 2. **No Axios Interceptors** - Bearer token not automatically attached to requests
-3. **Test Data Everywhere** - Most pages use hardcoded data instead of API calls
+3. **Test Data on Non-Admin Pages** - Employee and User pages still use hardcoded data
 4. **No Loading States** - Pages don't show loading indicators during API calls
 5. **No Error Handling** - API errors not properly displayed to users
+6. **Admin Pages Use Local State** - All admin pages have functional UI but use local state instead of API calls (ready to wire to backend)
+
+## Recent Changes
+
+### Admin Pages (November 2024)
+All 4 admin pages now have fully functional UI with modals:
+
+- **BusinessManagement**: View details, Add/Edit/Delete business with plan selection
+- **EmployeeManagement**: View details, Add/Edit/Delete employee with role/status
+- **CatalogueManagement**:
+  - Products: View details (with variations), Add/Edit/Delete product, Add variation with price modifier
+  - Services: View details, Add/Edit/Delete service with duration
+- **OrderManagement**: View order details with items, Create/Edit order, Mark complete, Cancel order
+
+All modals include:
+- Form validation (required fields)
+- Success notifications via Snackbar
+- Confirmation dialogs for destructive actions
+- Disabled actions for completed/cancelled orders
