@@ -96,6 +96,8 @@ Update the files as frequently as needed.
 | Frontend Routes | Working | Role-based routing with `ProtectedRoute` |
 | Frontend Admin Pages | Working | All 4 admin pages have functional View/Add/Edit/Delete modals |
 | Frontend API Files | Partial | `authApi.js`, `merchantApi.js`, `userApi.js`, `catalogApi.js`, `orderApi.js` |
+| Employee Type System | Working | Backend enum + User entity field + DTOs + Frontend components |
+| Employee Dashboard | Enhanced | Type-specific UI (colors, icons, terminology) for Food Service vs Beauty Spa |
 
 ### What's NOT Working / Scaffolded Only
 
@@ -126,6 +128,9 @@ Update the files as frequently as needed.
 - [x] Global exception handler (`GlobalExceptionHandler`)
 - [x] Frontend admin page modals (View/Add/Edit/Delete)
 - [x] Frontend API files for core modules (user, catalog, order)
+- [x] Employee type distinction (FOOD_SERVICE, BEAUTY_SPA)
+- [x] EmployeeTypeChip component with icons
+- [x] Type-specific Employee Dashboard UI
 - [ ] JWT authentication filter implementation
 - [ ] `@PreAuthorize` annotations on controllers
 - [ ] Audit logging interceptor
@@ -495,8 +500,13 @@ CONTINUOUS:
 
 ## Test Credentials (DataInitializer)
 
-| Email | Password | Role | Access |
-|-------|----------|------|--------|
-| admin@admin | 123 | OWNER | Full admin access |
-| employee@employee | 123 | EMPLOYEE | Employee dashboard |
-| user@user | 123 | USER | Customer interface |
+| Email | Password | Role | Employee Type | Access |
+|-------|----------|------|---------------|--------|
+| admin | 123 | OWNER | - | Full admin access |
+| employee | 123 | EMPLOYEE | FOOD_SERVICE | Employee dashboard (Restaurant) |
+| stylist | 123 | EMPLOYEE | BEAUTY_SPA | Employee dashboard (Salon) |
+| user | 123 | USER | - | Customer interface |
+
+### Employee Types
+- **FOOD_SERVICE** - Restaurant, catering, food service workers (orange theme)
+- **BEAUTY_SPA** - Salon, spa, wellness service workers (pink theme)

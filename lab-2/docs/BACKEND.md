@@ -21,7 +21,7 @@ CPS (Centralized Point of Sales) backend is a Spring Boot 3.5.7 application buil
 ## Package Structure
 
 ```
-src/main/java/com/chillbill/
+src/main/java/com/sales/pos_system/
 ├── auth/           # Authentication & Login
 ├── user/           # User Management
 ├── merchant/       # Business/Merchant Management
@@ -58,16 +58,21 @@ src/main/java/com/chillbill/
 **Purpose:** Manages employee profiles within a merchant's organization.
 
 **Components:**
-- `User` entity with fields: id, merchantId, email, fullName, role, passwordHash, hireDate, salary, status
+- `User` entity with fields: id, merchantId, email, fullName, role, employeeType, passwordHash, hireDate, salary, status
 - `UserController` - CRUD endpoints at `/api/users`
 - `UserService` / `UserServiceImpl`
-- `UserDTO`, `UserCreateRequest`, `UserUpdateRequest`
+- `UserResponse`, `UserCreateRequest`, `UserUpdateRequest` DTOs
 
-**Roles:** `OWNER`, `MANAGER`, `EMPLOYEE`
+**Roles:** `OWNER`, `MANAGER`, `EMPLOYEE`, `USER`
+
+**Employee Types:** `FOOD_SERVICE`, `BEAUTY_SPA`
+- Used to distinguish between restaurant workers and salon/spa workers
+- Affects frontend UI theming and terminology
+- Stored as nullable field (only relevant for EMPLOYEE role)
 
 **Implementation Status:**
 - Read operations: Working
-- Create/Update/Delete: Not implemented (TODO)
+- Create/Update/Delete: Working (includes employeeType)
 
 ### 3. Merchant Module (`merchant/`)
 
@@ -198,7 +203,7 @@ src/main/java/com/chillbill/
 ### Development (H2)
 ```properties
 spring.profiles.active=dev
-spring.datasource.url=jdbc:h2:mem:chillbill
+spring.datasource.url=jdbc:h2:mem:cps
 spring.h2.console.enabled=true
 spring.h2.console.path=/h2-console
 ```
@@ -207,7 +212,7 @@ Access H2 console at: `http://localhost:8080/h2-console`
 ### Production (PostgreSQL)
 ```properties
 spring.profiles.active=prod
-spring.datasource.url=jdbc:postgresql://localhost:5432/chillbill
+spring.datasource.url=jdbc:postgresql://localhost:5432/cps
 ```
 
 ## Security Configuration
@@ -249,13 +254,22 @@ spring.datasource.url=jdbc:postgresql://localhost:5432/chillbill
 
 `DataInitializer.java` creates test users on startup:
 
-| Email | Password | Role |
-|-------|----------|------|
-| admin@admin | 123 | OWNER |
-| employee@employee | 123 | EMPLOYEE |
-| user@user | 123 | USER |
+| Email | Password | Role | Employee Type |
+|-------|----------|------|---------------|
+| admin | 123 | OWNER | - |
+| employee | 123 | EMPLOYEE | FOOD_SERVICE |
+| stylist | 123 | EMPLOYEE | BEAUTY_SPA |
+| user | 123 | USER | - |
 
 All users belong to "CPS Admin" merchant with PRO plan.
+
+### Enums
+
+**UserRole:** `OWNER`, `MANAGER`, `EMPLOYEE`, `USER`
+
+**EmployeeType:** `FOOD_SERVICE`, `BEAUTY_SPA`
+- `FOOD_SERVICE` - Restaurant, catering, food service workers
+- `BEAUTY_SPA` - Salon, spa, wellness service workers
 
 ## Entity Relationships
 

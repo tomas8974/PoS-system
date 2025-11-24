@@ -42,6 +42,7 @@ export function AuthProvider({ children }) {
         name: response.fullName,
         role: mapRole(response.role),
         backendRole: response.role,
+        employeeType: response.employeeType,
       };
       setUser(u);
       return u;

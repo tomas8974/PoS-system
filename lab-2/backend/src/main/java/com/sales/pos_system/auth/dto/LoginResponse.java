@@ -1,5 +1,6 @@
 package com.sales.pos_system.auth.dto;
 
+import com.sales.pos_system.common.enums.EmployeeType;
 import com.sales.pos_system.common.enums.UserRole;
 import lombok.Builder;
 import lombok.Data;
@@ -14,6 +15,7 @@ public class LoginResponse {
     private String email;
     private String fullName;
     private UserRole role;
+    private EmployeeType employeeType;
     private String accessToken;
     private String refreshToken;
     private String message;

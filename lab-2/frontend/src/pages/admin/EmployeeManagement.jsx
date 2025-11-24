@@ -31,6 +31,7 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { useNavigate } from "react-router-dom";
+import EmployeeTypeChip from "../../components/common/EmployeeTypeChip";
 
 export default function EmployeeManagement() {
   const navigate = useNavigate();
@@ -51,6 +52,7 @@ export default function EmployeeManagement() {
     name: "",
     email: "",
     role: "Employee",
+    employeeType: "",
     status: "Active",
   });
 
@@ -60,6 +62,7 @@ export default function EmployeeManagement() {
       name: `Test Employee ${i + 1}`,
       email: `employee${i + 1}@example.com`,
       role: i % 3 === 0 ? "Manager" : "Employee",
+      employeeType: i % 2 === 0 ? "FOOD_SERVICE" : "BEAUTY_SPA",
       hireDate: `202${i % 4}-0${(i % 9) + 1}-15`,
       status: i % 2 === 0 ? "Active" : "Inactive",
     }))
@@ -84,13 +87,14 @@ export default function EmployeeManagement() {
       name: employee.name,
       email: employee.email,
       role: employee.role,
+      employeeType: employee.employeeType || "",
       status: employee.status,
     });
     setEditDialogOpen(true);
   };
 
   const handleAdd = () => {
-    setFormData({ name: "", email: "", role: "Employee", status: "Active" });
+    setFormData({ name: "", email: "", role: "Employee", employeeType: "", status: "Active" });
     setAddDialogOpen(true);
   };
 
@@ -250,7 +254,7 @@ export default function EmployeeManagement() {
           <Table stickyHeader>
             <TableHead>
               <TableRow sx={{ bgcolor: "#f5f5f5" }}>
-                {["Employee-ID", "Full Name", "Email", "Role", "Hire Date", "Status", "Actions"].map((head) => (
+                {["Employee-ID", "Full Name", "Email", "Role", "Type", "Hire Date", "Status", "Actions"].map((head) => (
                   <TableCell key={head} sx={{ fontWeight: "bold", color: "text.primary" }}>
                     {head}
                   </TableCell>
@@ -267,6 +271,9 @@ export default function EmployeeManagement() {
                     <Box component="span" sx={getRoleStyle()}>
                       {emp.role}
                     </Box>
+                  </TableCell>
+                  <TableCell>
+                    <EmployeeTypeChip type={emp.employeeType} size="small" />
                   </TableCell>
                   <TableCell>{emp.hireDate}</TableCell>
                   <TableCell>
@@ -304,6 +311,10 @@ export default function EmployeeManagement() {
               <Typography variant="body1" sx={{ mb: 1 }}><strong>Name:</strong> {selectedEmployee.name}</Typography>
               <Typography variant="body1" sx={{ mb: 1 }}><strong>Email:</strong> {selectedEmployee.email}</Typography>
               <Typography variant="body1" sx={{ mb: 1 }}><strong>Role:</strong> {selectedEmployee.role}</Typography>
+              <Box sx={{ mb: 1, display: "flex", alignItems: "center", gap: 1 }}>
+                <strong>Employee Type:</strong>
+                <EmployeeTypeChip type={selectedEmployee.employeeType} />
+              </Box>
               <Typography variant="body1" sx={{ mb: 1 }}><strong>Hire Date:</strong> {selectedEmployee.hireDate}</Typography>
               <Typography variant="body1" sx={{ mb: 1 }}><strong>Status:</strong> {selectedEmployee.status}</Typography>
             </Box>
@@ -346,6 +357,29 @@ export default function EmployeeManagement() {
               >
                 <MenuItem value="Employee">Employee</MenuItem>
                 <MenuItem value="Manager">Manager</MenuItem>
+              </Select>
+            </FormControl>
+            <FormControl fullWidth>
+              <InputLabel>Employee Type</InputLabel>
+              <Select
+                name="employeeType"
+                value={formData.employeeType}
+                label="Employee Type"
+                onChange={handleFormChange}
+              >
+                <MenuItem value="">
+                  <em>Not specified</em>
+                </MenuItem>
+                <MenuItem value="FOOD_SERVICE">
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <EmployeeTypeChip type="FOOD_SERVICE" showTooltip={false} />
+                  </Box>
+                </MenuItem>
+                <MenuItem value="BEAUTY_SPA">
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <EmployeeTypeChip type="BEAUTY_SPA" showTooltip={false} />
+                  </Box>
+                </MenuItem>
               </Select>
             </FormControl>
             <FormControl fullWidth>
@@ -402,6 +436,29 @@ export default function EmployeeManagement() {
               >
                 <MenuItem value="Employee">Employee</MenuItem>
                 <MenuItem value="Manager">Manager</MenuItem>
+              </Select>
+            </FormControl>
+            <FormControl fullWidth>
+              <InputLabel>Employee Type</InputLabel>
+              <Select
+                name="employeeType"
+                value={formData.employeeType}
+                label="Employee Type"
+                onChange={handleFormChange}
+              >
+                <MenuItem value="">
+                  <em>Not specified</em>
+                </MenuItem>
+                <MenuItem value="FOOD_SERVICE">
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <EmployeeTypeChip type="FOOD_SERVICE" showTooltip={false} />
+                  </Box>
+                </MenuItem>
+                <MenuItem value="BEAUTY_SPA">
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <EmployeeTypeChip type="BEAUTY_SPA" showTooltip={false} />
+                  </Box>
+                </MenuItem>
               </Select>
             </FormControl>
             <FormControl fullWidth>

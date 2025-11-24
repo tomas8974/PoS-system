@@ -31,6 +31,7 @@ frontend/src/
 │   ├── common/             # Reusable UI components
 │   │   ├── ActionButton.jsx
 │   │   ├── DataTable.jsx
+│   │   ├── EmployeeTypeChip.jsx  # Employee type indicator with icons
 │   │   ├── SearchBar.jsx
 │   │   └── StatusChip.jsx
 │   ├── forms/              # Form components
@@ -84,10 +85,14 @@ frontend/src/
 
 | Page | Route | Purpose | Status |
 |------|-------|---------|--------|
-| Dashboard.jsx | `/employee/dashboard` | Daily appointments | UI with test data |
+| Dashboard.jsx | `/employee/dashboard` | Daily appointments/orders | **Enhanced** - Type-specific UI |
 | OrderManagement.jsx | `/employee/order-management` | Active order detail | UI with test data |
 | PaymentFlow.jsx | `/employee/payment-flow` | Process payments | UI only |
 | OrderHistory.jsx | `/employee/order-history` | Past orders | UI with test data |
+
+**Employee Type-Specific Features:**
+- **FOOD_SERVICE** (Restaurant): Orange theme, "Orders" terminology, table-based workflow
+- **BEAUTY_SPA** (Salon): Pink theme, "Appointments" terminology, client-based workflow
 
 ### User Pages (`pages/user/`)
 
@@ -120,7 +125,8 @@ const { user, login, logout, clearError, error, loading } = useAuth();
   email: "user@example.com",
   name: "John Doe",
   role: "admin",        // Frontend role (admin, employee, user)
-  backendRole: "OWNER"  // Backend role (OWNER, MANAGER, EMPLOYEE)
+  backendRole: "OWNER", // Backend role (OWNER, MANAGER, EMPLOYEE, USER)
+  employeeType: "FOOD_SERVICE" // Employee type (FOOD_SERVICE, BEAUTY_SPA) - only for employees
 }
 ```
 
@@ -378,11 +384,34 @@ export default {
 
 ## Recent Changes
 
+### Employee Type System (November 2024)
+
+Added employee type distinction to differentiate between food service and beauty/spa workers:
+
+**New Components:**
+- `EmployeeTypeChip.jsx` - Displays employee type with icon and color
+  - FOOD_SERVICE: Restaurant icon, orange theme
+  - BEAUTY_SPA: Spa icon, pink theme
+
+**Updated Pages:**
+- **Employee Dashboard** - Type-specific UI:
+  - Different color themes (orange for food service, pink for spa)
+  - Different terminology ("Orders" vs "Appointments", "Take Order" vs "Start Service")
+  - Different sample data based on employee type
+  - Employee type chip displayed in header
+- **Admin EmployeeManagement** - Added "Type" column and selector in Add/Edit dialogs
+
+**Backend Integration:**
+- `EmployeeType` enum: `FOOD_SERVICE`, `BEAUTY_SPA`
+- User entity includes `employeeType` field
+- Login response includes `employeeType`
+- AuthContext stores `employeeType`
+
 ### Admin Pages (November 2024)
 All 4 admin pages now have fully functional UI with modals:
 
 - **BusinessManagement**: View details, Add/Edit/Delete business with plan selection
-- **EmployeeManagement**: View details, Add/Edit/Delete employee with role/status
+- **EmployeeManagement**: View details, Add/Edit/Delete employee with role/status/type
 - **CatalogueManagement**:
   - Products: View details (with variations), Add/Edit/Delete product, Add variation with price modifier
   - Services: View details, Add/Edit/Delete service with duration

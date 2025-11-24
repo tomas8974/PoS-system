@@ -1,5 +1,6 @@
 package com.sales.pos_system.user.dto;
 
+import com.sales.pos_system.common.enums.EmployeeType;
 import com.sales.pos_system.common.enums.UserRole;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -27,4 +28,6 @@ public class UserCreateRequest {
 
     @NotNull
     private UserRole role;
+
+    private EmployeeType employeeType;
 }

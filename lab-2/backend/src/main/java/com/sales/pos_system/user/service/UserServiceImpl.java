@@ -42,6 +42,7 @@ public class UserServiceImpl implements UserService {
                 .fullName(request.getFullName())
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .role(request.getRole())
+                .employeeType(request.getEmployeeType())
                 .status(UserStatus.ACTIVE)
                 .build();
 
@@ -89,6 +90,10 @@ public class UserServiceImpl implements UserService {
             user.setEmail(request.getEmail());
         }
 
+        if (request.getEmployeeType() != null) {
+            user.setEmployeeType(request.getEmployeeType());
+        }
+
         var updatedUser = userRepository.save(user);
         return mapToResponse(updatedUser);
     }
@@ -108,6 +113,7 @@ public class UserServiceImpl implements UserService {
             .email(user.getEmail())
             .fullName(user.getFullName())
             .role(user.getRole())
+            .employeeType(user.getEmployeeType())
             .status(user.getStatus())
             .build();
     }
