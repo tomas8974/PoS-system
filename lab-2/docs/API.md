@@ -22,12 +22,18 @@ Content-Type: application/json
 ```json
 {
   "id": "uuid",
-  "email": "admin@admin",
+  "merchantId": "uuid",
+  "email": "admin",
   "fullName": "Admin User",
   "role": "OWNER",
-  "merchantId": "uuid"
+  "employeeType": null,
+  "accessToken": "jwt-token",
+  "refreshToken": "refresh-token",
+  "message": "Login successful"
 }
 ```
+
+**Employee Type Values:** `FOOD_SERVICE`, `BEAUTY_SPA` (null for non-employees)
 
 **Note:** JWT authentication is not yet implemented. Currently all endpoints are publicly accessible.
 
@@ -48,18 +54,23 @@ GET /api/users?merchantId={merchantId}
     "email": "employee@example.com",
     "fullName": "John Doe",
     "role": "EMPLOYEE",
-    "merchantId": "uuid",
+    "employeeType": "FOOD_SERVICE",
     "status": "ACTIVE"
   }
 ]
 ```
+
+**Employee Types:**
+- `FOOD_SERVICE` - Restaurant, catering, food service workers
+- `BEAUTY_SPA` - Salon, spa, wellness service workers
+- `null` - Non-employee users (OWNER, MANAGER, USER)
 
 ### Get User by ID
 ```http
 GET /api/users/{id}
 ```
 
-### Create User (Not Implemented)
+### Create User
 ```http
 POST /api/users
 Content-Type: application/json
@@ -69,25 +80,28 @@ Content-Type: application/json
   "fullName": "Jane Doe",
   "password": "password123",
   "role": "EMPLOYEE",
+  "employeeType": "BEAUTY_SPA",
   "merchantId": "uuid"
 }
 ```
 
-### Update User (Not Implemented)
+### Update User
 ```http
 PATCH /api/users/{id}
 Content-Type: application/json
 
 {
   "fullName": "Updated Name",
-  "email": "updated@example.com"
+  "email": "updated@example.com",
+  "employeeType": "FOOD_SERVICE"
 }
 ```
 
-### Delete User (Not Implemented)
+### Delete User
 ```http
 DELETE /api/users/{id}
 ```
+**Note:** Soft delete - sets user status to TERMINATED
 
 ---
 
@@ -104,7 +118,7 @@ GET /api/merchants
   {
     "id": "uuid",
     "name": "CPS Admin",
-    "email": "admin@chillbill.com",
+    "email": "admin@cps.com",
     "phone": "+1234567890",
     "plan": "PRO"
   }
@@ -595,7 +609,7 @@ All endpoints return standardized error responses:
 | Endpoint Group | GET | POST | PATCH | DELETE |
 |----------------|-----|------|-------|--------|
 | Auth | - | Working | - | - |
-| Users | Working | TODO | TODO | TODO |
+| Users | Working | Working | Working | Working |
 | Merchants | Working | TODO | TODO | TODO |
 | Catalog/Products | Scaffolded | TODO | TODO | - |
 | Catalog/Services | Scaffolded | TODO | TODO | - |

@@ -1,5 +1,6 @@
 package com.sales.pos_system.config;
 
+import com.sales.pos_system.common.enums.EmployeeType;
 import com.sales.pos_system.common.enums.MerchantPlan;
 import com.sales.pos_system.common.enums.UserRole;
 import com.sales.pos_system.common.enums.UserStatus;
@@ -29,8 +30,8 @@ public class DataInitializer implements CommandLineRunner {
 
             // Create default merchant first (required for user)
             Merchant merchant = Merchant.builder()
-                    .name("ChillBill Admin")
-                    .email("admin@chillbill.com")
+                    .name("CPS Admin")
+                    .email("admin@cps.com")
                     .phone("+1234567890")
                     .plan(MerchantPlan.PRO)
                     .build();
@@ -53,18 +54,33 @@ public class DataInitializer implements CommandLineRunner {
 
             log.info("Default admin user created: email='admin', password='123'");
 
-            // Create employee user with password "123"
-            User employeeUser = User.builder()
+            // Create food service employee with password "123"
+            User foodServiceEmployee = User.builder()
                     .email("employee")
-                    .fullName("Employee User")
+                    .fullName("Food Service Employee")
                     .passwordHash(passwordEncoder.encode("123"))
                     .role(UserRole.EMPLOYEE)
+                    .employeeType(EmployeeType.FOOD_SERVICE)
                     .status(UserStatus.ACTIVE)
                     .merchant(merchant)
                     .build();
-            userRepository.save(employeeUser);
+            userRepository.save(foodServiceEmployee);
 
-            log.info("Default employee user created: email='employee', password='123'");
+            log.info("Default food service employee created: email='employee', password='123'");
+
+            // Create beauty spa employee with password "123"
+            User beautySpaEmployee = User.builder()
+                    .email("stylist")
+                    .fullName("Beauty Spa Stylist")
+                    .passwordHash(passwordEncoder.encode("123"))
+                    .role(UserRole.EMPLOYEE)
+                    .employeeType(EmployeeType.BEAUTY_SPA)
+                    .status(UserStatus.ACTIVE)
+                    .merchant(merchant)
+                    .build();
+            userRepository.save(beautySpaEmployee);
+
+            log.info("Default beauty spa employee created: email='stylist', password='123'");
 
             // Create regular user with password "123"
             User regularUser = User.builder()

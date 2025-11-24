@@ -1,6 +1,7 @@
 package com.sales.pos_system.user.entity;
 
 import com.sales.pos_system.common.entity.BaseEntity;
+import com.sales.pos_system.common.enums.EmployeeType;
 import com.sales.pos_system.common.enums.UserRole;
 import com.sales.pos_system.common.enums.UserStatus;
 import com.sales.pos_system.merchant.entity.Merchant;
@@ -32,6 +33,10 @@ public class User extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private UserRole role;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "employee_type")
+    private EmployeeType employeeType;
 
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;

@@ -12,26 +12,84 @@ import {
   Container,
   Collapse,
   Paper,
+  Chip,
 } from "@mui/material";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 import MenuIcon from "@mui/icons-material/Menu";
+import RestaurantIcon from "@mui/icons-material/Restaurant";
+import SpaIcon from "@mui/icons-material/Spa";
+import AddShoppingCartIcon from "@mui/icons-material/AddShoppingCart";
+import EventIcon from "@mui/icons-material/Event";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
+import EmployeeTypeChip from "../../components/common/EmployeeTypeChip";
 
 export default function Dashboard() {
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
+  const { user } = useAuth();
 
-  // Sample appointments — more items for scroll testing
-  const appointments = Array.from({ length: 15 }).map((_, i) => ({
-    name: `Client ${i + 1}`,
-    time: `${9 + i}:00 AM`,
-    service: "Sample service",
-    note: "Sample note for this appointment",
-  }));
+  const employeeType = user?.employeeType;
+  const isFoodService = employeeType === "FOOD_SERVICE";
+  const isBeautySpa = employeeType === "BEAUTY_SPA";
+
+  // Type-specific configuration
+  const typeConfig = {
+    FOOD_SERVICE: {
+      itemLabel: "Orders",
+      itemLabelSingular: "Order",
+      actionLabel: "Take Order",
+      icon: <RestaurantIcon />,
+      color: "#ff9800",
+      bgColor: "#fff3e0",
+      sampleItems: Array.from({ length: 8 }).map((_, i) => ({
+        id: `ORD-${String(i + 1).padStart(3, "0")}`,
+        name: `Table ${i + 1}`,
+        time: `${9 + i}:${(i * 15) % 60 || "00"} ${i < 3 ? "AM" : "PM"}`,
+        service: `${2 + (i % 4)} items`,
+        note: i % 2 === 0 ? "Dine-in" : "Takeaway",
+        status: i % 3 === 0 ? "Pending" : i % 3 === 1 ? "Preparing" : "Ready",
+      })),
+    },
+    BEAUTY_SPA: {
+      itemLabel: "Appointments",
+      itemLabelSingular: "Appointment",
+      actionLabel: "Start Service",
+      icon: <SpaIcon />,
+      color: "#e91e63",
+      bgColor: "#fce4ec",
+      sampleItems: Array.from({ length: 10 }).map((_, i) => ({
+        id: `APT-${String(i + 1).padStart(3, "0")}`,
+        name: `Client ${i + 1}`,
+        time: `${9 + i}:00 ${i < 3 ? "AM" : "PM"}`,
+        service: ["Haircut", "Massage", "Manicure", "Facial", "Hair Color"][i % 5],
+        note: ["Regular client", "First visit", "VIP member", "Has allergies", "Prefers silence"][i % 5],
+        status: i % 3 === 0 ? "Checked In" : i % 3 === 1 ? "Waiting" : "Scheduled",
+      })),
+    },
+  };
+
+  // Default to FOOD_SERVICE if no type is set
+  const config = typeConfig[employeeType] || typeConfig.FOOD_SERVICE;
+  const items = config.sampleItems;
 
   const today = new Date();
   const options = { month: "long", day: "numeric", year: "numeric" };
   const formattedDate = today.toLocaleDateString(undefined, options);
+
+  const getStatusColor = (status) => {
+    const statusColors = {
+      // Food service statuses
+      "Pending": { bg: "#fff3e0", color: "#e65100" },
+      "Preparing": { bg: "#e3f2fd", color: "#1565c0" },
+      "Ready": { bg: "#e8f5e9", color: "#2e7d32" },
+      // Beauty spa statuses
+      "Scheduled": { bg: "#f3e5f5", color: "#7b1fa2" },
+      "Waiting": { bg: "#fff3e0", color: "#e65100" },
+      "Checked In": { bg: "#e8f5e9", color: "#2e7d32" },
+    };
+    return statusColors[status] || { bg: "#f5f5f5", color: "#616161" };
+  };
 
   return (
     <Box
@@ -43,10 +101,10 @@ export default function Dashboard() {
         minHeight: "100vh",
       }}
     >
-                  {/* Floating left vertical menu */}
+      {/* Floating left vertical menu */}
       <Box
         sx={{
-          position: "fixed",      // fixed to viewport
+          position: "fixed",
           left: 16,
           top: "50%",
           transform: "translateY(-50%)",
@@ -56,16 +114,17 @@ export default function Dashboard() {
         <Paper
           elevation={4}
           sx={{
-            bgcolor: "#e0e0e0",
+            bgcolor: config.bgColor,
             borderRadius: 8,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
             p: 1,
             boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+            border: `2px solid ${config.color}20`,
           }}
         >
-          <IconButton onClick={() => setMenuOpen(!menuOpen)} sx={{ mb: 1 }}>
+          <IconButton onClick={() => setMenuOpen(!menuOpen)} sx={{ mb: 1, color: config.color }}>
             <MenuIcon />
           </IconButton>
 
@@ -74,22 +133,23 @@ export default function Dashboard() {
               <Button
                 fullWidth
                 variant="text"
-                sx={{ color: "black", textTransform: "none" }}
+                startIcon={isFoodService ? <AddShoppingCartIcon /> : <EventIcon />}
+                sx={{ color: config.color, textTransform: "none" }}
               >
-                New Order
+                {isFoodService ? "New Order" : "New Booking"}
               </Button>
               <Button
                 fullWidth
                 variant="text"
-                sx={{ color: "black", textTransform: "none" }}
+                sx={{ color: config.color, textTransform: "none" }}
                 onClick={() => navigate("/employee/history")}
               >
-                Orders
+                {config.itemLabel}
               </Button>
               <Button
                 fullWidth
                 variant="text"
-                sx={{ color: "black", textTransform: "none" }}
+                sx={{ color: config.color, textTransform: "none" }}
               >
                 Clock-in/out
               </Button>
@@ -108,11 +168,19 @@ export default function Dashboard() {
           sx={{ borderBottom: 1, borderColor: "divider", mb: 3, px: 0 }}
         >
           <Toolbar sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Typography variant="h6" sx={{ fontWeight: "bold" }}>
-              LOGO
-            </Typography>
             <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <Avatar alt="User" />
+              <Typography variant="h6" sx={{ fontWeight: "bold" }}>
+                LOGO
+              </Typography>
+              {employeeType && <EmployeeTypeChip type={employeeType} />}
+            </Box>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                {user?.name || "Employee"}
+              </Typography>
+              <Avatar alt={user?.name} sx={{ bgcolor: config.color }}>
+                {user?.name?.charAt(0) || "E"}
+              </Avatar>
               <IconButton>
                 <NotificationsIcon />
               </IconButton>
@@ -121,17 +189,19 @@ export default function Dashboard() {
         </AppBar>
 
         {/* Date and section header */}
-        <Container sx={{ mb: 2, ml:12 }}>
-          <Typography variant="h5" sx={{ fontWeight: "bold" }}>
-            My Day - {formattedDate}
-          </Typography>
+        <Container sx={{ mb: 2, ml: 12 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1 }}>
+            <Typography variant="h5" sx={{ fontWeight: "bold" }}>
+              My Day - {formattedDate}
+            </Typography>
+          </Box>
           <Typography variant="body2" color="text.secondary">
-            Upcoming appointments
+            {isBeautySpa ? "Upcoming appointments" : "Active orders"}
           </Typography>
         </Container>
 
-        {/* Scrollable appointment list */}
-        <Container sx={{ ml:12 }}>
+        {/* Scrollable list */}
+        <Container sx={{ ml: 12 }}>
           <Paper
             elevation={0}
             sx={{
@@ -143,18 +213,35 @@ export default function Dashboard() {
             }}
           >
             <Stack spacing={3}>
-              {appointments.map((appt, index) => (
-                <Card key={index} sx={{ display: "flex", p: 2 }}>
-                  {/* Left: Image placeholder */}
+              {items.map((item, index) => (
+                <Card
+                  key={index}
+                  sx={{
+                    display: "flex",
+                    p: 2,
+                    borderLeft: `4px solid ${config.color}`,
+                    "&:hover": {
+                      boxShadow: 3,
+                    },
+                  }}
+                >
+                  {/* Left: Icon/Image placeholder */}
                   <Box
                     sx={{
                       width: 100,
                       height: 100,
-                      bgcolor: "#e0e0e0",
+                      bgcolor: config.bgColor,
                       borderRadius: 2,
                       mr: 2,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
                     }}
-                  />
+                  >
+                    <Box sx={{ color: config.color, fontSize: 40 }}>
+                      {isFoodService ? <RestaurantIcon fontSize="inherit" /> : <SpaIcon fontSize="inherit" />}
+                    </Box>
+                  </Box>
                   {/* Right: Details and buttons */}
                   <Box
                     sx={{
@@ -163,23 +250,42 @@ export default function Dashboard() {
                       flexDirection: "column",
                     }}
                   >
-                    <Typography variant="h6">
-                      {appt.name} | {appt.time}
+                    <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                      <Typography variant="h6">
+                        {item.name} | {item.time}
+                      </Typography>
+                      <Chip
+                        label={item.status}
+                        size="small"
+                        sx={{
+                          bgcolor: getStatusColor(item.status).bg,
+                          color: getStatusColor(item.status).color,
+                          fontWeight: 500,
+                        }}
+                      />
+                    </Box>
+                    <Typography variant="body2" color="text.secondary">
+                      {isBeautySpa ? "Service" : "Items"}: {item.service}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      Service: {appt.service}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      Note: {appt.note}
+                      Note: {item.note}
                     </Typography>
                     <Box sx={{ mt: 2, display: "flex", gap: 2 }}>
                       <Button
                         variant="outlined"
-                        onClick={() => navigate("/employee/orders", { state: { order: appt } })}
+                        size="small"
+                        sx={{ borderColor: config.color, color: config.color }}
+                        onClick={() => navigate("/employee/orders", { state: { order: item } })}
                       >
                         View Details
                       </Button>
-                      <Button variant="contained">Start Service</Button>
+                      <Button
+                        variant="contained"
+                        size="small"
+                        sx={{ bgcolor: config.color, "&:hover": { bgcolor: config.color, filter: "brightness(0.9)" } }}
+                      >
+                        {config.actionLabel}
+                      </Button>
                     </Box>
                   </Box>
                 </Card>
