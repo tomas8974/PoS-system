@@ -21,6 +21,24 @@ cleanup() {
     exit 0
 }
 
+cleanup_ports() {
+    echo "Cleaning up stuck ports..."
+
+    # Kill processes on port 8080 (Backend)
+    if lsof -Pi :8080 -sTCP:LISTEN -t >/dev/null 2>&1; then
+        echo "      Freeing port 8080..."
+        lsof -Ti :8080 | xargs kill -9 2>/dev/null || true
+        sleep 1
+    fi
+
+    # Kill processes on port 3000 (Frontend)
+    if lsof -Pi :3000 -sTCP:LISTEN -t >/dev/null 2>&1; then
+        echo "      Freeing port 3000..."
+        lsof -Ti :3000 | xargs kill -9 2>/dev/null || true
+        sleep 1
+    fi
+}
+
 trap cleanup SIGINT SIGTERM
 
 # PREREQUISITES CHECK
@@ -56,9 +74,14 @@ echo "      npm found: $NPM_VERSION"
 
 echo "      All prerequisites satisfied!"
 
+# PORT CLEANUP
+echo ""
+echo "[1/4] Checking for stuck processes..."
+cleanup_ports
+
 # FRONTEND DEPENDENCIES
 echo ""
-echo "[1/3] Checking frontend dependencies..."
+echo "[2/4] Checking frontend dependencies..."
 if [ ! -d "$SCRIPT_DIR/frontend/node_modules" ]; then
     echo "      Installing frontend dependencies..."
     cd "$SCRIPT_DIR/frontend"
@@ -70,7 +93,7 @@ fi
 
 # BACKEND
 echo ""
-echo "[2/3] Starting Backend (Spring Boot on port 8080)..."
+echo "[3/4] Starting Backend (Spring Boot on port 8080)..."
 cd "$SCRIPT_DIR/backend"
 ./mvnw spring-boot:run -q &
 BACKEND_PID=$!
@@ -79,7 +102,7 @@ sleep 10
 
 # FRONTEND
 echo ""
-echo "[3/3] Starting Frontend (Vite on port 3000)..."
+echo "[4/4] Starting Frontend (Vite on port 3000)..."
 cd "$SCRIPT_DIR/frontend"
 npm run dev &
 FRONTEND_PID=$!
