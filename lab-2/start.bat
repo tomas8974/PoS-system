@@ -1,89 +1,91 @@
 @echo off
 setlocal enabledelayedexpansion
 
+set "SCRIPT_DIR=%~dp0"
+
+echo.
 echo ==========================================
 echo   Centralized Sales System program
 echo ==========================================
-
-:: Get the directory where this script is located
-set "SCRIPT_DIR=%~dp0"
-set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
-
-:: Check for required tools
 echo.
-echo [0/3] Checking prerequisites...
 
-:: Check for Java
-where java >nul 2>nul
-if %ERRORLEVEL% neq 0 (
+REM PREREQUISITES CHECK
+echo [0/4] Checking prerequisites...
+
+REM Check for Java
+java -version >nul 2>&1
+if errorlevel 1 (
     echo ERROR: Java is not installed or not in PATH.
     echo Please install Java 21 or higher from: https://adoptium.net/
     pause
     exit /b 1
 )
-
-:: Check Java version
-for /f "tokens=3" %%g in ('java -version 2^>^&1 ^| findstr /i "version"') do (
-    set JAVA_VERSION=%%g
-)
+for /f "tokens=*" %%i in ('java -version 2^>^&1 ^| findstr /R "version"') do set JAVA_VERSION=%%i
 echo       Java found: %JAVA_VERSION%
 
-:: Check for Node.js
-where node >nul 2>nul
-if %ERRORLEVEL% neq 0 (
+REM Check for Node.js
+node --version >nul 2>&1
+if errorlevel 1 (
     echo ERROR: Node.js is not installed or not in PATH.
     echo Please install Node.js 18 or higher from: https://nodejs.org/
     pause
     exit /b 1
 )
-
 for /f "tokens=*" %%i in ('node --version') do set NODE_VERSION=%%i
 echo       Node.js found: %NODE_VERSION%
 
-:: Check for npm
-where npm >nul 2>nul
-if %ERRORLEVEL% neq 0 (
+REM Check for npm
+npm --version >nul 2>&1
+if errorlevel 1 (
     echo ERROR: npm is not installed or not in PATH.
     echo Please install Node.js which includes npm from: https://nodejs.org/
     pause
     exit /b 1
 )
-
 for /f "tokens=*" %%i in ('npm --version') do set NPM_VERSION=%%i
 echo       npm found: %NPM_VERSION%
 
 echo       All prerequisites satisfied!
 
-:: Install frontend dependencies if node_modules doesn't exist
+REM PORT CLEANUP
 echo.
-echo [1/3] Checking frontend dependencies...
-if not exist "%SCRIPT_DIR%\frontend\node_modules" (
+echo [1/4] Checking for stuck processes...
+echo       Freeing port 8080...
+for /f "tokens=5" %%a in ('netstat -ano ^| findstr :8080 ^| findstr LISTENING') do (
+    taskkill /PID %%a /F >nul 2>&1
+)
+timeout /t 1 /nobreak >nul 2>&1
+
+echo       Freeing port 3000...
+for /f "tokens=5" %%a in ('netstat -ano ^| findstr :3000 ^| findstr LISTENING') do (
+    taskkill /PID %%a /F >nul 2>&1
+)
+timeout /t 1 /nobreak >nul 2>&1
+
+REM FRONTEND DEPENDENCIES
+echo.
+echo [2/4] Checking frontend dependencies...
+if not exist "%SCRIPT_DIR%frontend\node_modules" (
     echo       Installing frontend dependencies...
-    cd /d "%SCRIPT_DIR%\frontend"
+    cd /d "%SCRIPT_DIR%frontend"
     call npm install
-    if %ERRORLEVEL% neq 0 (
-        echo ERROR: Failed to install frontend dependencies.
-        pause
-        exit /b 1
-    )
     echo       Frontend dependencies installed!
 ) else (
     echo       Frontend dependencies already installed.
 )
 
-:: Start Backend
+REM BACKEND
 echo.
-echo [2/3] Starting Backend (Spring Boot on port 8080)...
-cd /d "%SCRIPT_DIR%\backend"
-start "Backend - Spring Boot" cmd /c "mvnw.cmd spring-boot:run -q"
-echo       Waiting for backend to initialize...
-timeout /t 15 /nobreak >nul
+echo [3/4] Starting Backend (Spring Boot on port 8080)...
+cd /d "%SCRIPT_DIR%backend"
+start "" cmd /c "mvnw spring-boot:run -q"
+timeout /t 10 /nobreak >nul 2>&1
 
-:: Start Frontend
+REM FRONTEND
 echo.
-echo [3/3] Starting Frontend (Vite on port 3000)...
-cd /d "%SCRIPT_DIR%\frontend"
-start "Frontend - Vite" cmd /c "npm run dev"
+echo [4/4] Starting Frontend (Vite on port 3000)...
+cd /d "%SCRIPT_DIR%frontend"
+start "" npm run dev
 
 echo.
 echo ==========================================
@@ -96,17 +98,9 @@ echo   Default Login:
 echo     Email: admin OR user OR employee
 echo     Password: 123
 echo.
-echo   Close the Backend and Frontend windows to stop services
-echo   Or press any key in this window to attempt cleanup...
+echo   Close this window to stop all services
 echo ==========================================
-
-pause >nul
-
-:: Cleanup - attempt to kill processes
 echo.
-echo Attempting to stop services...
-taskkill /FI "WINDOWTITLE eq Backend - Spring Boot*" /F >nul 2>nul
-taskkill /FI "WINDOWTITLE eq Frontend - Vite*" /F >nul 2>nul
-echo Services stopped.
 
-endlocal
+REM Keep the batch script running
+pause
