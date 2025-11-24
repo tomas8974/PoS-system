@@ -27,8 +27,17 @@ export function AuthProvider({ children }) {
     setError(null);
     try {
       const response = await loginUser(email, password);
+
+      // Store auth tokens
+      const authData = {
+        accessToken: response.accessToken,
+        refreshToken: response.refreshToken,
+      };
+      localStorage.setItem("app_auth", JSON.stringify(authData));
+
       const u = {
         id: response.id,
+        merchantId: response.merchantId,
         email: response.email,
         name: response.fullName,
         role: mapRole(response.role),
@@ -37,8 +46,9 @@ export function AuthProvider({ children }) {
       setUser(u);
       return u;
     } catch (err) {
-      setError(err.message);
-      throw err;
+      const errorMessage = err.response?.data?.message || err.message || "Login failed";
+      setError(errorMessage);
+      throw new Error(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -47,12 +57,40 @@ export function AuthProvider({ children }) {
   const logout = () => {
     setUser(null);
     setError(null);
+    localStorage.removeItem("app_auth");
+    localStorage.removeItem("app_user");
   };
 
   const clearError = () => setError(null);
 
+  const isAuthenticated = () => {
+    const authData = localStorage.getItem("app_auth");
+    return !!user && !!authData;
+  };
+
+  const getAccessToken = () => {
+    try {
+      const authData = localStorage.getItem("app_auth");
+      if (authData) {
+        return JSON.parse(authData).accessToken;
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  };
+
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading, error, clearError }}>
+    <AuthContext.Provider value={{
+      user,
+      login,
+      logout,
+      loading,
+      error,
+      clearError,
+      isAuthenticated,
+      getAccessToken
+    }}>
       {children}
     </AuthContext.Provider>
   );

@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -18,6 +19,7 @@ public class PaymentController {
     private final PaymentService paymentService;
 
     @PostMapping("/intent")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<PaymentIntentResponse> createPaymentIntent(
             @Valid @RequestBody PaymentIntentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -25,6 +27,7 @@ public class PaymentController {
     }
 
     @PostMapping("/cash/{orderId}")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<PaymentResponse> recordCashPayment(
             @PathVariable UUID orderId,
             @Valid @RequestBody CashPaymentRequest request) {
@@ -32,6 +35,7 @@ public class PaymentController {
     }
 
     @PostMapping("/gift-card/{orderId}")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<PaymentResponse> recordGiftCardPayment(
             @PathVariable UUID orderId,
             @Valid @RequestBody GiftCardPaymentRequest request) {
@@ -47,11 +51,13 @@ public class PaymentController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<PaymentResponse> getPaymentById(@PathVariable UUID id) {
         return ResponseEntity.ok(paymentService.getPaymentById(id));
     }
 
     @PostMapping("/{paymentId}/refund")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
     public ResponseEntity<RefundResponse> processRefund(
             @PathVariable UUID paymentId,
             @Valid @RequestBody RefundRequest request) {

@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,6 +22,7 @@ public class MerchantController {
     private final MerchantService merchantService;
 
     @PostMapping
+    @PreAuthorize("hasRole('OWNER')")
     public ResponseEntity<MerchantResponse> createMerchant(
             @Valid @RequestBody MerchantCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -28,16 +30,19 @@ public class MerchantController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<MerchantResponse> getMerchantById(@PathVariable UUID id) {
         return ResponseEntity.ok(merchantService.getMerchantById(id));
     }
 
     @GetMapping
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<MerchantResponse>> getAllMerchants() {
         return ResponseEntity.ok(merchantService.getAllMerchants());
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasRole('OWNER')")
     public ResponseEntity<MerchantResponse> updateMerchant(
             @PathVariable UUID id,
             @Valid @RequestBody MerchantUpdateRequest request) {
@@ -45,6 +50,7 @@ public class MerchantController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('OWNER')")
     public ResponseEntity<Void> deleteMerchant(@PathVariable UUID id) {
         merchantService.deleteMerchant(id);
         return ResponseEntity.noContent().build();

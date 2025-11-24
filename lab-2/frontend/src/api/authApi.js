@@ -1,20 +1,18 @@
-const API_BASE = '/api/auth';
+import apiClient from '../utils/apiClient';
 
 export async function loginUser(email, password) {
-    const response = await fetch(`${API_BASE}/login`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, password }),
-    });
+    const response = await apiClient.post('/auth/login', { email, password });
+    return response.data;
+}
 
-    if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: 'Login failed' }));
-        throw new Error(error.message || 'Invalid credentials');
-    }
+export async function refreshToken(refreshToken) {
+    const response = await apiClient.post('/auth/refresh', { refreshToken });
+    return response.data;
+}
 
-    return response.json();
+export async function registerUser(userData) {
+    const response = await apiClient.post('/users', userData);
+    return response.data;
 }
 
 // Map backend role to frontend role
