@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.function.Function;
+import java.util.Arrays;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -77,7 +78,7 @@ public class OrderServiceImpl implements OrderService {
         }
         orderRepository.save(order);
 
-        return mapToResponse(order);
+        return mapToOrderResponse(order);
         //throw new UnsupportedOperationException("Not yet implemented");
     }
 
@@ -87,33 +88,54 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Order", id));
             
-        return mapToResponse(order);
+        return mapToOrderResponse(order);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<OrderResponse> getOrdersByMerchant(UUID merchantId) {
         return orderRepository.findByMerchantId(merchantId).stream()
-            .map(this::mapToResponse)
+            .map(this::mapToOrderResponse)
             .toList();
     }
 
     @Override
     public OrderResponse addLineToOrder(UUID orderId, OrderLineCreateRequest request) {
-        // TODO: Implement
-        throw new UnsupportedOperationException("Not yet implemented");
+        Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
+
+        OrderLine orderLine = createOrderLine(order, request);
+        order.addLine(orderLine);
+        orderRepository.save(order);
+        return mapToOrderResponse(order);
+        //throw new UnsupportedOperationException("Not yet implemented");
     }
 
     @Override
     public OrderResponse removeLineFromOrder(UUID orderId, UUID lineId) {
         // TODO: Implement
-        throw new UnsupportedOperationException("Not yet implemented");
+        Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
+
+        OrderLine orderLine = orderLineRepository.findById(lineId)
+            .orElseThrow(() -> new ResourceNotFoundException("OrderLine", lineId));
+
+        order.removeLine(orderLine);
+        orderRepository.save(order);
+        return mapToOrderResponse(order);
+        //throw new UnsupportedOperationException("Not yet implemented");
     }
 
     @Override
     public OrderResponse updateOrderStatus(UUID orderId, OrderStatusUpdateRequest request) {
         // TODO: Implement
-        throw new UnsupportedOperationException("Not yet implemented");
+        Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
+
+        order.setStatus(request.getStatus());
+        orderRepository.save(order);
+        return mapToOrderResponse(order);
+        //throw new UnsupportedOperationException("Not yet implemented");
     }
 
     @Override
@@ -129,9 +151,17 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public OrderResponse cancelOrder(UUID orderId) {
         // TODO: Implement
+        Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
         // 1. Release inventory reservations
+        for (OrderLine orderline : order.getLines()){
+            inventoryService.releaseReservation(orderline.getProduct().getId(), orderline.getQuantity());
+        }
         // 2. Update status to CANCELLED
-        throw new UnsupportedOperationException("Not yet implemented");
+        order.setStatus(OrderStatus.CANCELLED);
+        orderRepository.save(order);
+        return mapToOrderResponse(order);
+        //throw new UnsupportedOperationException("Not yet implemented");
     }
 
     @Override
@@ -141,13 +171,12 @@ public class OrderServiceImpl implements OrderService {
         throw new UnsupportedOperationException("Not yet implemented");
     }
 
-    private OrderResponse mapToResponse(Order order) {
+    private OrderResponse mapToOrderResponse(Order order) {
         List<OrderLineResponse> lineResponses = new ArrayList<>();
         for (OrderLine line : order.getLines()){
             OrderLineResponse lineResponse = mapToOrderLineResponse(line);
             lineResponses.add(lineResponse);
         }
-
         List<PricingLineItem> pricingItems = buildPricingLineItems(
             lineResponses,
             lineResponse -> lineResponse.getProductId(),
@@ -209,6 +238,21 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
+    private <T> PricingLineItem buildPricingLineItem(
+        T item,
+        Function<T, UUID> productIdExtractor,
+        Function<T, Integer> quantityExtractor
+    ) {
+        ProductResponse productResponse = catalogService.getProductById(productIdExtractor.apply(item));
+        PricingLineItem pricingLineItem = PricingLineItem.builder()
+            .itemId(productIdExtractor.apply(item))
+            .quantity(quantityExtractor.apply(item))
+            .unitPriceCents(productResponse.getBasePrice().multiply(new BigDecimal(100)).intValue())
+            .taxRateId(productResponse.getTaxRateId())
+            .build();
+        return pricingLineItem;
+    }
+
     private <T> List<PricingLineItem> buildPricingLineItems(
         List<T> items,
         Function<T, UUID> productIdExtractor,
@@ -216,13 +260,7 @@ public class OrderServiceImpl implements OrderService {
     ) {
         List<PricingLineItem> pricingItems = new ArrayList<>();
         for (T item : items) {
-            ProductResponse productResponse = catalogService.getProductById(productIdExtractor.apply(item));
-            PricingLineItem pricingLineItem = PricingLineItem.builder()
-                .itemId(productIdExtractor.apply(item))
-                .quantity(quantityExtractor.apply(item))
-                .unitPriceCents(productResponse.getBasePrice().multiply(new BigDecimal(100)).intValue())
-                .taxRateId(productResponse.getTaxRateId())
-                .build();
+            PricingLineItem pricingLineItem = buildPricingLineItem(item, productIdExtractor, quantityExtractor);
             pricingItems.add(pricingLineItem);
         }
         return pricingItems;
@@ -245,16 +283,15 @@ public class OrderServiceImpl implements OrderService {
         return order;
     }
 
-    private List<OrderLine> createOrderLines(Order order, List<OrderLineCreateRequest> items) {
-        List<OrderLine> orderLines = new ArrayList<>();
-        for (OrderLineCreateRequest item : items) {
-            ProductResponse productResponse = catalogService.getProductById(item.getProductId());
-            List<PricingLineItem> pricingItems = buildPricingLineItems(
-                items,
-                orderItem -> orderItem.getProductId(),
-                orderItem -> orderItem.getQuantity()
+    private OrderLine createOrderLine(Order order, OrderLineCreateRequest item){
+        ProductResponse productResponse = catalogService.getProductById(item.getProductId());
+            PricingLineItem pricingItem = buildPricingLineItem(
+                item,
+                OrderLineCreateRequest::getProductId,
+                OrderLineCreateRequest::getQuantity
             );
-            PricingResponse total = pricingService.computeTotals(order.getMerchant().getId(), pricingItems);
+            List<PricingLineItem> pricingItemsList = Arrays.asList(pricingItem);
+            PricingResponse total = pricingService.computeTotals(order.getMerchant().getId(), pricingItemsList);
             
             var product = productRepository.findById(item.getProductId())
                 .orElseThrow(() -> new ResourceNotFoundException("Product", item.getProductId()));
@@ -277,9 +314,16 @@ public class OrderServiceImpl implements OrderService {
                 .unitPriceCents(productResponse.getBasePrice().
                     multiply(new BigDecimal(100)).intValue()) // convert big decimal to cents
                 .taxRate(taxRate)
-                .lineTotalCents(total.getTotalCents())
+                .lineTotalCents(total.getSubtotalCents())
                 .build();
             orderLineRepository.save(orderLine);
+            return orderLine;
+    }
+
+    private List<OrderLine> createOrderLines(Order order, List<OrderLineCreateRequest> items) {
+        List<OrderLine> orderLines = new ArrayList<>();
+        for (OrderLineCreateRequest item : items) {
+            OrderLine orderLine = createOrderLine(order, item);
             orderLines.add(orderLine);
         }
         return orderLines;
