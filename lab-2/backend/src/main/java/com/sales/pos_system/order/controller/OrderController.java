@@ -2,6 +2,7 @@ package com.sales.pos_system.order.controller;
 
 import com.sales.pos_system.order.dto.*;
 import com.sales.pos_system.order.service.OrderService;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -24,9 +25,15 @@ public class OrderController {
     public ResponseEntity<OrderResponse> createOrder(
             @RequestParam UUID merchantId,
             @RequestParam UUID userId,
-            @Valid @RequestBody OrderCreateRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-            .body(orderService.createOrder(merchantId, userId, request));
+            @Valid @RequestBody OrderCreateRequest request
+        ) 
+    {
+        try {
+            OrderResponse response = orderService.createOrder(merchantId, userId, request);
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        } catch (Exception ex) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     @GetMapping("/{id}")

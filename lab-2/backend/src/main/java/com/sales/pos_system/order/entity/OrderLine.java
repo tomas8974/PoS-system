@@ -1,7 +1,7 @@
 package com.sales.pos_system.order.entity;
 
 import com.sales.pos_system.catalog.entity.Product;
-import com.sales.pos_system.catalog.entity.Service;
+import com.sales.pos_system.catalog.entity._Service;
 import com.sales.pos_system.common.entity.BaseEntity;
 import com.sales.pos_system.pricing.entity.TaxRate;
 import com.sales.pos_system.user.entity.User;
@@ -29,7 +29,7 @@ public class OrderLine extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "service_id")
-    private Service service;
+    private _Service service;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "employee_id")

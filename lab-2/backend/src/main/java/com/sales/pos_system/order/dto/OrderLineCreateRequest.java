@@ -17,4 +17,8 @@ public class OrderLineCreateRequest {
     @NotNull
     @Positive
     private Integer quantity;
+
+    public boolean isValid() {
+        return productId != null || serviceId != null;
+    }
 }
