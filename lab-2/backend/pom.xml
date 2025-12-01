@@ -76,11 +76,12 @@
 			<scope>runtime</scope>
 		</dependency>
 
+
 		<!-- Stripe SDK (for payments) -->
 		<dependency>
 			<groupId>com.stripe</groupId>
 			<artifactId>stripe-java</artifactId>
-			<version>28.2.0</version>
+			<version>24.10.0</version>
 		</dependency>
 
 		<!-- Testing -->

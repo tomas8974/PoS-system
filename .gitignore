@@ -69,3 +69,6 @@ env/
 # Application-specific
 *.sqlite
 *.db
+
+# Local secrets (never commit)
+
