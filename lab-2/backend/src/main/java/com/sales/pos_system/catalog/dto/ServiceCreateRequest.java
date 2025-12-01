@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Positive;
 import lombok.Builder;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 @Data
@@ -21,7 +22,7 @@ public class ServiceCreateRequest {
 
     @NotNull
     @Positive
-    private Integer basePriceCents;
+    private BigDecimal basePrice;
 
     private UUID taxRateId;
 }
