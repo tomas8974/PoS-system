@@ -1,8 +1,0 @@
-# Copy this to application-local.properties and fill in your values 
-
-# Stripe Configuration
-stripe.api.key=sk_test_YOUR_SECRET_KEY_HERE
-stripe.webhook.secret=whsec_YOUR_WEBHOOK_SECRET_HERE
-
-# JWT Configuration (generate a secure 256-bit key for production)
-jwt.secret=your-256-bit-secret-key-for-production-replace-this

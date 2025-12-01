@@ -72,4 +72,4 @@ env/
 
 # Local secrets (never commit)
 application-local.properties
-.env.local
+.env
