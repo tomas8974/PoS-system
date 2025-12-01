@@ -71,4 +71,5 @@ env/
 *.db
 
 # Local secrets (never commit)
-
+application-local.properties
+.env.local
