@@ -17,7 +17,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     private final OrderPaymentRepository paymentRepository;
     private final RefundRepository refundRepository;
-    private final OrderService orderService;
+    //private final OrderService orderService;
     // private final StripeAdapter stripeAdapter; // TODO: Inject Stripe adapter
 
     @Override

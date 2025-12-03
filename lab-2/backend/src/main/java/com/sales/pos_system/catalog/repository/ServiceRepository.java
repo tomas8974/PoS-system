@@ -1,6 +1,6 @@
 package com.sales.pos_system.catalog.repository;
 
-import com.sales.pos_system.catalog.entity._Service;
+import com.sales.pos_system.catalog.entity.Service;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -9,9 +9,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface ServiceRepository extends JpaRepository<_Service, UUID> {
+public interface ServiceRepository extends JpaRepository<Service, UUID> {
 
-    List<_Service> findByMerchantId(UUID merchantId);
+    List<Service> findByMerchantId(UUID merchantId);
 
-    Optional<_Service> findByIdAndMerchantId(UUID id, UUID merchantId);
+    Optional<Service> findByIdAndMerchantId(UUID id, UUID merchantId);
 }

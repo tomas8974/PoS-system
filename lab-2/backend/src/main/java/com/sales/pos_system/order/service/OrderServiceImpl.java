@@ -10,29 +10,24 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sales.pos_system.catalog.dto.CatalogItemInfo;
 import com.sales.pos_system.catalog.dto.ProductResponse;
 import com.sales.pos_system.catalog.dto.ServiceResponse;
 import com.sales.pos_system.catalog.repository.ProductRepository;
 import com.sales.pos_system.catalog.repository.ServiceRepository;
 import com.sales.pos_system.catalog.entity.Product;
-import com.sales.pos_system.catalog.entity._Service;
 import com.sales.pos_system.catalog.service.CatalogService;
 import com.sales.pos_system.common.enums.OrderStatus;
 import com.sales.pos_system.common.enums.PaymentStatus;
+import com.sales.pos_system.common.exception.BusinessException;
 import com.sales.pos_system.common.exception.ResourceNotFoundException;
 import com.sales.pos_system.inventory.service.InventoryService;
 import com.sales.pos_system.merchant.dto.MerchantResponse;
 import com.sales.pos_system.merchant.repository.MerchantRepository;
 import com.sales.pos_system.merchant.service.MerchantService;
-import com.sales.pos_system.order.dto.OrderCreateRequest;
-import com.sales.pos_system.order.dto.OrderLineCreateRequest;
-import com.sales.pos_system.order.dto.OrderLineResponse;
-import com.sales.pos_system.order.dto.OrderResponse;
-import com.sales.pos_system.order.dto.OrderStatusUpdateRequest;
-import com.sales.pos_system.order.entity.Order;
-import com.sales.pos_system.order.entity.OrderLine;
-import com.sales.pos_system.order.repository.OrderLineRepository;
-import com.sales.pos_system.order.repository.OrderRepository;
+import com.sales.pos_system.order.dto.*;
+import com.sales.pos_system.order.entity.*;
+import com.sales.pos_system.order.repository.*;
 import com.sales.pos_system.payment.dto.PaymentResponse;
 import com.sales.pos_system.payment.service.PaymentService;
 import com.sales.pos_system.pricing.dto.PricingLineItem;
@@ -149,6 +144,7 @@ public class OrderServiceImpl implements OrderService {
         // 1. Verify payment is complete
         if (order.getPaymentStatus() != PaymentStatus.PAID){
             // should not proceed further
+            throw new BusinessException("Cannot close order: payment not completed");
         }
         // 2. Commit inventory reservations
         commitStock(order.getLines());
@@ -246,19 +242,19 @@ public class OrderServiceImpl implements OrderService {
         return userService.getUserById(userId);
     }
 
-    private void resolveAndValidateProductsServices(List<OrderLineCreateRequest> items) {
+    private List<CatalogItemInfo> resolveAndValidateProductsServices(List<OrderLineCreateRequest> items) {
+        List<UUID> itemIds = new ArrayList<>();
         for (OrderLineCreateRequest item : items) {
-            if (item.isValid()){
-                ProductResponse product = catalogService.getProductById(item.getProductId());
-                if (product == null) {
-                    throw new ResourceNotFoundException("Product", item.getProductId());
-                }
-                ServiceResponse service = catalogService.getServiceById(item.getServiceId());
-                if (service == null) {
-                    throw new ResourceNotFoundException("Service", item.getServiceId());
-                }
+            if (item.getProductId() != null){
+                itemIds.add(item.getProductId());
+            }
+            if (item.getServiceId() != null){
+                itemIds.add(item.getServiceId());
             }
         }
+        
+        return catalogService.resolveItems(itemIds);
+
     }
 
     private void checkInventoryEnabled(UUID merchantId) {
@@ -342,7 +338,7 @@ public class OrderServiceImpl implements OrderService {
 
     private OrderLine createOrderLine(Order order, OrderLineCreateRequest item){
         Product product = null;
-        _Service service = null;
+        com.sales.pos_system.catalog.entity.Service service = null;
         User employee = null;
         TaxRate taxRate = null;
         

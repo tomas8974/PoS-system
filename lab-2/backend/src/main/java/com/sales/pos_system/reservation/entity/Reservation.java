@@ -1,6 +1,6 @@
 package com.sales.pos_system.reservation.entity;
 
-import com.sales.pos_system.catalog.entity._Service;
+import com.sales.pos_system.catalog.entity.Service;
 import com.sales.pos_system.common.entity.BaseEntity;
 import com.sales.pos_system.common.enums.ReservationStatus;
 import com.sales.pos_system.merchant.entity.Merchant;
@@ -33,7 +33,7 @@ public class Reservation extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "service_id", nullable = false)
-    private _Service service;
+    private Service service;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "employee_id", nullable = false)
