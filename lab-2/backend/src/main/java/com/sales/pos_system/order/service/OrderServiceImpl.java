@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -63,17 +65,11 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public OrderResponse createOrder(UUID merchantId, UUID userId, OrderCreateRequest request) {
-        // 1. Validate merchant and user
-       validateMerchant(merchantId);
-       validateUser(userId);
-        // 2. Resolve items via CatalogService
+        validateMerchant(merchantId);
+        validateUser(userId);
         resolveAndValidateProductsServices(request.getItems());
-        // 3. Check inventory if enabled via MerchantService
         checkInventoryEnabled(merchantId);
-        // 4. Reserve stock via InventoryService
         reserveStock(request.getItems());
-        // 5. Calculate totals via PricingService
-        // 6. Persist order and return response
         Order order = createOrderEntity(merchantId, userId);
         List<OrderLine> orderLines = createOrderLines(order, request.getItems());
     
@@ -107,8 +103,16 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
 
+        if (order.getStatus() != OrderStatus.OPEN || order.getPaymentStatus() == PaymentStatus.PAID) {
+            throw new BusinessException("Cannot modify a closed, cancelled or paid order.");
+        }
+
+        if (request.getProductId() != null){
+            inventoryService.reserveStock(request.getProductId(), request.getQuantity());
+        }
         OrderLine orderLine = createOrderLine(order, request);
         order.addLine(orderLine);
+        orderLineRepository.save(orderLine);
         orderRepository.save(order);
         return mapToOrderResponse(order);
     }
@@ -119,9 +123,21 @@ public class OrderServiceImpl implements OrderService {
             .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
 
         OrderLine orderLine = orderLineRepository.findById(lineId)
-            .orElseThrow(() -> new ResourceNotFoundException("OrderLine", lineId));
+            .orElseThrow(() -> new ResourceNotFoundException("Order line", lineId));
 
+        if (!order.getLines().contains(orderLine)) {
+            throw new BusinessException("Order line does not belong to the specified Order.");
+        }
+        
+        if (order.getStatus() != OrderStatus.OPEN || order.getPaymentStatus() == PaymentStatus.PAID) {
+            throw new BusinessException("Cannot modify a closed, cancelled or paid order.");
+        }
+
+        if (orderLine.getProduct().getId() != null){
+            inventoryService.releaseReservation(orderLine.getProduct().getId(), orderLine.getQuantity());
+        }
         order.removeLine(orderLine);
+        orderLineRepository.delete(orderLine);
         orderRepository.save(order);
         return mapToOrderResponse(order);
     }
@@ -141,16 +157,16 @@ public class OrderServiceImpl implements OrderService {
     public OrderResponse closeOrder(UUID orderId) {
         Order order = orderRepository.findById(orderId).
             orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
-        // 1. Verify payment is complete
-        if (order.getPaymentStatus() != PaymentStatus.PAID){
-            // should not proceed further
-            throw new BusinessException("Cannot close order: payment not completed");
+        if (order.getStatus() != OrderStatus.OPEN || order.getPaymentStatus() != PaymentStatus.UNPAID) {
+            throw new BusinessException("Cannot close a closed, cancelled or paid order.");
         }
-        // 2. Commit inventory reservations
-        commitStock(order.getLines());
-        // 3. Update status to CLOSED
+
+        try {
+            commitStock(order.getLines());
+        } catch (Exception e) {
+            throw new BusinessException("Inventory commit failed: " + e.getMessage());
+        }
         order.setStatus(OrderStatus.CLOSED);
-        // 4. Set closedAt timestamp
         order.setClosedAt(LocalDateTime.now());
         orderRepository.save(order);
         return mapToOrderResponse(order);
@@ -160,11 +176,15 @@ public class OrderServiceImpl implements OrderService {
     public OrderResponse cancelOrder(UUID orderId) {
         Order order = orderRepository.findById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
-        // 1. Release inventory reservations
-        for (OrderLine orderline : order.getLines()){
-            inventoryService.releaseReservation(orderline.getProduct().getId(), orderline.getQuantity());
+
+        if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.CLOSED) {
+            throw new BusinessException("Order is already cancelled or closed.");
         }
-        // 2. Update status to CANCELLED
+        for (OrderLine orderline : order.getLines()){
+            if(orderline.getProduct() != null){
+                inventoryService.releaseReservation(orderline.getProduct().getId(), orderline.getQuantity());
+            }
+        }
         order.setStatus(OrderStatus.CANCELLED);
         order.setUpdatedAt(LocalDateTime.now());
         orderRepository.save(order);
@@ -173,7 +193,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public void recordPayment(UUID orderId, UUID paymentId, int amountCents) {
-        // TODO: Implement
+        
         Order order = orderRepository.findById(orderId).
             orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
         // Update payment_status based on total paid vs order total
@@ -234,16 +254,22 @@ public class OrderServiceImpl implements OrderService {
         .build();
     }
 
-    private MerchantResponse validateMerchant(UUID merchantId) {
-        return merchantService.getMerchantById(merchantId);
+    private void validateMerchant(UUID merchantId) {
+        MerchantResponse merchantResponse = merchantService.getMerchantById(merchantId);
+        if (merchantResponse == null){
+            throw new ResourceNotFoundException("Merchant was not found");
+        }
     }
 
-    private UserResponse validateUser(UUID userId) {
-        return userService.getUserById(userId);
+    private void validateUser(UUID userId) {
+        UserResponse userResponse = userService.getUserById(userId);
+        if (userResponse == null){
+            throw new ResourceNotFoundException("User was not found");
+        }
     }
 
-    private List<CatalogItemInfo> resolveAndValidateProductsServices(List<OrderLineCreateRequest> items) {
-        List<UUID> itemIds = new ArrayList<>();
+    private void resolveAndValidateProductsServices(List<OrderLineCreateRequest> items) {
+        Set<UUID> itemIds = new HashSet<>();
         for (OrderLineCreateRequest item : items) {
             if (item.getProductId() != null){
                 itemIds.add(item.getProductId());
@@ -253,24 +279,28 @@ public class OrderServiceImpl implements OrderService {
             }
         }
         
-        return catalogService.resolveItems(itemIds);
-
+        List<CatalogItemInfo> catalogItemInfos = catalogService.resolveItems(new ArrayList<>(itemIds));
+        // TO DO
     }
 
     private void checkInventoryEnabled(UUID merchantId) {
         if (!merchantService.isInventoryEnabled(merchantId)) {
-            throw new UnsupportedOperationException("Inventory not enabled for merchant with ID " + merchantId);
+            throw new BusinessException("Inventory not enabled for merchant with ID " + merchantId);
         }
     }
 
     private void reserveStock(List<OrderLineCreateRequest> items) {
         for (OrderLineCreateRequest item : items) {
-            inventoryService.reserveStock(item.getProductId(), item.getQuantity());
+            if (item.getProductId() != null){
+               inventoryService.reserveStock(item.getProductId(), item.getQuantity()); 
+            }
         }
     }
     private void commitStock(List<OrderLine> orderLines){
         for (OrderLine orderLine : orderLines){
-            inventoryService.commitReservation(orderLine.getProduct().getId(), orderLine.getQuantity());
+            if (orderLine.getProduct() != null){
+                inventoryService.commitReservation(orderLine.getProduct().getId(), orderLine.getQuantity());
+            }
         }
     }
 
@@ -333,7 +363,10 @@ public class OrderServiceImpl implements OrderService {
                 .taxRateId(serviceResponse.getTaxRateId())
                 .build();
         }
-        return null;
+        else {
+            throw new ResourceNotFoundException("Product or Service not found for provided ID: " +
+                (item.getProductId() != null ? item.getProductId() : item.getServiceId()));
+        }
     }
 
     private OrderLine createOrderLine(Order order, OrderLineCreateRequest item){
@@ -365,7 +398,7 @@ public class OrderServiceImpl implements OrderService {
             .quantity(item.getQuantity())
             .unitPriceCents(pricingItem.getUnitPriceCents())
             .taxRate(taxRate)
-            .lineTotalCents(total.getSubtotalCents())
+            .lineTotalCents(total.getTotalCents())
             .build();
         orderLineRepository.save(orderLine);
         return orderLine;
