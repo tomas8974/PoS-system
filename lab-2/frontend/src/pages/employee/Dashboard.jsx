@@ -23,6 +23,7 @@ import EventIcon from "@mui/icons-material/Event";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import EmployeeTypeChip from "../../components/common/EmployeeTypeChip";
+import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 
 export default function Dashboard() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -178,9 +179,9 @@ export default function Dashboard() {
               <Typography variant="body2" color="text.secondary">
                 {user?.name || "Employee"}
               </Typography>
-              <Avatar alt={user?.name} sx={{ bgcolor: config.color }}>
+              <AvatarWithMenu name={user?.name} alt={user?.name} sx={{ bgcolor: config.color }}>
                 {user?.name?.charAt(0) || "E"}
-              </Avatar>
+              </AvatarWithMenu>
               <IconButton>
                 <NotificationsIcon />
               </IconButton>

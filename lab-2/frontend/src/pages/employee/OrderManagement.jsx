@@ -14,6 +14,7 @@ import {
 import NotificationsIcon from "@mui/icons-material/Notifications";
 import MenuIcon from "@mui/icons-material/Menu";
 import { useState } from "react";
+import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 
 export default function OrderManagement() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -154,7 +155,7 @@ const order = {
               LOGO
             </Typography>
             <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <Avatar alt="User" />
+              <AvatarWithMenu alt="User" />
               <IconButton>
                 <NotificationsIcon />
               </IconButton>

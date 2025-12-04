@@ -1,11 +1,14 @@
 package com.sales.pos_system.merchant.service;
 
+import com.sales.pos_system.common.enums.UserRole;
 import com.sales.pos_system.common.exception.ResourceNotFoundException;
 import com.sales.pos_system.merchant.dto.MerchantCreateRequest;
 import com.sales.pos_system.merchant.dto.MerchantResponse;
 import com.sales.pos_system.merchant.dto.MerchantUpdateRequest;
 import com.sales.pos_system.merchant.entity.Merchant;
 import com.sales.pos_system.merchant.repository.MerchantRepository;
+import com.sales.pos_system.user.dto.UserCreateRequest;
+import com.sales.pos_system.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,11 +22,29 @@ import java.util.UUID;
 public class MerchantServiceImpl implements MerchantService {
 
     private final MerchantRepository merchantRepository;
+    private final UserService userService;
 
     @Override
     public MerchantResponse createMerchant(MerchantCreateRequest request) {
-        // TODO: Implement merchant creation
-        throw new UnsupportedOperationException("Not yet implemented");
+        Merchant newMerchant = Merchant.builder()
+                .name(request.getName())
+                .email(request.getEmail())
+                .build();
+
+        var savedMerchant = merchantRepository.save(newMerchant);
+
+        var response = userService.createUser(UserCreateRequest.builder()
+                .merchantId(savedMerchant.getId())
+                .email(request.getEmail())
+                .fullName(request.getName())
+                .role(UserRole.OWNER)
+                .password(request.getPassword())
+                .build());
+
+        newMerchant.setOwnerUserId(response.getId());
+        savedMerchant = merchantRepository.save(newMerchant);
+
+        return mapToResponse(savedMerchant);
     }
 
     @Override
@@ -44,14 +65,23 @@ public class MerchantServiceImpl implements MerchantService {
 
     @Override
     public MerchantResponse updateMerchant(UUID id, MerchantUpdateRequest request) {
-        // TODO: Implement merchant update
-        throw new UnsupportedOperationException("Not yet implemented");
+        Merchant merchant = merchantRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Merchant", id));
+        merchant.setName(request.getName());
+        merchant.setEmail(request.getEmail());
+        merchant.setPhone(request.getPhone());
+        merchant.setAddress(request.getAddress());
+        merchant.setPlan(request.getPlan());
+        var updatedMerchant = merchantRepository.save(merchant);
+
+        return mapToResponse(updatedMerchant);
     }
 
     @Override
     public void deleteMerchant(UUID id) {
-        // TODO: Implement merchant deletion
-        throw new UnsupportedOperationException("Not yet implemented");
+        Merchant merchant = merchantRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Merchant", id));
+        merchantRepository.delete(merchant);
     }
 
     @Override
