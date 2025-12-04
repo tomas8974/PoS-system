@@ -13,9 +13,11 @@ import java.util.Map;
 public class MerchantCreateRequest {
     @NotBlank
     private String name;
-
     @Email
     private String email;
+
+    @NotBlank
+    private String password;
 
     private String phone;
 

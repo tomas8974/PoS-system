@@ -22,9 +22,8 @@ public class MerchantController {
     private final MerchantService merchantService;
 
     @PostMapping
-    @PreAuthorize("hasRole('OWNER')")
     public ResponseEntity<MerchantResponse> createMerchant(
-            @Valid @RequestBody MerchantCreateRequest request) {
+            @RequestBody MerchantCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(merchantService.createMerchant(request));
     }
@@ -42,7 +41,6 @@ public class MerchantController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasRole('OWNER')")
     public ResponseEntity<MerchantResponse> updateMerchant(
             @PathVariable UUID id,
             @Valid @RequestBody MerchantUpdateRequest request) {
