@@ -32,6 +32,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import ReceiptIcon from "@mui/icons-material/Receipt";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { useNavigate } from "react-router-dom";
+import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 
 export default function BusinessManagement() {
   const navigate = useNavigate();
@@ -232,7 +233,7 @@ export default function BusinessManagement() {
             ))}
           </Box>
 
-          <Avatar />
+          <AvatarWithMenu/>
         </Toolbar>
       </AppBar>
 

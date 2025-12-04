@@ -32,6 +32,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { useNavigate } from "react-router-dom";
 import EmployeeTypeChip from "../../components/common/EmployeeTypeChip";
+import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 
 export default function EmployeeManagement() {
   const navigate = useNavigate();
@@ -202,7 +203,7 @@ export default function EmployeeManagement() {
             ))}
           </Box>
 
-          <Avatar />
+          <AvatarWithMenu />
         </Toolbar>
       </AppBar>
 
