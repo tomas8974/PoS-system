@@ -9,7 +9,7 @@ public interface PaymentService {
     // Create payment intent (for card payments via Stripe)
     PaymentIntentResponse createPaymentIntent(PaymentIntentRequest request);
 
-    // Record a cash payment
+    // Record a card payment
     PaymentResponse recordCashPayment(UUID orderId, CashPaymentRequest request);
 
     // Record a gift card payment
