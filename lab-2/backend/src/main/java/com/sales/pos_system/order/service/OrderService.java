@@ -23,5 +23,5 @@ public interface OrderService {
 
     OrderResponse cancelOrder(UUID orderId);
 
-    void recordPayment(UUID orderId, UUID paymentId, int amountCents);
+    //void recordPayment(UUID orderId, UUID paymentId, int amountCents);
 }
