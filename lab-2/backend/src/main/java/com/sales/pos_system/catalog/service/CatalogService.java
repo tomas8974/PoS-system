@@ -1,6 +1,7 @@
 package com.sales.pos_system.catalog.service;
 
 import com.sales.pos_system.catalog.dto.*;
+import com.sales.pos_system.catalog.entity.*;
 
 import java.util.List;
 import java.util.UUID;
@@ -8,24 +9,24 @@ import java.util.UUID;
 public interface CatalogService {
 
     // Products
-    ProductResponse createProduct(UUID merchantId, ProductCreateRequest request);
+    Product createProduct(UUID merchantId, ProductCreateRequest request);
 
-    ProductResponse getProductById(UUID id);
+    Product getProductById(UUID id);
 
-    List<ProductResponse> getProductsByMerchant(UUID merchantId);
+    List<Product> getProductsByMerchant(UUID merchantId);
 
-    ProductResponse updateProduct(UUID id, ProductUpdateRequest request);
+    Product updateProduct(UUID id, ProductUpdateRequest request);
 
     void deleteProduct(UUID id);
 
     // Services
-    ServiceResponse createService(UUID merchantId, ServiceCreateRequest request);
+    Service createService(UUID merchantId, ServiceCreateRequest request);
 
-    ServiceResponse getServiceById(UUID id);
+    Service getServiceById(UUID id);
 
-    List<ServiceResponse> getServicesByMerchant(UUID merchantId);
+    List<Service> getServicesByMerchant(UUID merchantId);
 
-    ServiceResponse updateService(UUID id, ServiceUpdateRequest request);
+    Service updateService(UUID id, ServiceUpdateRequest request);
 
     void deleteService(UUID id);
 

@@ -3,7 +3,6 @@ package com.sales.pos_system.merchant.service;
 import com.sales.pos_system.common.enums.UserRole;
 import com.sales.pos_system.common.exception.ResourceNotFoundException;
 import com.sales.pos_system.merchant.dto.MerchantCreateRequest;
-import com.sales.pos_system.merchant.dto.MerchantResponse;
 import com.sales.pos_system.merchant.dto.MerchantUpdateRequest;
 import com.sales.pos_system.merchant.entity.Merchant;
 import com.sales.pos_system.merchant.repository.MerchantRepository;
@@ -25,7 +24,7 @@ public class MerchantServiceImpl implements MerchantService {
     private final UserService userService;
 
     @Override
-    public MerchantResponse createMerchant(MerchantCreateRequest request) {
+    public Merchant createMerchant(MerchantCreateRequest request) {
         Merchant newMerchant = Merchant.builder()
                 .name(request.getName())
                 .email(request.getEmail())
@@ -44,27 +43,26 @@ public class MerchantServiceImpl implements MerchantService {
         newMerchant.setOwnerUserId(response.getId());
         savedMerchant = merchantRepository.save(newMerchant);
 
-        return mapToResponse(savedMerchant);
+        return savedMerchant;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public MerchantResponse getMerchantById(UUID id) {
+    public Merchant getMerchantById(UUID id) {
         Merchant merchant = merchantRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Merchant", id));
-        return mapToResponse(merchant);
+        return merchant;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<MerchantResponse> getAllMerchants() {
+    public List<Merchant> getAllMerchants() {
         return merchantRepository.findAll().stream()
-            .map(this::mapToResponse)
             .toList();
     }
 
     @Override
-    public MerchantResponse updateMerchant(UUID id, MerchantUpdateRequest request) {
+    public Merchant updateMerchant(UUID id, MerchantUpdateRequest request) {
         Merchant merchant = merchantRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Merchant", id));
         merchant.setName(request.getName());
@@ -74,7 +72,7 @@ public class MerchantServiceImpl implements MerchantService {
         merchant.setPlan(request.getPlan());
         var updatedMerchant = merchantRepository.save(merchant);
 
-        return mapToResponse(updatedMerchant);
+        return updatedMerchant;
     }
 
     @Override
@@ -98,15 +96,5 @@ public class MerchantServiceImpl implements MerchantService {
         Merchant merchant = merchantRepository.findById(merchantId)
             .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
         return merchant.isSmsEnabled();
-    }
-
-    private MerchantResponse mapToResponse(Merchant merchant) {
-        return MerchantResponse.builder()
-            .id(merchant.getId())
-            .name(merchant.getName())
-            .email(merchant.getEmail())
-            .phone(merchant.getPhone())
-            .plan(merchant.getPlan())
-            .build();
     }
 }

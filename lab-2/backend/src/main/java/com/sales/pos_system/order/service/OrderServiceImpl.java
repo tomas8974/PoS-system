@@ -5,7 +5,7 @@ import com.sales.pos_system.common.exception.ResourceNotFoundException;
 import com.sales.pos_system.inventory.service.InventoryService;
 import com.sales.pos_system.merchant.service.MerchantService;
 import com.sales.pos_system.order.dto.*;
-import com.sales.pos_system.order.entity.Order;
+import com.sales.pos_system.order.entity.*;
 import com.sales.pos_system.order.repository.OrderRepository;
 import com.sales.pos_system.pricing.service.PricingService;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +27,7 @@ public class OrderServiceImpl implements OrderService {
     private final MerchantService merchantService;
 
     @Override
-    public OrderResponse createOrder(UUID merchantId, UUID userId, OrderCreateRequest request) {
+    public Order createOrder(UUID merchantId, UUID userId, OrderCreateRequest request) {
         // TODO: Implement order creation
         // 1. Validate merchant and user
         // 2. Resolve items via CatalogService
@@ -40,40 +40,39 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public OrderResponse getOrderById(UUID id) {
+    public Order getOrderById(UUID id) {
         Order order = orderRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Order", id));
-        return mapToResponse(order);
+        return order;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<OrderResponse> getOrdersByMerchant(UUID merchantId) {
+    public List<Order> getOrdersByMerchant(UUID merchantId) {
         return orderRepository.findByMerchantId(merchantId).stream()
-            .map(this::mapToResponse)
             .toList();
     }
 
     @Override
-    public OrderResponse addLineToOrder(UUID orderId, OrderLineCreateRequest request) {
+    public Order addLineToOrder(UUID orderId, OrderLineCreateRequest request) {
         // TODO: Implement
         throw new UnsupportedOperationException("Not yet implemented");
     }
 
     @Override
-    public OrderResponse removeLineFromOrder(UUID orderId, UUID lineId) {
+    public Order removeLineFromOrder(UUID orderId, UUID lineId) {
         // TODO: Implement
         throw new UnsupportedOperationException("Not yet implemented");
     }
 
     @Override
-    public OrderResponse updateOrderStatus(UUID orderId, OrderStatusUpdateRequest request) {
+    public Order updateOrderStatus(UUID orderId, OrderStatusUpdateRequest request) {
         // TODO: Implement
         throw new UnsupportedOperationException("Not yet implemented");
     }
 
     @Override
-    public OrderResponse closeOrder(UUID orderId) {
+    public Order closeOrder(UUID orderId) {
         // TODO: Implement
         // 1. Verify payment is complete
         // 2. Commit inventory reservations
@@ -83,7 +82,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public OrderResponse cancelOrder(UUID orderId) {
+    public Order cancelOrder(UUID orderId) {
         // TODO: Implement
         // 1. Release inventory reservations
         // 2. Update status to CANCELLED
@@ -95,15 +94,5 @@ public class OrderServiceImpl implements OrderService {
         // TODO: Implement
         // Update payment_status based on total paid vs order total
         throw new UnsupportedOperationException("Not yet implemented");
-    }
-
-    private OrderResponse mapToResponse(Order order) {
-        // TODO: Implement proper mapping
-        return OrderResponse.builder()
-            .id(order.getId())
-            .status(order.getStatus())
-            .paymentStatus(order.getPaymentStatus())
-            .createdAt(order.getCreatedAt())
-            .build();
     }
 }

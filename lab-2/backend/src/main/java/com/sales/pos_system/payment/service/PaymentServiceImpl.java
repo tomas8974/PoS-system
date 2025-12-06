@@ -2,6 +2,7 @@ package com.sales.pos_system.payment.service;
 
 import com.sales.pos_system.order.service.OrderService;
 import com.sales.pos_system.payment.dto.*;
+import com.sales.pos_system.payment.entity.*;
 import com.sales.pos_system.payment.repository.OrderPaymentRepository;
 import com.sales.pos_system.payment.repository.RefundRepository;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +31,7 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    public PaymentResponse recordCashPayment(UUID orderId, CashPaymentRequest request) {
+    public OrderPayment recordCashPayment(UUID orderId, CashPaymentRequest request) {
         // TODO: Implement cash payment recording
         // 1. Create OrderPayment with method=CASH
         // 2. Update order payment status
@@ -38,7 +39,7 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    public PaymentResponse recordGiftCardPayment(UUID orderId, GiftCardPaymentRequest request) {
+    public OrderPayment recordGiftCardPayment(UUID orderId, GiftCardPaymentRequest request) {
         // TODO: Implement gift card payment
         // 1. Validate gift card code and balance
         // 2. Deduct from gift card
@@ -58,13 +59,13 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional(readOnly = true)
-    public PaymentResponse getPaymentById(UUID paymentId) {
+    public OrderPayment getPaymentById(UUID paymentId) {
         // TODO: Implement
         throw new UnsupportedOperationException("Not yet implemented");
     }
 
     @Override
-    public RefundResponse processRefund(UUID paymentId, RefundRequest request) {
+    public Refund processRefund(UUID paymentId, RefundRequest request) {
         // TODO: Implement refund processing
         // 1. Validate payment exists and is captured
         // 2. Process refund via Stripe (if card)

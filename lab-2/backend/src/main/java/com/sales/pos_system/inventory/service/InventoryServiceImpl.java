@@ -21,22 +21,21 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     @Transactional(readOnly = true)
-    public StockItemResponse getStockByProductId(UUID productId) {
+    public StockItem getStockByProductId(UUID productId) {
         StockItem stockItem = stockItemRepository.findByProductId(productId)
             .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
-        return mapToResponse(stockItem);
+        return stockItem;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<StockItemResponse> getStockByMerchant(UUID merchantId) {
+    public List<StockItem> getStockByMerchant(UUID merchantId) {
         return stockItemRepository.findByMerchantId(merchantId).stream()
-            .map(this::mapToResponse)
             .toList();
     }
 
     @Override
-    public StockItemResponse updateStock(UUID productId, StockUpdateRequest request) {
+    public StockItem updateStock(UUID productId, StockUpdateRequest request) {
         // TODO: Implement stock update
         throw new UnsupportedOperationException("Not yet implemented");
     }
@@ -87,15 +86,5 @@ public class InventoryServiceImpl implements InventoryService {
 
         stockItem.setQuantityOnHand(stockItem.getQuantityOnHand() + quantity);
         stockItemRepository.save(stockItem);
-    }
-
-    private StockItemResponse mapToResponse(StockItem stockItem) {
-        return StockItemResponse.builder()
-            .id(stockItem.getId())
-            .productId(stockItem.getProduct().getId())
-            .quantityOnHand(stockItem.getQuantityOnHand())
-            .reservedQuantity(stockItem.getReservedQuantity())
-            .availableQuantity(stockItem.getAvailableQuantity())
-            .build();
     }
 }

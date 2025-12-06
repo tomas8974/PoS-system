@@ -3,6 +3,7 @@ package com.sales.pos_system.merchant.controller;
 import com.sales.pos_system.merchant.dto.MerchantCreateRequest;
 import com.sales.pos_system.merchant.dto.MerchantResponse;
 import com.sales.pos_system.merchant.dto.MerchantUpdateRequest;
+import com.sales.pos_system.merchant.entity.Merchant;
 import com.sales.pos_system.merchant.service.MerchantService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,26 +26,30 @@ public class MerchantController {
     public ResponseEntity<MerchantResponse> createMerchant(
             @RequestBody MerchantCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(merchantService.createMerchant(request));
+            .body(mapToResponse(merchantService.createMerchant(request)));
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<MerchantResponse> getMerchantById(@PathVariable UUID id) {
-        return ResponseEntity.ok(merchantService.getMerchantById(id));
+        return ResponseEntity.ok(mapToResponse(merchantService.getMerchantById(id)));
     }
 
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<MerchantResponse>> getAllMerchants() {
-        return ResponseEntity.ok(merchantService.getAllMerchants());
+        List<Merchant> merchants = merchantService.getAllMerchants();
+        List<MerchantResponse> responses = merchants.stream()
+            .map(this::mapToResponse)
+            .toList();
+        return ResponseEntity.ok(responses);
     }
 
     @PatchMapping("/{id}")
     public ResponseEntity<MerchantResponse> updateMerchant(
             @PathVariable UUID id,
             @Valid @RequestBody MerchantUpdateRequest request) {
-        return ResponseEntity.ok(merchantService.updateMerchant(id, request));
+        return ResponseEntity.ok(mapToResponse(merchantService.updateMerchant(id, request)));
     }
 
     @DeleteMapping("/{id}")
@@ -52,5 +57,15 @@ public class MerchantController {
     public ResponseEntity<Void> deleteMerchant(@PathVariable UUID id) {
         merchantService.deleteMerchant(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private MerchantResponse mapToResponse(Merchant merchant) {
+        return MerchantResponse.builder()
+            .id(merchant.getId())
+            .name(merchant.getName())
+            .email(merchant.getEmail())
+            .phone(merchant.getPhone())
+            .plan(merchant.getPlan())
+            .build();
     }
 }
