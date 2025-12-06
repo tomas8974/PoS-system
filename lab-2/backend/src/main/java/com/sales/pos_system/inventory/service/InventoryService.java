@@ -1,6 +1,7 @@
 package com.sales.pos_system.inventory.service;
 
 import com.sales.pos_system.inventory.dto.*;
+import com.sales.pos_system.inventory.entity.*;
 
 import java.util.List;
 import java.util.UUID;
@@ -8,11 +9,11 @@ import java.util.UUID;
 public interface InventoryService {
 
     // Stock management
-    StockItemResponse getStockByProductId(UUID productId);
+    StockItem getStockByProductId(UUID productId);
 
-    List<StockItemResponse> getStockByMerchant(UUID merchantId);
+    List<StockItem> getStockByMerchant(UUID merchantId);
 
-    StockItemResponse updateStock(UUID productId, StockUpdateRequest request);
+    StockItem updateStock(UUID productId, StockUpdateRequest request);
 
     // Reservation flow (two-phase commit)
     void reserveStock(UUID productId, int quantity);

@@ -3,6 +3,7 @@ package com.sales.pos_system.user.controller;
 import com.sales.pos_system.user.dto.UserCreateRequest;
 import com.sales.pos_system.user.dto.UserResponse;
 import com.sales.pos_system.user.dto.UserUpdateRequest;
+import com.sales.pos_system.user.entity.User;
 import com.sales.pos_system.user.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,19 +25,23 @@ public class UserController {
     @PostMapping
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
     public ResponseEntity<UserResponse> createUser(@Valid @RequestBody UserCreateRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(userService.createUser(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(mapToResponse(userService.createUser(request)));
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<UserResponse> getUserById(@PathVariable UUID id) {
-        return ResponseEntity.ok(userService.getUserById(id));
+        return ResponseEntity.ok(mapToResponse(userService.getUserById(id)));
     }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
     public ResponseEntity<List<UserResponse>> getUsersByMerchant(@RequestParam UUID merchantId) {
-        return ResponseEntity.ok(userService.getUsersByMerchant(merchantId));
+        List<User> users = userService.getUsersByMerchant(merchantId);
+        List<UserResponse> responses = users.stream()
+            .map(this::mapToResponse)
+            .toList();
+        return ResponseEntity.ok(responses);
     }
 
     @PatchMapping("/{id}")
@@ -44,7 +49,7 @@ public class UserController {
     public ResponseEntity<UserResponse> updateUser(
             @PathVariable UUID id,
             @Valid @RequestBody UserUpdateRequest request) {
-        return ResponseEntity.ok(userService.updateUser(id, request));
+        return ResponseEntity.ok(mapToResponse(userService.updateUser(id, request)));
     }
 
     @DeleteMapping("/{id}")
@@ -52,5 +57,16 @@ public class UserController {
     public ResponseEntity<Void> deleteUser(@PathVariable UUID id) {
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private UserResponse mapToResponse(User user) {
+        return UserResponse.builder()
+            .id(user.getId())
+            .email(user.getEmail())
+            .fullName(user.getFullName())
+            .role(user.getRole())
+            .employeeType(user.getEmployeeType())
+            .status(user.getStatus())
+            .build();
     }
 }

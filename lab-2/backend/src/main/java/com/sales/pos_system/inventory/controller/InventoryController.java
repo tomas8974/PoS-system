@@ -1,6 +1,7 @@
 package com.sales.pos_system.inventory.controller;
 
 import com.sales.pos_system.inventory.dto.*;
+import com.sales.pos_system.inventory.entity.StockItem;
 import com.sales.pos_system.inventory.service.InventoryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -21,13 +22,17 @@ public class InventoryController {
     @GetMapping("/product/{productId}")
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<StockItemResponse> getStockByProductId(@PathVariable UUID productId) {
-        return ResponseEntity.ok(inventoryService.getStockByProductId(productId));
+        return ResponseEntity.ok(mapToResponse(inventoryService.getStockByProductId(productId)));
     }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
     public ResponseEntity<List<StockItemResponse>> getStockByMerchant(@RequestParam UUID merchantId) {
-        return ResponseEntity.ok(inventoryService.getStockByMerchant(merchantId));
+        List<StockItem> stockItems = inventoryService.getStockByMerchant(merchantId);
+        List<StockItemResponse> responses = stockItems.stream()
+            .map(this::mapToResponse)
+            .toList();
+        return ResponseEntity.ok(responses);
     }
 
     @PatchMapping("/product/{productId}")
@@ -35,7 +40,7 @@ public class InventoryController {
     public ResponseEntity<StockItemResponse> updateStock(
             @PathVariable UUID productId,
             @Valid @RequestBody StockUpdateRequest request) {
-        return ResponseEntity.ok(inventoryService.updateStock(productId, request));
+        return ResponseEntity.ok(mapToResponse(inventoryService.updateStock(productId, request)));
     }
 
     @GetMapping("/product/{productId}/availability")
@@ -44,5 +49,15 @@ public class InventoryController {
             @PathVariable UUID productId,
             @RequestParam int quantity) {
         return ResponseEntity.ok(inventoryService.hasAvailableStock(productId, quantity));
+    }
+
+    private StockItemResponse mapToResponse(StockItem stockItem) {
+        return StockItemResponse.builder()
+            .id(stockItem.getId())
+            .productId(stockItem.getProduct().getId())
+            .quantityOnHand(stockItem.getQuantityOnHand())
+            .reservedQuantity(stockItem.getReservedQuantity())
+            .availableQuantity(stockItem.getAvailableQuantity())
+            .build();
     }
 }

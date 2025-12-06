@@ -1,6 +1,8 @@
 package com.sales.pos_system.catalog.controller;
 
 import com.sales.pos_system.catalog.dto.*;
+import com.sales.pos_system.catalog.entity.Product;
+import com.sales.pos_system.catalog.entity.Service;
 import com.sales.pos_system.catalog.service.CatalogService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -26,7 +28,7 @@ public class CatalogController {
         @Valid @RequestBody ProductCreateRequest request
     ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
-            catalogService.createProduct(merchantId, request)
+            mapToProductResponse(catalogService.createProduct(merchantId, request))
         );
     }
 
@@ -35,7 +37,7 @@ public class CatalogController {
     public ResponseEntity<ProductResponse> getProductById(
         @PathVariable UUID id
     ) {
-        return ResponseEntity.ok(catalogService.getProductById(id));
+        return ResponseEntity.ok(mapToProductResponse(catalogService.getProductById(id)));
     }
 
     @GetMapping("/products")
@@ -43,9 +45,11 @@ public class CatalogController {
     public ResponseEntity<List<ProductResponse>> getProductsByMerchant(
         @RequestParam UUID merchantId
     ) {
-        return ResponseEntity.ok(
-            catalogService.getProductsByMerchant(merchantId)
-        );
+        List<Product> products = catalogService.getProductsByMerchant(merchantId);
+        List<ProductResponse> responses = products.stream()
+            .map(this::mapToProductResponse)
+            .toList();
+        return ResponseEntity.ok(responses);
     }
 
     @PatchMapping("/products/{id}")
@@ -54,7 +58,7 @@ public class CatalogController {
         @PathVariable UUID id,
         @Valid @RequestBody ProductUpdateRequest request
     ) {
-        return ResponseEntity.ok(catalogService.updateProduct(id, request));
+        return ResponseEntity.ok(mapToProductResponse(catalogService.updateProduct(id, request)));
     }
 
     // Services
@@ -65,7 +69,7 @@ public class CatalogController {
         @Valid @RequestBody ServiceCreateRequest request
     ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
-            catalogService.createService(merchantId, request)
+            mapToServiceResponse(catalogService.createService(merchantId, request))
         );
     }
 
@@ -74,7 +78,7 @@ public class CatalogController {
     public ResponseEntity<ServiceResponse> getServiceById(
         @PathVariable UUID id
     ) {
-        return ResponseEntity.ok(catalogService.getServiceById(id));
+        return ResponseEntity.ok(mapToServiceResponse(catalogService.getServiceById(id)));
     }
 
     @GetMapping("/services")
@@ -82,9 +86,11 @@ public class CatalogController {
     public ResponseEntity<List<ServiceResponse>> getServicesByMerchant(
         @RequestParam UUID merchantId
     ) {
-        return ResponseEntity.ok(
-            catalogService.getServicesByMerchant(merchantId)
-        );
+        List<Service> services = catalogService.getServicesByMerchant(merchantId);
+        List<ServiceResponse> responses = services.stream()
+            .map(this::mapToServiceResponse)
+            .toList();
+        return ResponseEntity.ok(responses);
     }
 
     @PatchMapping("/services/{id}")
@@ -93,6 +99,28 @@ public class CatalogController {
         @PathVariable UUID id,
         @Valid @RequestBody ServiceUpdateRequest request
     ) {
-        return ResponseEntity.ok(catalogService.updateService(id, request));
+        return ResponseEntity.ok(mapToServiceResponse(catalogService.updateService(id, request)));
+    }
+
+    private ProductResponse mapToProductResponse(Product product){
+        return ProductResponse.builder()
+                .id(product.getId())
+                .name(product.getName())
+                .sku(product.getSku())
+                .description(product.getDescription())
+                .basePrice(product.getBasePrice())
+                .taxRateId(product.getTaxRate() != null ? product.getTaxRate().getId() : null)
+                .build();
+    }
+
+    private ServiceResponse mapToServiceResponse(Service service){
+        return ServiceResponse.builder()
+                .id(service.getId())
+                .name(service.getName())
+                .description(service.getDescription())
+                .durationMinutes(service.getDurationMinutes())
+                .basePrice(service.getBasePrice())
+                .taxRateId(service.getTaxRate() != null ? service.getTaxRate().getId() : null)
+                .build();
     }
 }

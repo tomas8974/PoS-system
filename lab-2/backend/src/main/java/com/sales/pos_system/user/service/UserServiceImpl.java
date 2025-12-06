@@ -5,7 +5,6 @@ import com.sales.pos_system.common.exception.BusinessException;
 import com.sales.pos_system.common.exception.ResourceNotFoundException;
 import com.sales.pos_system.merchant.repository.MerchantRepository;
 import com.sales.pos_system.user.dto.UserCreateRequest;
-import com.sales.pos_system.user.dto.UserResponse;
 import com.sales.pos_system.user.dto.UserUpdateRequest;
 import com.sales.pos_system.user.entity.User;
 import com.sales.pos_system.user.repository.UserRepository;
@@ -28,7 +27,7 @@ public class UserServiceImpl implements UserService {
     private final PasswordEncoder passwordEncoder;
 
     @Override
-    public UserResponse createUser(UserCreateRequest request) {
+    public User createUser(UserCreateRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new BusinessException("User with email " + request.getEmail() + " already exists");
         }
@@ -47,35 +46,34 @@ public class UserServiceImpl implements UserService {
                 .build();
 
         var savedUser = userRepository.save(user);
-        return mapToResponse(savedUser);
+        return savedUser;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public UserResponse getUserById(UUID id) {
+    public User getUserById(UUID id) {
         User user = userRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("User", id));
-        return mapToResponse(user);
+        return user;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public UserResponse getUserByEmail(String email) {
+    public User getUserByEmail(String email) {
         User user = userRepository.findByEmail(email)
             .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + email));
-        return mapToResponse(user);
+        return user;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<UserResponse> getUsersByMerchant(UUID merchantId) {
+    public List<User> getUsersByMerchant(UUID merchantId) {
         return userRepository.findByMerchantId(merchantId).stream()
-            .map(this::mapToResponse)
             .toList();
     }
 
     @Override
-    public UserResponse updateUser(UUID id, UserUpdateRequest request) {
+    public User updateUser(UUID id, UserUpdateRequest request) {
         var user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User", id));
 
@@ -95,7 +93,7 @@ public class UserServiceImpl implements UserService {
         }
 
         var updatedUser = userRepository.save(user);
-        return mapToResponse(updatedUser);
+        return updatedUser;
     }
 
     @Override
@@ -105,16 +103,5 @@ public class UserServiceImpl implements UserService {
 
         user.setStatus(UserStatus.TERMINATED);
         userRepository.save(user);
-    }
-
-    private UserResponse mapToResponse(User user) {
-        return UserResponse.builder()
-            .id(user.getId())
-            .email(user.getEmail())
-            .fullName(user.getFullName())
-            .role(user.getRole())
-            .employeeType(user.getEmployeeType())
-            .status(user.getStatus())
-            .build();
     }
 }
