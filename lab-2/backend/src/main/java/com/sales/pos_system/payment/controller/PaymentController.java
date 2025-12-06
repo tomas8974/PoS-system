@@ -1,6 +1,8 @@
 package com.sales.pos_system.payment.controller;
 
 import com.sales.pos_system.payment.dto.*;
+import com.sales.pos_system.payment.entity.OrderPayment;
+import com.sales.pos_system.payment.entity.Refund;
 import com.sales.pos_system.payment.service.PaymentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -96,4 +98,26 @@ public class PaymentController {
         PaymentResponse response = paymentService.getPaymentById(id);
         return ResponseEntity.ok(response);
     }
+
+    private RefundResponse mapToRefundResponse(Refund refund){
+        return RefundResponse.builder()
+            .id(refund.getId())
+            .orderId(refund.getOrder().getId())
+            .paymentId(refund.getOrderPayment().getId())
+            .amountCents(refund.getAmountCents())
+            .reason(refund.getReason())
+            .createdAt(refund.getCreatedAt())
+            .build();
+    }
+
+    private PaymentResponse mapToPaymentResponse(OrderPayment orderPayment){
+        return PaymentResponse.builder()
+            .id(orderPayment.getId())
+            .orderId(orderPayment.getOrder().getId())
+            .paymentMethod(orderPayment.getPaymentMethod())
+            .amountCents(orderPayment.getAmountCents())
+            .status(orderPayment.getStatus())
+            .createdAt(orderPayment.getCreatedAt())
+            .build();
+        }
 }

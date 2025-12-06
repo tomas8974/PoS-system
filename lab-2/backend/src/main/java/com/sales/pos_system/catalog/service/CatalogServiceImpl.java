@@ -29,7 +29,7 @@ public class CatalogServiceImpl implements CatalogService {
     private final TaxRateRepository taxRateRepository;
 
     @Override
-    public ProductResponse createProduct(UUID merchantId, ProductCreateRequest request) {
+    public Product createProduct(UUID merchantId, ProductCreateRequest request) {
         Merchant merchant = merchantRepository.findById(merchantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
         TaxRate taxRate = null;
@@ -49,68 +49,33 @@ public class CatalogServiceImpl implements CatalogService {
 
         var savedProduct = productRepository.save(newProduct);
 
-        return ProductResponse.builder()
-                .id(savedProduct.getId())
-                .name(savedProduct.getName())
-                .sku(savedProduct.getSku())
-                .description(savedProduct.getDescription())
-                .basePrice(savedProduct.getBasePrice())
-                .taxRateId(savedProduct.getTaxRate() != null ? savedProduct.getTaxRate().getId() : null)
-                .build();
+        return savedProduct;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public ProductResponse getProductById(UUID id) {
+    public Product getProductById(UUID id) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", id));
-
-        return ProductResponse.builder()
-                .id(product.getId())
-                .name(product.getName())
-                .sku(product.getSku())
-                .description(product.getDescription())
-                .basePrice(product.getBasePrice())
-                .taxRateId(product.getTaxRate() != null ? product.getTaxRate().getId() : null)
-                .build();
+        return product;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<ProductResponse> getProductsByMerchant(UUID merchantId) {
+    public List<Product> getProductsByMerchant(UUID merchantId) {
         List<Product> products = productRepository.findByMerchantId(merchantId);
-
-        List<ProductResponse> responses = new ArrayList<>();
-        for (Product product : products) {
-            ProductResponse response = ProductResponse.builder()
-                    .id(product.getId())
-                    .name(product.getName())
-                    .sku(product.getSku())
-                    .description(product.getDescription())
-                    .basePrice(product.getBasePrice())
-                    .taxRateId(product.getTaxRate() != null ? product.getTaxRate().getId() : null)
-                    .build();
-            responses.add(response);
-        }
-        return responses;
+        return products;
     }
 
     @Override
-    public ProductResponse updateProduct(UUID id, ProductUpdateRequest request) {
+    public Product updateProduct(UUID id, ProductUpdateRequest request) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", id));
         product.setName(request.getName());
         product.setDescription(request.getDescription());
         product.setBasePrice(request.getBasePrice());
 
-        return ProductResponse.builder()
-                .id(product.getId())
-                .name(product.getName())
-                .sku(product.getSku())
-                .description(product.getDescription())
-                .basePrice(product.getBasePrice())
-                .taxRateId(product.getTaxRate() != null ? product.getTaxRate().getId() : null)
-                .build();
+        return product;
     }
 
     @Override
@@ -121,7 +86,7 @@ public class CatalogServiceImpl implements CatalogService {
     }
 
     @Override
-    public ServiceResponse createService(UUID merchantId, ServiceCreateRequest request) {
+    public Service createService(UUID merchantId, ServiceCreateRequest request) {
         Merchant merchant = merchantRepository.findById(merchantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
         TaxRate taxRate = null;
@@ -141,68 +106,33 @@ public class CatalogServiceImpl implements CatalogService {
                 .build();
 
         var savedService = serviceRepository.save(newService);
-        return ServiceResponse.builder()
-                .id(savedService.getId())
-                .name(savedService.getName())
-                .description(savedService.getDescription())
-                .durationMinutes(savedService.getDurationMinutes())
-                .basePrice(savedService.getBasePrice())
-                .taxRateId(savedService.getTaxRate() != null ? savedService.getTaxRate().getId() : null)
-                .build();
+        return savedService;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public ServiceResponse getServiceById(UUID id) {
+    public Service getServiceById(UUID id) {
         Service service = serviceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Service", id));
-
-        return ServiceResponse.builder()
-                .id(service.getId())
-                .name(service.getName())
-                .description(service.getDescription())
-                .durationMinutes(service.getDurationMinutes())
-                .basePrice(service.getBasePrice())
-                .taxRateId(service.getTaxRate() != null ? service.getTaxRate().getId() : null)
-                .build();
+        return service;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<ServiceResponse> getServicesByMerchant(UUID merchantId) {
+    public List<Service> getServicesByMerchant(UUID merchantId) {
         List<Service> services = serviceRepository.findByMerchantId(merchantId);
-        List<ServiceResponse> responses = new ArrayList<>();
-        for (Service service : services) {
-            ServiceResponse response = ServiceResponse.builder()
-                    .id(service.getId())
-                    .name(service.getName())
-                    .description(service.getDescription())
-                    .durationMinutes(service.getDurationMinutes())
-                    .basePrice(service.getBasePrice())
-                    .taxRateId(service.getTaxRate() != null ? service.getTaxRate().getId() : null)
-                    .build();
-            responses.add(response);
-        }
-        return responses;
+        return services;
     }
 
     @Override
-    public ServiceResponse updateService(UUID id, ServiceUpdateRequest request) {
+    public Service updateService(UUID id, ServiceUpdateRequest request) {
         Service service = serviceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Service", id));
         service.setName(request.getName());
         service.setDescription(request.getDescription());
         service.setDurationMinutes(request.getDurationMinutes());
         service.setBasePrice(request.getBasePrice());
-
-        return ServiceResponse.builder()
-                .id(service.getId())
-                .name(service.getName())
-                .description(service.getDescription())
-                .durationMinutes(service.getDurationMinutes())
-                .basePrice(service.getBasePrice())
-                .taxRateId(service.getTaxRate() != null ? service.getTaxRate().getId() : null)
-                .build();
+        return service;
     }
 
     @Override

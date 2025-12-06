@@ -21,7 +21,7 @@ public class ReservationServiceImpl implements ReservationService {
     // private final OrderService orderService; // Inject when needed
 
     @Override
-    public ReservationResponse createReservation(UUID merchantId, ReservationCreateRequest request) {
+    public Reservation createReservation(UUID merchantId, ReservationCreateRequest request) {
         // TODO: Implement
         // 1. Check employee availability
         // 2. Create reservation
@@ -31,36 +31,32 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
-    public ReservationResponse getReservationById(UUID id) {
+    public Reservation getReservationById(UUID id) {
         Reservation reservation = reservationRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Reservation", id));
-        return mapToResponse(reservation);
+        return reservation;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<ReservationResponse> getReservationsByMerchant(UUID merchantId) {
-        return reservationRepository.findByMerchantId(merchantId).stream()
-            .map(this::mapToResponse)
-            .toList();
+    public List<Reservation> getReservationsByMerchant(UUID merchantId) {
+        return reservationRepository.findByMerchantId(merchantId).stream().toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<ReservationResponse> getReservationsByEmployee(UUID employeeId, LocalDateTime start, LocalDateTime end) {
-        return reservationRepository.findByEmployeeIdAndStartTimeBetween(employeeId, start, end).stream()
-            .map(this::mapToResponse)
-            .toList();
+    public List<Reservation> getReservationsByEmployee(UUID employeeId, LocalDateTime start, LocalDateTime end) {
+        return reservationRepository.findByEmployeeIdAndStartTimeBetween(employeeId, start, end).stream().toList();
     }
 
     @Override
-    public ReservationResponse updateReservationStatus(UUID id, ReservationStatusUpdateRequest request) {
+    public Reservation updateReservationStatus(UUID id, ReservationStatusUpdateRequest request) {
         // TODO: Implement
         throw new UnsupportedOperationException("Not yet implemented");
     }
 
     @Override
-    public ReservationResponse cancelReservation(UUID id) {
+    public Reservation cancelReservation(UUID id) {
         // TODO: Implement
         throw new UnsupportedOperationException("Not yet implemented");
     }
@@ -80,14 +76,5 @@ public class ReservationServiceImpl implements ReservationService {
         // 2. Create pre-populated order with service line item
         // 3. Return new order ID
         throw new UnsupportedOperationException("Not yet implemented");
-    }
-
-    private ReservationResponse mapToResponse(Reservation reservation) {
-        return ReservationResponse.builder()
-            .id(reservation.getId())
-            .status(reservation.getStatus())
-            .startTime(reservation.getStartTime())
-            .endTime(reservation.getEndTime())
-            .build();
     }
 }
