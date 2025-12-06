@@ -1,7 +1,9 @@
 package com.sales.pos_system.reservation.controller;
 
 import com.sales.pos_system.reservation.dto.*;
+import com.sales.pos_system.reservation.entity.Reservation;
 import com.sales.pos_system.reservation.service.ReservationService;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -27,20 +29,24 @@ public class ReservationController {
             @RequestParam UUID merchantId,
             @Valid @RequestBody ReservationCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(reservationService.createReservation(merchantId, request));
+            .body(mapToResponse(reservationService.createReservation(merchantId, request)));
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ReservationResponse> getReservationById(@PathVariable UUID id) {
-        return ResponseEntity.ok(reservationService.getReservationById(id));
+        return ResponseEntity.ok(mapToResponse(reservationService.getReservationById(id)));
     }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<ReservationResponse>> getReservationsByMerchant(
             @RequestParam UUID merchantId) {
-        return ResponseEntity.ok(reservationService.getReservationsByMerchant(merchantId));
+        List<Reservation> reservations = reservationService.getReservationsByMerchant(merchantId);
+        List<ReservationResponse> responses = reservations.stream()
+            .map(this::mapToResponse)
+            .toList();
+        return ResponseEntity.ok(responses);
     }
 
     @GetMapping("/employee/{employeeId}")
@@ -49,7 +55,11 @@ public class ReservationController {
             @PathVariable UUID employeeId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end) {
-        return ResponseEntity.ok(reservationService.getReservationsByEmployee(employeeId, start, end));
+        List<Reservation> reservations = reservationService.getReservationsByEmployee(employeeId, start, end);
+        List<ReservationResponse> responses = reservations.stream()
+            .map(this::mapToResponse)
+            .toList();
+        return ResponseEntity.ok(responses);
     }
 
     @PatchMapping("/{id}")
@@ -57,13 +67,13 @@ public class ReservationController {
     public ResponseEntity<ReservationResponse> updateReservationStatus(
             @PathVariable UUID id,
             @Valid @RequestBody ReservationStatusUpdateRequest request) {
-        return ResponseEntity.ok(reservationService.updateReservationStatus(id, request));
+        return ResponseEntity.ok(mapToResponse(reservationService.updateReservationStatus(id, request)));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ReservationResponse> cancelReservation(@PathVariable UUID id) {
-        return ResponseEntity.ok(reservationService.cancelReservation(id));
+        return ResponseEntity.ok(mapToResponse(reservationService.cancelReservation(id)));
     }
 
     @GetMapping("/availability")
@@ -79,5 +89,14 @@ public class ReservationController {
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<UUID> generateOrderFromReservation(@PathVariable UUID id) {
         return ResponseEntity.ok(reservationService.generateOrderFromReservation(id));
+    }
+
+    private ReservationResponse mapToResponse(Reservation reservation) {
+        return ReservationResponse.builder()
+            .id(reservation.getId())
+            .status(reservation.getStatus())
+            .startTime(reservation.getStartTime())
+            .endTime(reservation.getEndTime())
+            .build();
     }
 }

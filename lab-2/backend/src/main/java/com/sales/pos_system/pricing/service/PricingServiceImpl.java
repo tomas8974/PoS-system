@@ -1,6 +1,7 @@
 package com.sales.pos_system.pricing.service;
 
 import com.sales.pos_system.pricing.dto.*;
+import com.sales.pos_system.pricing.entity.*;
 import com.sales.pos_system.pricing.repository.DiscountRepository;
 import com.sales.pos_system.pricing.repository.TaxRateRepository;
 import lombok.RequiredArgsConstructor;
@@ -30,34 +31,34 @@ public class PricingServiceImpl implements PricingService {
     }
 
     @Override
-    public TaxRateResponse createTaxRate(UUID merchantId, TaxRateCreateRequest request) {
+    public TaxRate createTaxRate(UUID merchantId, TaxRateCreateRequest request) {
         // TODO: Implement - creates new versioned tax rate
         throw new UnsupportedOperationException("Not yet implemented");
     }
 
     @Override
     @Transactional(readOnly = true)
-    public TaxRateResponse getTaxRateById(UUID id) {
+    public TaxRate getTaxRateById(UUID id) {
         // TODO: Implement
         throw new UnsupportedOperationException("Not yet implemented");
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<TaxRateResponse> getActiveTaxRates(UUID merchantId) {
+    public List<TaxRate> getActiveTaxRates(UUID merchantId) {
         // TODO: Implement
         throw new UnsupportedOperationException("Not yet implemented");
     }
 
     @Override
-    public DiscountResponse createDiscount(UUID merchantId, DiscountCreateRequest request) {
+    public Discount createDiscount(UUID merchantId, DiscountCreateRequest request) {
         // TODO: Implement
         throw new UnsupportedOperationException("Not yet implemented");
     }
 
     @Override
     @Transactional(readOnly = true)
-    public DiscountResponse validateDiscountCode(String code) {
+    public Discount validateDiscountCode(String code) {
         // TODO: Implement
         throw new UnsupportedOperationException("Not yet implemented");
     }

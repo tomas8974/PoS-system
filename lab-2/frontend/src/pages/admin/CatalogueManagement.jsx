@@ -4,7 +4,6 @@ import {
   Toolbar,
   Typography,
   Box,
-  Avatar,
   Button,
   Table,
   TableHead,
@@ -29,6 +28,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import AddCircleIcon from "@mui/icons-material/AddCircle";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { useNavigate } from "react-router-dom";
+import { AvatarWithMenu } from "../../components/common/AvatarWithMenu.jsx";
 
 export default function CatalogueManagement() {
   const navigate = useNavigate();
@@ -358,7 +358,7 @@ export default function CatalogueManagement() {
             ))}
           </Box>
 
-          <Avatar />
+          <AvatarWithMenu/>
         </Toolbar>
       </AppBar>
 

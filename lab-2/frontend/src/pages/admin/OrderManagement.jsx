@@ -35,6 +35,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
 import { useNavigate } from "react-router-dom";
+import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 
 export default function OrderManagement() {
   const navigate = useNavigate();
@@ -292,7 +293,7 @@ export default function OrderManagement() {
             ))}
           </Box>
 
-          <Avatar />
+          <AvatarWithMenu />
         </Toolbar>
       </AppBar>
 

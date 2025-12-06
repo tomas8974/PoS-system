@@ -58,7 +58,7 @@ public class OrderServiceImpl implements OrderService {
     private final UserService userService;
 
     @Override
-    public OrderResponse createOrder(UUID merchantId, UUID userId, OrderCreateRequest request) {
+    public Order createOrder(UUID merchantId, UUID userId, OrderCreateRequest request) {
         merchantService.getMerchantById(merchantId);
         userService.getUserById(userId);
         for (OrderLineCreateRequest line : request.getItems()) {
@@ -76,28 +76,26 @@ public class OrderServiceImpl implements OrderService {
         }
         orderRepository.save(order);
 
-        return mapToOrderResponse(order);
+        return order;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public OrderResponse getOrderById(UUID id) {
+    public Order getOrderById(UUID id) {
         Order order = orderRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Order", id));
-            
-        return mapToOrderResponse(order);
+        return order;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<OrderResponse> getOrdersByMerchant(UUID merchantId) {
+    public List<Order> getOrdersByMerchant(UUID merchantId) {
         return orderRepository.findByMerchantId(merchantId).stream()
-            .map(this::mapToOrderResponse)
             .toList();
     }
 
     @Override
-    public OrderResponse addLineToOrder(UUID orderId, OrderLineCreateRequest request) {
+    public Order addLineToOrder(UUID orderId, OrderLineCreateRequest request) {
         validateOrderLineRequest(request);
 
         Order order = orderRepository.findById(orderId)
@@ -114,11 +112,11 @@ public class OrderServiceImpl implements OrderService {
         order.addLine(orderLine);
         orderLineRepository.save(orderLine);
         orderRepository.save(order);
-        return mapToOrderResponse(order);
+        return order;
     }
 
     @Override
-    public OrderResponse removeLineFromOrder(UUID orderId, UUID lineId) {
+    public Order removeLineFromOrder(UUID orderId, UUID lineId) {
         Order order = orderRepository.findById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
 
@@ -139,22 +137,22 @@ public class OrderServiceImpl implements OrderService {
         order.removeLine(orderLine);
         orderLineRepository.delete(orderLine);
         orderRepository.save(order);
-        return mapToOrderResponse(order);
+        return order;
     }
 
     @Override
-    public OrderResponse updateOrderStatus(UUID orderId, OrderStatusUpdateRequest request) {
+    public Order updateOrderStatus(UUID orderId, OrderStatusUpdateRequest request) {
         Order order = orderRepository.findById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
 
         order.setStatus(request.getStatus());
         order.setUpdatedAt(LocalDateTime.now());
         orderRepository.save(order);
-        return mapToOrderResponse(order);
+        return order;
     }
 
     @Override
-    public OrderResponse closeOrder(UUID orderId) {
+    public Order closeOrder(UUID orderId) {
         Order order = orderRepository.findById(orderId).
             orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
         if (order.getStatus() != OrderStatus.OPEN || order.getPaymentStatus() != PaymentStatus.UNPAID) {
@@ -165,11 +163,11 @@ public class OrderServiceImpl implements OrderService {
         order.setStatus(OrderStatus.CLOSED);
         order.setClosedAt(LocalDateTime.now());
         orderRepository.save(order);
-        return mapToOrderResponse(order);
+        return order;
     }
 
     @Override
-    public OrderResponse cancelOrder(UUID orderId) {
+    public Order cancelOrder(UUID orderId) {
         Order order = orderRepository.findById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
 
@@ -184,7 +182,7 @@ public class OrderServiceImpl implements OrderService {
         order.setStatus(OrderStatus.CANCELLED);
         order.setUpdatedAt(LocalDateTime.now());
         orderRepository.save(order);
-        return mapToOrderResponse(order);
+        return order;
     }
 
     private void validateOrderLineRequest(OrderLineCreateRequest item) {
@@ -354,7 +352,7 @@ public class OrderServiceImpl implements OrderService {
         }
     
         if (isProduct) {
-            ProductResponse product = catalogService.getProductById(item.getProductId());
+            Product product = catalogService.getProductById(item.getProductId());
     
             int unitPriceCents = product.getBasePrice()
                                         .multiply(BigDecimal.valueOf(100))
@@ -364,16 +362,16 @@ public class OrderServiceImpl implements OrderService {
                 .itemId(item.getProductId())
                 .quantity(item.getQuantity())
                 .unitPriceCents(unitPriceCents)
-                .taxRateId(product.getTaxRateId())
+                .taxRateId(product.getTaxRate().getId())
                 .build();
         }
-        ServiceResponse service = catalogService.getServiceById(item.getServiceId());
+        var service = catalogService.getServiceById(item.getServiceId());
     
         return PricingLineItem.builder()
             .itemId(item.getServiceId())
             .quantity(item.getQuantity())
-            .unitPriceCents(service.getBasePriceCents())
-            .taxRateId(service.getTaxRateId())
+            .unitPriceCents(service.getBasePrice().multiply(BigDecimal.valueOf(100)).intValue())
+            .taxRateId(service.getTaxRate().getId())
             .build();
     }    
 

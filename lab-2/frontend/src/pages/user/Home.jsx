@@ -15,6 +15,7 @@ import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import SearchIcon from "@mui/icons-material/Search";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 
 export default function Home() {
   const navigate = useNavigate();
@@ -62,7 +63,7 @@ export default function Home() {
 
           {/* Profile + Cart */}
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Avatar />
+            <AvatarWithMenu />
             <IconButton onClick={handleCartClick}>
               <ShoppingCartIcon />
             </IconButton>

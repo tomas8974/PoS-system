@@ -1,6 +1,7 @@
 package com.sales.pos_system.pricing.service;
 
 import com.sales.pos_system.pricing.dto.*;
+import com.sales.pos_system.pricing.entity.*;
 
 import java.util.List;
 import java.util.UUID;
@@ -11,16 +12,16 @@ public interface PricingService {
     PricingResponse computeTotals(UUID merchantId, List<PricingLineItem> items);
 
     // Tax rate management
-    TaxRateResponse createTaxRate(UUID merchantId, TaxRateCreateRequest request);
+    TaxRate createTaxRate(UUID merchantId, TaxRateCreateRequest request);
 
-    TaxRateResponse getTaxRateById(UUID id);
+    TaxRate getTaxRateById(UUID id);
 
-    List<TaxRateResponse> getActiveTaxRates(UUID merchantId);
+    List<TaxRate> getActiveTaxRates(UUID merchantId);
 
     // Discount management
-    DiscountResponse createDiscount(UUID merchantId, DiscountCreateRequest request);
+    Discount createDiscount(UUID merchantId, DiscountCreateRequest request);
 
-    DiscountResponse validateDiscountCode(String code);
+    Discount validateDiscountCode(String code);
 
     // Apply discount to order total
     int applyDiscount(UUID discountId, int subtotalCents);
