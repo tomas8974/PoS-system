@@ -15,6 +15,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import StarIcon from "@mui/icons-material/Star";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
+import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 
 export default function SearchResults() {
   const location = useLocation();
@@ -174,7 +175,7 @@ export default function SearchResults() {
 
           {/* Profile + Cart */}
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Avatar />
+            <AvatarWithMenu />
             <IconButton onClick={handleCartClick}>
               <ShoppingCartIcon />
             </IconButton>

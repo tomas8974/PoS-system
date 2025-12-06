@@ -6,6 +6,8 @@ import com.sales.pos_system.pricing.entity.TaxRate;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.math.BigDecimal;
+
 @Entity
 @Table(name = "services")
 @Getter
@@ -27,8 +29,8 @@ public class Service extends BaseEntity {
     @Column(name = "duration_minutes")
     private Integer durationMinutes;
 
-    @Column(name = "base_price_cents", nullable = false)
-    private Integer basePriceCents;
+    @Column(name = "base_price", nullable = false, precision = 10, scale = 2)
+    private BigDecimal basePrice;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "tax_rate_id")

@@ -16,6 +16,7 @@ import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import SearchIcon from "@mui/icons-material/Search";
 import StarIcon from "@mui/icons-material/Star";
 import { useLocation, useNavigate } from "react-router-dom";
+import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 
 export default function BusinessView() {
   const location = useLocation();
@@ -119,7 +120,7 @@ export default function BusinessView() {
 
 
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Avatar />
+            <AvatarWithMenu />
             <IconButton onClick={handleCartClick}>
               <ShoppingCartIcon />
             </IconButton>

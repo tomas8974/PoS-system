@@ -17,6 +17,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 import CreditCardIcon from "@mui/icons-material/CreditCard";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import CardGiftcardIcon from "@mui/icons-material/CardGiftcard";
+import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 
 export default function PaymentFlow() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -136,7 +137,7 @@ export default function PaymentFlow() {
               LOGO
             </Typography>
             <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <Avatar alt="User" />
+              <AvatarWithMenu alt="User" />
               <IconButton>
                 <NotificationsIcon />
               </IconButton>

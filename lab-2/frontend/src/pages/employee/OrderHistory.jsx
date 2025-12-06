@@ -16,6 +16,7 @@ import {
 import NotificationsIcon from "@mui/icons-material/Notifications";
 import MenuIcon from "@mui/icons-material/Menu";
 import { useNavigate } from "react-router-dom";
+import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 
 export default function OrderHistory() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -173,7 +174,7 @@ export default function OrderHistory() {
               LOGO
             </Typography>
             <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <Avatar alt="User" />
+              <AvatarWithMenu alt="User" />
               <IconButton>
                 <NotificationsIcon />
               </IconButton>

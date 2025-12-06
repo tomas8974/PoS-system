@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Container, TextField, Button, Typography, Checkbox, FormControlLabel, Alert, CircularProgress } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
@@ -9,6 +9,29 @@ export default function SignIn() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    const auth = JSON.parse(localStorage.getItem('app_auth'));
+    const user = JSON.parse(localStorage.getItem('app_user'));
+    if (auth && user) {
+      const token = auth.accessToken;
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      const exp = payload.exp * 1000;
+
+      if (Date.now() < exp) {
+        if (user.role === "admin") {
+          navigate("/admin/employee-management");
+        } else if (user.role === "employee") {
+          navigate("/employee/dashboard");
+        } else {
+          navigate("/user/home");
+        }
+      } else {
+        localStorage.removeItem('app_auth');
+        localStorage.removeItem('app_user');
+      }
+    }
+  }, []);
 
   const handleLogin = async () => {
     try {
