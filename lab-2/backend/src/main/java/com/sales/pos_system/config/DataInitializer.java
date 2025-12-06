@@ -1,5 +1,9 @@
 package com.sales.pos_system.config;
 
+import com.sales.pos_system.catalog.entity.Product;
+import com.sales.pos_system.catalog.entity.Service;
+import com.sales.pos_system.catalog.repository.ProductRepository;
+import com.sales.pos_system.catalog.repository.ServiceRepository;
 import com.sales.pos_system.common.enums.EmployeeType;
 import com.sales.pos_system.common.enums.MerchantPlan;
 import com.sales.pos_system.common.enums.UserRole;
@@ -14,6 +18,8 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -21,6 +27,8 @@ public class DataInitializer implements CommandLineRunner {
 
     private final UserRepository userRepository;
     private final MerchantRepository merchantRepository;
+    private final ProductRepository productRepository;
+    private final ServiceRepository serviceRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -94,8 +102,86 @@ public class DataInitializer implements CommandLineRunner {
             userRepository.save(regularUser);
 
             log.info("Default regular user created: email='user', password='123'");
+
+            // Create test products for Stripe payment testing
+            log.info("Creating test products for payment testing...");
+            
+            // Product 1: 10 EUR - for simple testing
+            Product product1 = Product.builder()
+                    .name("Premium Hair Gel")
+                    .description("Professional strong hold hair gel - 10 EUR")
+                    .basePrice(new BigDecimal("10.00"))
+                    .sku("GEL-001")
+                    .merchant(merchant)
+                    .build();
+            productRepository.save(product1);
+            
+            // Product 2: 25 EUR
+            Product product2 = Product.builder()
+                    .name("Organic Shampoo")
+                    .description("Natural organic shampoo for all hair types - 25 EUR")
+                    .basePrice(new BigDecimal("25.00"))
+                    .sku("SHMP-001")
+                    .merchant(merchant)
+                    .build();
+            productRepository.save(product2);
+            
+            // Product 3: 50 EUR - for larger transactions
+            Product product3 = Product.builder()
+                    .name("Professional Conditioner Set")
+                    .description("Complete conditioning system - 50 EUR")
+                    .basePrice(new BigDecimal("50.00"))
+                    .sku("COND-SET-001")
+                    .merchant(merchant)
+                    .build();
+            productRepository.save(product3);
+            
+            // Product 4: 100 EUR - for bulk testing
+            Product product4 = Product.builder()
+                    .name("Premium Care Bundle")
+                    .description("Complete hair care bundle package - 100 EUR")
+                    .basePrice(new BigDecimal("100.00"))
+                    .sku("BUNDLE-001")
+                    .merchant(merchant)
+                    .build();
+            productRepository.save(product4);
+            
+            log.info("4 test products created for payment testing");
+
+            // Create test services
+            log.info("Creating test services...");
+            
+            Service service1 = Service.builder()
+                    .name("Haircut Service")
+                    .description("Professional haircut - 45 minutes")
+                    .durationMinutes(45)
+                    .basePrice(new BigDecimal("25.00"))
+                    .merchant(merchant)
+                    .build();
+            serviceRepository.save(service1);
+            
+            Service service2 = Service.builder()
+                    .name("Hair Coloring")
+                    .description("Full hair coloring with consultation - 90 minutes")
+                    .durationMinutes(90)
+                    .basePrice(new BigDecimal("60.00"))
+                    .merchant(merchant)
+                    .build();
+            serviceRepository.save(service2);
+            
+            Service service3 = Service.builder()
+                    .name("Beard Trim")
+                    .description("Quick beard trim and shaping - 20 minutes")
+                    .durationMinutes(20)
+                    .basePrice(new BigDecimal("15.00"))
+                    .merchant(merchant)
+                    .build();
+            serviceRepository.save(service3);
+            
+            log.info("3 test services created");
         } else {
             log.info("Admin user already exists, skipping initialization");
         }
+
     }
 }
