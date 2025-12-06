@@ -1,12 +1,29 @@
 import { useState } from "react";
 import { Container, TextField, Button, Typography, Checkbox, FormControlLabel } from "@mui/material";
 import { useNavigate } from "react-router-dom";
+import {createMerchant, updateMerchant} from "../../api/merchantApi.js";
+import { createUser } from "../../api/userApi";
 
 export default function Register() {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    password: ""
+  });
 
-  const handleRegister = () => {
+  const handleChange = (e) => {
+    console.log(e.target.name);
+    setForm({
+      ...form,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  const handleRegister = async () => {
+    const data = await createMerchant(form)
+    console.log(data);
     navigate("/");
   };
 
@@ -18,13 +35,15 @@ export default function Register() {
         <Button onClick={() => navigate("/")}>Sign In!</Button>
       </Typography>
 
-      <TextField fullWidth label="Username" sx={{ mb: 1 }} />
-      <TextField fullWidth label="Email" sx={{ mb: 1 }} />
+      <TextField fullWidth name="name" label="Username" sx={{ mb: 1 }} onChange={handleChange}/>
+      <TextField fullWidth name="email" label="Email" sx={{ mb: 1 }} onChange={handleChange}/>
       <TextField
         fullWidth
+        name="password"
         type={showPassword ? "text" : "password"}
         label="Password"
         sx={{ mb: 0.5 }}
+        onChange={handleChange}
       />
       <FormControlLabel
         control={

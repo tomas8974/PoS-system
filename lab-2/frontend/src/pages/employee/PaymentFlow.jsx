@@ -26,6 +26,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 import CreditCardIcon from "@mui/icons-material/CreditCard";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import CardGiftcardIcon from "@mui/icons-material/CardGiftcard";
+import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 import StripePaymentForm from "../../components/forms/StripePaymentForm";
 import paymentApi from "../../api/paymentApi";
 import { STRIPE_CONFIG } from "../../config/stripe";
@@ -223,7 +224,7 @@ export default function PaymentFlow() {
               LOGO
             </Typography>
             <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <Avatar alt="User" />
+              <AvatarWithMenu alt="User" />
               <IconButton>
                 <NotificationsIcon />
               </IconButton>

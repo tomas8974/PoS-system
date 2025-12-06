@@ -15,6 +15,7 @@ import ArrowLeftIcon from "@mui/icons-material/ArrowLeft";
 import ArrowRightIcon from "@mui/icons-material/ArrowRight";
 import { useLocation, useParams, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 
 export default function Booking() {
   const navigate = useNavigate();
@@ -102,7 +103,7 @@ export default function Booking() {
 
 
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Avatar />
+            <AvatarWithMenu />
             <IconButton onClick={handleCartClick}>
               <ShoppingCartIcon />
             </IconButton>

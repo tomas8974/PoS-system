@@ -15,6 +15,7 @@ import ArrowLeftIcon from "@mui/icons-material/ArrowLeft";
 import ArrowRightIcon from "@mui/icons-material/ArrowRight";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState, useMemo } from "react";
+import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 
 export default function Payment() {
   const navigate = useNavigate();
@@ -87,7 +88,7 @@ export default function Payment() {
           </Box>
 
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Avatar />
+            <AvatarWithMenu />
             <IconButton>
               <ShoppingCartIcon />
             </IconButton>
