@@ -2,8 +2,6 @@ package com.sales.pos_system.pricing.service;
 
 import com.sales.pos_system.pricing.dto.*;
 import com.sales.pos_system.pricing.entity.*;
-import com.sales.pos_system.pricing.repository.DiscountRepository;
-import com.sales.pos_system.pricing.repository.TaxRateRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,9 +13,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Transactional
 public class PricingServiceImpl implements PricingService {
-
-    private final TaxRateRepository taxRateRepository;
-    private final DiscountRepository discountRepository;
 
     @Override
     @Transactional(readOnly = true)

@@ -1,0 +1,72 @@
+package com.sales.pos_system.order.mapper;
+
+import com.sales.pos_system.order.dto.OrderLineResponse;
+import com.sales.pos_system.order.dto.OrderResponse;
+import com.sales.pos_system.order.entity.Order;
+import com.sales.pos_system.order.entity.OrderLine;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Component
+public class OrderMapper {
+
+    public OrderResponse toResponse(Order order) {
+        if (order == null) {
+            return null;
+        }
+
+        return OrderResponse.builder()
+                .id(order.getId())
+                .merchantId(order.getMerchant().getId())
+                .createdById(order.getCreatedBy().getId())
+                .status(order.getStatus())
+                .paymentStatus(order.getPaymentStatus())
+                .lines(mapLines(order.getLines()))
+                .totalCents(calculateTotal(order.getLines()))
+                .createdAt(order.getCreatedAt())
+                .closedAt(order.getClosedAt())
+                .build();
+    }
+
+    public List<OrderResponse> toResponseList(List<Order> orders) {
+        return orders.stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    private List<OrderLineResponse> mapLines(List<OrderLine> lines) {
+        return lines.stream()
+                .map(this::mapLine)
+                .collect(Collectors.toList());
+    }
+
+    private OrderLineResponse mapLine(OrderLine line) {
+        String itemName = getItemName(line);
+        return OrderLineResponse.builder()
+                .id(line.getId())
+                .productId(line.getProduct() != null ? line.getProduct().getId() : null)
+                .serviceId(line.getService() != null ? line.getService().getId() : null)
+                .itemName(itemName)
+                .quantity(line.getQuantity())
+                .unitPriceCents(line.getUnitPriceCents())
+                .lineTotalCents(line.getLineTotalCents())
+                .build();
+    }
+
+    private String getItemName(OrderLine line) {
+        if (line.getProduct() != null) {
+            return line.getProduct().getName();
+        } else if (line.getService() != null) {
+            return line.getService().getName();
+        }
+        return "Unknown Item";
+    }
+
+    private Integer calculateTotal(List<OrderLine> lines) {
+        return lines.stream()
+                .mapToInt(OrderLine::getLineTotalCents)
+                .sum();
+    }
+}

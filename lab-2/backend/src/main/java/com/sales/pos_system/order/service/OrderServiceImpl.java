@@ -409,11 +409,26 @@ public class OrderServiceImpl implements OrderService {
      */
     private OrderResponse mapToResponse(Order order) {
         List<OrderLineResponse> lineResponses = order.getLines().stream()
-                .map(line -> OrderLineResponse.builder()
-                        .id(line.getId())
-                        .quantity(line.getQuantity())
-                        .unitPriceCents(line.getUnitPriceCents())
-                        .build())
+                .map(line -> {
+                    String itemName = "Unknown";
+                    if (line.getProduct() != null) {
+                        itemName = line.getProduct().getName();
+                    } else if (line.getService() != null) {
+                        itemName = line.getService().getName();
+                    } else if (line.getEmployee() != null) {
+                        itemName = line.getEmployee().getFullName();
+                    }
+                    
+                    return OrderLineResponse.builder()
+                            .id(line.getId())
+                            .productId(line.getProduct() != null ? line.getProduct().getId() : null)
+                            .serviceId(line.getService() != null ? line.getService().getId() : null)
+                            .itemName(itemName)
+                            .quantity(line.getQuantity())
+                            .unitPriceCents(line.getUnitPriceCents())
+                            .lineTotalCents(line.getLineTotalCents())
+                            .build();
+                })
                 .toList();
 
         return OrderResponse.builder()

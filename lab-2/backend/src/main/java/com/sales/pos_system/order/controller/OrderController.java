@@ -1,7 +1,6 @@
 package com.sales.pos_system.order.controller;
 
 import com.sales.pos_system.order.dto.*;
-import com.sales.pos_system.order.entity.*;
 import com.sales.pos_system.order.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

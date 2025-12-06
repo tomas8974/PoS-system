@@ -1,28 +1,27 @@
 package com.sales.pos_system.order.service;
 
 import com.sales.pos_system.order.dto.*;
-import com.sales.pos_system.order.entity.*;
 
 import java.util.List;
 import java.util.UUID;
 
 public interface OrderService {
 
-    Order createOrder(UUID merchantId, UUID userId, OrderCreateRequest request);
+    OrderResponse createOrder(UUID merchantId, UUID userId, OrderCreateRequest request);
 
-    Order getOrderById(UUID id);
+    OrderResponse getOrderById(UUID id);
 
-    List<Order> getOrdersByMerchant(UUID merchantId);
+    List<OrderResponse> getOrdersByMerchant(UUID merchantId);
 
-    Order addLineToOrder(UUID orderId, OrderLineCreateRequest request);
+    OrderResponse addLineToOrder(UUID orderId, OrderLineCreateRequest request);
 
-    Order removeLineFromOrder(UUID orderId, UUID lineId);
+    OrderResponse removeLineFromOrder(UUID orderId, UUID lineId);
 
-    Order updateOrderStatus(UUID orderId, OrderStatusUpdateRequest request);
+    OrderResponse updateOrderStatus(UUID orderId, OrderStatusUpdateRequest request);
 
-    Order closeOrder(UUID orderId);
+    OrderResponse closeOrder(UUID orderId);
 
-    Order cancelOrder(UUID orderId);
+    OrderResponse cancelOrder(UUID orderId);
 
     void recordPayment(UUID orderId, UUID paymentId, int amountCents);
 }
