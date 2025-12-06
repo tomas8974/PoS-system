@@ -4,23 +4,43 @@ import com.sales.pos_system.payment.dto.*;
 
 import java.util.UUID;
 
+/**
+ * Payment service interface for handling card payments via Stripe and gift card payments.
+ */
 public interface PaymentService {
 
-    // Create payment intent (for card payments via Stripe)
+    /**
+     * Creates a Stripe PaymentIntent for card payment.
+     * The client secret is used by the frontend to complete the payment flow.
+     *
+     * @param request contains orderId, amountCents, and payment method
+     * @return PaymentIntentResponse with Stripe intent details
+     */
     PaymentIntentResponse createPaymentIntent(PaymentIntentRequest request);
 
-    // Record a card payment
-    PaymentResponse recordCashPayment(UUID orderId, CashPaymentRequest request);
-
-    // Record a gift card payment
+    /**
+     * Records a gift card payment for an order.
+     *
+     * @param orderId the order ID
+     * @param request contains gift card code and amount
+     * @return PaymentResponse with payment details
+     */
     PaymentResponse recordGiftCardPayment(UUID orderId, GiftCardPaymentRequest request);
 
-    // Process webhook from payment provider (idempotent)
+    /**
+     * Processes webhook events from Stripe.
+     * Handles payment_intent.succeeded and payment_intent.payment_failed events.
+     *
+     * @param payload the webhook payload from Stripe
+     * @param signature the Stripe signature header for verification
+     */
     void processWebhook(String payload, String signature);
 
-    // Get payment details
+    /**
+     * Retrieves payment details by payment ID.
+     *
+     * @param paymentId the payment ID
+     * @return PaymentResponse with payment details
+     */
     PaymentResponse getPaymentById(UUID paymentId);
-
-    // Process refund
-    RefundResponse processRefund(UUID paymentId, RefundRequest request);
 }

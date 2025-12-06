@@ -1,24 +1,22 @@
-import axios from 'axios';
-import { STRIPE_CONFIG } from '../config/stripe';
+import apiClient from '../utils/apiClient';
 
-const API_URL = STRIPE_CONFIG.apiUrl;
-
+/**
+ * Payment API for Stripe integration
+ * Supports card payments (via Stripe PaymentIntent) and gift card payments
+ */
 const paymentApi = {
-  // Create a payment intent for card payment
+  /**
+   * Create a payment intent for card payment processing
+   * @param {string} orderId - Order ID
+   * @param {number} amountCents - Amount in cents
+   * @returns {object} Payment intent with clientSecret for Stripe
+   */
   createPaymentIntent: async (orderId, amountCents) => {
     try {
-      const response = await axios.post(
-        `${API_URL}/payments/intent`,
-        {
-          orderId,
-          amountCents,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
-          },
-        }
-      );
+      const response = await apiClient.post('/payments/intent', {
+        orderId,
+        amountCents,
+      });
       return response.data;
     } catch (error) {
       console.error('Error creating payment intent:', error);
@@ -26,42 +24,17 @@ const paymentApi = {
     }
   },
 
-  // Record a cash payment
-  recordCashPayment: async (orderId, amountCents) => {
+  /**
+   * Record a gift card payment for an order
+   * @param {string} orderId - Order ID
+   * @param {string} giftCardCode - Gift card code
+   * @returns {object} Payment confirmation
+   */
+  recordGiftCardPayment: async (orderId, giftCardCode) => {
     try {
-      const response = await axios.post(
-        `${API_URL}/payments/cash/${orderId}`,
-        {
-          amountCents,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
-          },
-        }
-      );
-      return response.data;
-    } catch (error) {
-      console.error('Error recording cash payment:', error);
-      throw error;
-    }
-  },
-
-  // Record a gift card payment
-  recordGiftCardPayment: async (orderId, code, amountCents) => {
-    try {
-      const response = await axios.post(
-        `${API_URL}/payments/gift-card/${orderId}`,
-        {
-          code,
-          amountCents,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
-          },
-        }
-      );
+      const response = await apiClient.post(`/payments/gift-card/${orderId}`, {
+        giftCardCode,
+      });
       return response.data;
     } catch (error) {
       console.error('Error recording gift card payment:', error);
@@ -69,42 +42,17 @@ const paymentApi = {
     }
   },
 
-  // Get payment details
+  /**
+   * Get payment details by ID
+   * @param {string} paymentId - Payment ID
+   * @returns {object} Payment information
+   */
   getPaymentById: async (paymentId) => {
     try {
-      const response = await axios.get(
-        `${API_URL}/payments/${paymentId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
-          },
-        }
-      );
+      const response = await apiClient.get(`/payments/${paymentId}`);
       return response.data;
     } catch (error) {
       console.error('Error fetching payment:', error);
-      throw error;
-    }
-  },
-
-  // Process a refund
-  processRefund: async (paymentId, amountCents, reason) => {
-    try {
-      const response = await axios.post(
-        `${API_URL}/payments/${paymentId}/refund`,
-        {
-          amountCents,
-          reason,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
-          },
-        }
-      );
-      return response.data;
-    } catch (error) {
-      console.error('Error processing refund:', error);
       throw error;
     }
   },

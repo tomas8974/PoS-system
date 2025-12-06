@@ -24,7 +24,6 @@ import { loadStripe } from "@stripe/stripe-js";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 import MenuIcon from "@mui/icons-material/Menu";
 import CreditCardIcon from "@mui/icons-material/CreditCard";
-import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import CardGiftcardIcon from "@mui/icons-material/CardGiftcard";
 import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 import StripePaymentForm from "../../components/forms/StripePaymentForm";
@@ -39,10 +38,7 @@ export default function PaymentFlow() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
-  const [cashAmount, setCashAmount] = useState("");
   const [giftCardCode, setGiftCardCode] = useState("");
-  const [giftCardAmount, setGiftCardAmount] = useState("");
-  const [showCashDialog, setShowCashDialog] = useState(false);
   const [showGiftDialog, setShowGiftDialog] = useState(false);
 
   const navigate = useNavigate();
@@ -62,11 +58,6 @@ export default function PaymentFlow() {
       method: "card",
     },
     {
-      label: "Pay with Cash",
-      icon: <AttachMoneyIcon />,
-      method: "cash",
-    },
-    {
       label: "Pay with Gift Card",
       icon: <CardGiftcardIcon />,
       method: "gift",
@@ -77,34 +68,9 @@ export default function PaymentFlow() {
     setSelectedMethod("card");
   };
 
-  const handleCashPayment = async () => {
-    if (!cashAmount || parseFloat(cashAmount) <= 0) {
-      setError("Please enter a valid amount");
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-
-    try {
-      const amountCents = Math.round(parseFloat(cashAmount) * 100);
-      await paymentApi.recordCashPayment(orderId, amountCents);
-      setSuccess(true);
-      setShowCashDialog(false);
-      setCashAmount("");
-      setTimeout(() => {
-        navigate("/employee/dashboard");
-      }, 2000);
-    } catch (err) {
-      setError(err.response?.data?.message || "Failed to record cash payment");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleGiftCardPayment = async () => {
-    if (!giftCardCode || !giftCardAmount || parseFloat(giftCardAmount) <= 0) {
-      setError("Please enter gift card code and amount");
+    if (!giftCardCode) {
+      setError("Please enter gift card code");
       return;
     }
 
@@ -112,12 +78,10 @@ export default function PaymentFlow() {
     setError(null);
 
     try {
-      const amountCents = Math.round(parseFloat(giftCardAmount) * 100);
-      await paymentApi.recordGiftCardPayment(orderId, giftCardCode, amountCents);
+      await paymentApi.recordGiftCardPayment(orderId, giftCardCode);
       setSuccess(true);
       setShowGiftDialog(false);
       setGiftCardCode("");
-      setGiftCardAmount("");
       setTimeout(() => {
         navigate("/employee/dashboard");
       }, 2000);
@@ -272,8 +236,6 @@ export default function PaymentFlow() {
                   onClick={() => {
                     if (btn.method === "card") {
                       handleCardPayment();
-                    } else if (btn.method === "cash") {
-                      setShowCashDialog(true);
                     } else if (btn.method === "gift") {
                       setShowGiftDialog(true);
                     }
@@ -313,53 +275,17 @@ export default function PaymentFlow() {
               </Elements>
             )}
 
-            {/* Cash Payment Dialog */}
-            <Dialog open={showCashDialog} onClose={() => setShowCashDialog(false)} maxWidth="sm" fullWidth>
-              <DialogTitle>Record Cash Payment</DialogTitle>
-              <DialogContent sx={{ pt: 2 }}>
-                <TextField
-                  label="Amount (EUR)"
-                  type="number"
-                  value={cashAmount}
-                  onChange={(e) => setCashAmount(e.target.value)}
-                  fullWidth
-                  placeholder={totalDueEur}
-                  inputProps={{ step: "0.01" }}
-                />
-              </DialogContent>
-              <DialogActions>
-                <Button onClick={() => setShowCashDialog(false)}>Cancel</Button>
-                <Button
-                  onClick={handleCashPayment}
-                  variant="contained"
-                  disabled={loading}
-                >
-                  {loading ? <CircularProgress size={20} /> : "Record Payment"}
-                </Button>
-              </DialogActions>
-            </Dialog>
-
             {/* Gift Card Payment Dialog */}
             <Dialog open={showGiftDialog} onClose={() => setShowGiftDialog(false)} maxWidth="sm" fullWidth>
               <DialogTitle>Record Gift Card Payment</DialogTitle>
               <DialogContent sx={{ pt: 2 }}>
-                <Stack spacing={2}>
-                  <TextField
-                    label="Gift Card Code"
-                    value={giftCardCode}
-                    onChange={(e) => setGiftCardCode(e.target.value)}
-                    fullWidth
-                  />
-                  <TextField
-                    label="Amount (EUR)"
-                    type="number"
-                    value={giftCardAmount}
-                    onChange={(e) => setGiftCardAmount(e.target.value)}
-                    fullWidth
-                    placeholder={totalDueEur}
-                    inputProps={{ step: "0.01" }}
-                  />
-                </Stack>
+                <TextField
+                  label="Gift Card Code"
+                  value={giftCardCode}
+                  onChange={(e) => setGiftCardCode(e.target.value)}
+                  fullWidth
+                  autoFocus
+                />
               </DialogContent>
               <DialogActions>
                 <Button onClick={() => setShowGiftDialog(false)}>Cancel</Button>
