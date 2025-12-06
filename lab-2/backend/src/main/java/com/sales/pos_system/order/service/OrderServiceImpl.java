@@ -5,35 +5,32 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sales.pos_system.catalog.dto.CatalogItemInfo;
-import com.sales.pos_system.catalog.dto.ProductResponse;
-import com.sales.pos_system.catalog.dto.ServiceResponse;
-import com.sales.pos_system.catalog.repository.ProductRepository;
-import com.sales.pos_system.catalog.repository.ServiceRepository;
 import com.sales.pos_system.catalog.entity.Product;
 import com.sales.pos_system.catalog.service.CatalogService;
+import com.sales.pos_system.common.enums.CatalogItemType;
 import com.sales.pos_system.common.enums.OrderStatus;
 import com.sales.pos_system.common.enums.PaymentStatus;
 import com.sales.pos_system.common.exception.BusinessException;
 import com.sales.pos_system.common.exception.ResourceNotFoundException;
 import com.sales.pos_system.inventory.service.InventoryService;
-import com.sales.pos_system.merchant.repository.MerchantRepository;
 import com.sales.pos_system.merchant.service.MerchantService;
+import com.sales.pos_system.merchant.entity.Merchant;
 import com.sales.pos_system.order.dto.*;
 import com.sales.pos_system.order.entity.*;
 import com.sales.pos_system.order.repository.*;
 import com.sales.pos_system.payment.service.PaymentService;
-import com.sales.pos_system.pricing.dto.PricingLineItem;
 import com.sales.pos_system.pricing.dto.PricingResponse;
 import com.sales.pos_system.pricing.service.PricingService;
 import com.sales.pos_system.pricing.entity.TaxRate;
-import com.sales.pos_system.user.repository.UserRepository;
 import com.sales.pos_system.user.service.UserService;
 import com.sales.pos_system.user.entity.User;
 
@@ -46,10 +43,6 @@ public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
     private final OrderLineRepository orderLineRepository;
-    private final MerchantRepository merchantRepository;
-    private final ProductRepository productRepository;
-    private final ServiceRepository serviceRepository;
-    private final UserRepository userRepository;
     private final CatalogService catalogService;
     private final PricingService pricingService;
     private final PaymentService paymentService;
@@ -59,24 +52,31 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public Order createOrder(UUID merchantId, UUID userId, OrderCreateRequest request) {
-        merchantService.getMerchantById(merchantId);
-        userService.getUserById(userId);
+        Merchant merchant = merchantService.getMerchantById(merchantId);
+        User user = userService.getUserById(userId);
         for (OrderLineCreateRequest line : request.getItems()) {
             validateOrderLineRequest(line);
         }        
-        resolveAndValidateProductsServices(request.getItems());
-        checkInventoryEnabled(merchantId);
-        reserveStock(request.getItems());
-        Order order = createOrderEntity(merchantId, userId);
-        List<OrderLine> orderLines = createOrderLines(order, request.getItems());
-    
-        for(OrderLine orderLine : orderLines){
-            order.addLine(orderLine);
-            orderLineRepository.save(orderLine);
+        resolveAndValidateProductsServices(merchantId, request.getItems());
+        
+        if(merchantService.isInventoryEnabled(merchantId)){
+            reserveStock(request.getItems());
         }
-        orderRepository.save(order);
+        Order order = createOrderEntity(merchant, user);
 
-        return order;
+        var savedOrder = orderRepository.save(order);
+
+        List<OrderLine> orderLines = createOrderLines(savedOrder, request.getItems());
+        
+        for(OrderLine orderLine : orderLines){
+            var savedOrderLine = orderLineRepository.save(orderLine);
+            order.addLine(savedOrderLine);
+            
+        }
+        
+        savedOrder.setLines(orderLines);
+        savedOrder = orderRepository.save(savedOrder);
+        return savedOrder;
     }
 
     @Override
@@ -105,14 +105,14 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("Cannot modify a closed, cancelled or paid order.");
         }
 
-        if (request.getProductId() != null){
+        if (request.getProductId() != null && merchantService.isInventoryEnabled(order.getMerchant().getId())){
             inventoryService.reserveStock(request.getProductId(), request.getQuantity());
         }
         OrderLine orderLine = createOrderLine(order, request);
-        order.addLine(orderLine);
-        orderLineRepository.save(orderLine);
-        orderRepository.save(order);
-        return order;
+        var savedOrderLine = orderLineRepository.save(orderLine);
+        order.addLine(savedOrderLine);
+        var savedOrder = orderRepository.save(order);
+        return savedOrder;
     }
 
     @Override
@@ -123,21 +123,21 @@ public class OrderServiceImpl implements OrderService {
         OrderLine orderLine = orderLineRepository.findById(lineId)
             .orElseThrow(() -> new ResourceNotFoundException("Order line", lineId));
 
-        if (!order.getLines().contains(orderLine)) {
-            throw new BusinessException("Order line does not belong to the specified Order.");
-        }
-        
         if (order.getStatus() != OrderStatus.OPEN || order.getPaymentStatus() == PaymentStatus.PAID) {
             throw new BusinessException("Cannot modify a closed, cancelled or paid order.");
         }
 
-        if (orderLine.getProduct() != null){
+        if (!order.getLines().contains(orderLine)) {
+            throw new BusinessException("Order line does not belong to the specified Order.");
+        }
+
+        if (orderLine.getProduct() != null && merchantService.isInventoryEnabled(order.getMerchant().getId())){
             inventoryService.releaseReservation(orderLine.getProduct().getId(), orderLine.getQuantity());
         }
         order.removeLine(orderLine);
         orderLineRepository.delete(orderLine);
-        orderRepository.save(order);
-        return order;
+        var savedOrder = orderRepository.save(order);
+        return savedOrder;
     }
 
     @Override
@@ -147,8 +147,8 @@ public class OrderServiceImpl implements OrderService {
 
         order.setStatus(request.getStatus());
         order.setUpdatedAt(LocalDateTime.now());
-        orderRepository.save(order);
-        return order;
+        var savedOrder = orderRepository.save(order);
+        return savedOrder;
     }
 
     @Override
@@ -159,11 +159,14 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("Cannot close a closed, cancelled or paid order.");
         }
 
-        commitStock(order.getLines());
+        if(merchantService.isInventoryEnabled(order.getMerchant().getId())){
+            commitStock(order.getLines());
+        }
         order.setStatus(OrderStatus.CLOSED);
-        order.setClosedAt(LocalDateTime.now());
-        orderRepository.save(order);
-        return order;
+        order.setUpdatedAt(LocalDateTime.now());
+        order.setClosedAt(order.getUpdatedAt());
+        var savedOrder = orderRepository.save(order);
+        return savedOrder;
     }
 
     @Override
@@ -174,15 +177,18 @@ public class OrderServiceImpl implements OrderService {
         if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.CLOSED) {
             throw new BusinessException("Order is already cancelled or closed.");
         }
-        for (OrderLine orderline : order.getLines()){
-            if(orderline.getProduct() != null){
-                inventoryService.releaseReservation(orderline.getProduct().getId(), orderline.getQuantity());
+        if (merchantService.isInventoryEnabled(order.getMerchant().getId())){
+            for (OrderLine orderline : order.getLines()){
+                if(orderline.getProduct() != null ){
+                    inventoryService.releaseReservation(orderline.getProduct().getId(), orderline.getQuantity());
+                }
             }
         }
         order.setStatus(OrderStatus.CANCELLED);
         order.setUpdatedAt(LocalDateTime.now());
-        orderRepository.save(order);
-        return order;
+        order.setClosedAt(order.getUpdatedAt());
+        var savedOrder = orderRepository.save(order);
+        return savedOrder;
     }
 
     private void validateOrderLineRequest(OrderLineCreateRequest item) {
@@ -198,17 +204,16 @@ public class OrderServiceImpl implements OrderService {
         if (item.getQuantity() <= 0) {
             throw new BusinessException("Quantity must be greater than zero.");
         }
-    
-        if (item.getServiceId() != null && item.getEmployeeId() == null) {
-            throw new BusinessException("Employee ID is required for service items.");
+        if (item.getServiceId() != null && item.getEmployeeId() == null) { 
+            throw new BusinessException("Employee ID is required for service items."); 
         }
     }
-    
-
-    /*@Override
+    @Override
     public void recordPayment(UUID orderId, UUID paymentId, int amountCents) {
         
-        Order order = orderRepository.findById(orderId).
+       // TO DO LATER
+       
+        /* Order order = orderRepository.findById(orderId).
             orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
         // Update payment_status based on total paid vs order total
         
@@ -225,71 +230,49 @@ public class OrderServiceImpl implements OrderService {
         else {
             // TO DO
         }
-        orderRepository.save(order);
-    }*/
-
-    private List<OrderLineResponse> convertOrderLinesToLineResponse(List<OrderLine> items){
-        List<OrderLineResponse> lineResponses = new ArrayList<>();
-        for (OrderLine line : items){
-            OrderLineResponse lineResponse = mapToOrderLineResponse(line);
-            lineResponses.add(lineResponse);
-        }
-        return lineResponses;
+        orderRepository.save(order);*/
     }
 
-    private OrderResponse mapToOrderResponse(Order order) {
-        List<OrderLineResponse> lineResponses = convertOrderLinesToLineResponse(order.getLines());
-        List<PricingLineItem> pricingItems = buildPricingLineItems(lineResponses);
-        PricingResponse total = pricingService.computeTotals(order.getMerchant().getId(), pricingItems);
 
-        return OrderResponse.builder()
-            .id(order.getId())
-            .merchantId(order.getMerchant().getId())
-            .createdById(order.getCreatedBy().getId())
-            .status(order.getStatus())
-            .lines(lineResponses)
-            .paymentStatus(order.getPaymentStatus())
-            .totalCents(total.getTotalCents())
-            .createdAt(order.getCreatedAt())
-            .closedAt(order.getClosedAt())
-            .build();
-    }
-    private String resolveItemName(OrderLine line) {
-        if (line.getProduct() != null) return line.getProduct().getName();
-        if (line.getService() != null) return line.getService().getName();
-        return "";
-    }
-    private OrderLineResponse mapToOrderLineResponse(OrderLine line){
-        return OrderLineResponse.builder()
-        .id(line.getId())
-        .productId(line.getProduct() != null ? line.getProduct().getId() : null)
-        .serviceId(line.getService() != null ? line.getService().getId() : null)
-        .employeeId(line.getEmployee() != null ? line.getEmployee().getId() : null)
-        .itemName(resolveItemName(line))
-        .quantity(line.getQuantity())
-        .unitPriceCents(line.getUnitPriceCents())
-        .lineTotalCents(line.getLineTotalCents())
-        .build();
-    }
-
-    private void resolveAndValidateProductsServices(List<OrderLineCreateRequest> items) {
+    private void resolveAndValidateProductsServices(UUID merchantId, List<OrderLineCreateRequest> items) {
         Set<UUID> itemIds = new HashSet<>();
         for (OrderLineCreateRequest item : items) {
-            if (item.getProductId() != null){
+            if (item.getProductId() != null) {
                 itemIds.add(item.getProductId());
-            }
-            if (item.getServiceId() != null){
+            } else if (item.getServiceId() != null) {
                 itemIds.add(item.getServiceId());
             }
         }
-        
-        List<CatalogItemInfo> catalogItemInfos = catalogService.resolveItems(new ArrayList<>(itemIds));
-        // TO DO
-    }
 
-    private void checkInventoryEnabled(UUID merchantId) {
-        if (!merchantService.isInventoryEnabled(merchantId)) {
-            throw new BusinessException("Inventory not enabled for merchant with ID " + merchantId);
+        List<CatalogItemInfo> infos = catalogService.resolveItems(new ArrayList<>(itemIds));
+
+        Map<UUID, CatalogItemInfo> infoMap = infos.stream()
+            .collect(Collectors.toMap(CatalogItemInfo::getId, x -> x));
+
+        for (OrderLineCreateRequest item : items) {
+
+            UUID id = item.getProductId() != null ? item.getProductId() : item.getServiceId();
+            CatalogItemInfo info = infoMap.get(id);
+
+            if (info == null) {
+                throw new ResourceNotFoundException("Catalog item", id);
+            }
+
+            if (item.getProductId() != null && info.getType() != CatalogItemType.PRODUCT) {
+                throw new BusinessException("Expected a PRODUCT but got a SERVICE for id: " + id);
+            }
+
+            if (item.getServiceId() != null && info.getType() != CatalogItemType.SERVICE) {
+                throw new BusinessException("Expected a SERVICE but got a PRODUCT for id: " + id);
+            }
+
+            if (info.getPrice() == null || info.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BusinessException("Catalog item has invalid price: " + info.getName());
+            }
+
+            if (info.getTaxRateId() == null) {
+                throw new BusinessException("Catalog item has no tax rate: " + info.getName());
+            }
         }
     }
 
@@ -308,112 +291,56 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
-    private List<PricingLineItem> buildPricingLineItems(List<OrderLineResponse> items)
-    {
-        List<PricingLineItem> pricingItems = new ArrayList<>();
-        for (OrderLineResponse item : items) {
-            OrderLineCreateRequest orderLineCreateRequest = OrderLineCreateRequest.builder()
-                .productId(item.getProductId())
-                .serviceId(item.getServiceId())
-                .employeeId(item.getEmployeeId())
-                .quantity(item.getQuantity())
-                .build();
-
-            PricingLineItem pricingLineItem = buildPricingLineItem(orderLineCreateRequest);
-            pricingItems.add(pricingLineItem);
-        }
-        return pricingItems;
-    }
-
-    private Order createOrderEntity(UUID merchantId, UUID userId) {
-        var merchant = merchantRepository.findById(merchantId)
-            .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
-        var user = userRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: ", userId));
-
+    private Order createOrderEntity(Merchant merchant, User user) {
         Order order = new Order();
         order.setMerchant(merchant);
         order.setCreatedBy(user);
         order.setStatus(OrderStatus.OPEN);
         order.setPaymentStatus(PaymentStatus.UNPAID);
         order.setCreatedAt(LocalDateTime.now());
-        order.setUpdatedAt(null);
+        order.setUpdatedAt(order.getCreatedAt());
         order.setClosedAt(null);
         return order;
     }
 
-    private PricingLineItem buildPricingLineItem(OrderLineCreateRequest item) {
-
-        boolean isProduct = item.getProductId() != null;
-        boolean isService = item.getServiceId() != null;
-    
-        if (!isProduct && !isService) {
-            throw new BusinessException("Order line must specify productId or serviceId.");
-        }
-    
-        if (isProduct) {
-            Product product = catalogService.getProductById(item.getProductId());
-    
-            int unitPriceCents = product.getBasePrice()
-                                        .multiply(BigDecimal.valueOf(100))
-                                        .intValue();
-    
-            return PricingLineItem.builder()
-                .itemId(item.getProductId())
-                .quantity(item.getQuantity())
-                .unitPriceCents(unitPriceCents)
-                .taxRateId(product.getTaxRate().getId())
-                .build();
-        }
-        var service = catalogService.getServiceById(item.getServiceId());
-    
-        return PricingLineItem.builder()
-            .itemId(item.getServiceId())
-            .quantity(item.getQuantity())
-            .unitPriceCents(service.getBasePrice().multiply(BigDecimal.valueOf(100)).intValue())
-            .taxRateId(service.getTaxRate().getId())
-            .build();
-    }    
-
     private OrderLine createOrderLine(Order order, OrderLineCreateRequest item){
-        Product product = null;
-        com.sales.pos_system.catalog.entity.Service service = null;
         User employee = null;
         TaxRate taxRate = null;
+        BigDecimal unitPriceCents = null;
         
-        boolean isProduct = item.getProductId() != null;
-        boolean isService = item.getServiceId() != null;
+        Product product = item.getProductId() != null 
+            ? catalogService.getProductById(item.getProductId())
+            : null;
 
-        if (!isProduct && !isService) {
-            throw new BusinessException("Order line must specify productId or serviceId.");
-        }
+        var service = item.getServiceId() != null
+            ? catalogService.getServiceById(item.getServiceId())
+            : null;
 
-        if (isProduct) {
-            product = productRepository.findById(item.getProductId())
-                                    .orElseThrow(() -> new ResourceNotFoundException("Product", item.getProductId()));
+        if (product != null) {
             taxRate = product.getTaxRate();
+            unitPriceCents = product.getBasePrice();
         } 
-        else {
-            service = serviceRepository.findById(item.getServiceId())
-                                    .orElseThrow(() -> new ResourceNotFoundException("Service", item.getServiceId()));
+        else if (service != null) {
             taxRate = service.getTaxRate();
-            employee = userRepository.findById(item.getEmployeeId())
-                                    .orElseThrow(() -> new ResourceNotFoundException("Employee", item.getEmployeeId()));
+            employee = userService.getUserById(item.getEmployeeId());
+            unitPriceCents = service.getBasePrice();
         }
-        PricingLineItem pricingItem = buildPricingLineItem(item);
-        List<PricingLineItem> pricingItemsList = List.of(pricingItem);
-        PricingResponse total = pricingService.computeTotals(order.getMerchant().getId(), pricingItemsList);
-        
+        BigDecimal lineTotal = unitPriceCents.multiply(BigDecimal.valueOf(item.getQuantity())); // TEMPORARY MUST BE CHANGED
         OrderLine orderLine = OrderLine.builder()
             .order(order)
             .product(product)
             .service(service)
             .employee(employee)
             .quantity(item.getQuantity())
-            .unitPriceCents(pricingItem.getUnitPriceCents())
+            .unitPriceCents(unitPriceCents)
             .taxRate(taxRate)
-            .lineTotalCents(total.getTotalCents())
+            .lineTotalCents(lineTotal)
             .build();
+
+        //List<OrderLine> orderLines = List.of(orderLine);
+        //PricingResponse total = pricingService.computeTotals(order.getMerchant().getId(), orderLines);
+        
+        //orderLine.setLineTotalCents(total.getTotalCents());
         return orderLine;
     }
     private List<OrderLine> createOrderLines(Order order, List<OrderLineCreateRequest> items) {

@@ -6,11 +6,13 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+import com.sales.pos_system.common.enums.CatalogItemType;
+
 @Data
 @Builder
 public class CatalogItemInfo {
     private UUID id;
-    private String type; // "PRODUCT" or "SERVICE"
+    private CatalogItemType type; // "PRODUCT" or "SERVICE"
     private String name;
     private BigDecimal price;
     private UUID taxRateId;

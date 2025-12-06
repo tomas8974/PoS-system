@@ -4,10 +4,12 @@ import com.sales.pos_system.pricing.dto.*;
 import com.sales.pos_system.pricing.entity.*;
 import com.sales.pos_system.pricing.repository.DiscountRepository;
 import com.sales.pos_system.pricing.repository.TaxRateRepository;
+import com.sales.pos_system.order.entity.OrderLine;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,13 +23,20 @@ public class PricingServiceImpl implements PricingService {
 
     @Override
     @Transactional(readOnly = true)
-    public PricingResponse computeTotals(UUID merchantId, List<PricingLineItem> items) {
+    public PricingResponse computeTotals(UUID merchantId, List<OrderLine> items) {
         // TODO: Implement pricing calculation
         // 1. Calculate subtotal from line items
         // 2. Apply versioned tax rates to each line
         // 3. Calculate service charge if applicable
         // 4. Return detailed breakdown
         throw new UnsupportedOperationException("Not yet implemented");
+        /*return PricingResponse.builder()
+                .subtotalCents(BigDecimal.valueOf(12.11))
+                .taxCents(BigDecimal.valueOf(0.48))
+                .serviceChargeCents(BigDecimal.valueOf(1.49))
+                .discountCents(BigDecimal.ZERO)
+                .totalCents(BigDecimal.valueOf(14.08))
+                .build();*/
     }
 
     @Override

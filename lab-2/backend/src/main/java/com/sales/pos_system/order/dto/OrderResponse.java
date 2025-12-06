@@ -5,6 +5,7 @@ import com.sales.pos_system.common.enums.PaymentStatus;
 import lombok.Builder;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -18,7 +19,7 @@ public class OrderResponse {
     private OrderStatus status;
     private PaymentStatus paymentStatus;
     private List<OrderLineResponse> lines;
-    private Integer totalCents;
+    private BigDecimal totalCents;
     private LocalDateTime createdAt;
     private LocalDateTime closedAt;
 }
