@@ -18,9 +18,6 @@ import java.util.UUID;
 @Transactional
 public class PricingServiceImpl implements PricingService {
 
-    private final TaxRateRepository taxRateRepository;
-    private final DiscountRepository discountRepository;
-
     @Override
     @Transactional(readOnly = true)
     public PricingResponse computeTotals(UUID merchantId, List<OrderLine> items) {

@@ -2,6 +2,9 @@
 FROM node:22-alpine AS build
 
 WORKDIR /app
+# Accept public key at build time
+ARG VITE_STRIPE_PUBLIC_KEY
+ENV VITE_STRIPE_PUBLIC_KEY=${VITE_STRIPE_PUBLIC_KEY}
 
 # Copy package files first (better layer caching)
 COPY package.json package-lock.json ./
@@ -12,8 +15,8 @@ RUN npm ci
 # Copy source code
 COPY . .
 
-# Build for production
-RUN npm run build
+# Build for production (pass env var to npm run build)
+RUN VITE_STRIPE_PUBLIC_KEY=${VITE_STRIPE_PUBLIC_KEY} npm run build
 
 # Production stage - serve with nginx
 FROM nginx:alpine

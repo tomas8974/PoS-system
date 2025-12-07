@@ -21,38 +21,20 @@ export default function OrderManagement() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Example order data
+  // Example order data - Simple 10 EUR product for testing payment
   const defaultOrder = {
-  id: 123,
-  client: "Jane Doe",
-  stylist: "David D.",
-  items: [
-    {
-      name: "Full Balayage Color",
-      qty: 1,
-      price: 185.0,
-      note: "Used 1/2 tube extra color.",
-    },
-    {
-      name: "Olaplex Treatment",
-      qty: 1,
-      price: 40.0,
-      note: "",
-    },
-    {
-      name: "Haircut + Blowdry",
-      qty: 1,
-      price: 75.0,
-      note: "Added deep-conditioning treatment.",
-    },
-    {
-      name: "Toner Refresh",
-      qty: 1,
-      price: 53.2,
-      note: "Applied to roots only.",
-    },
-  ],
-};
+    id: 123,
+    client: "Test Customer",
+    stylist: "Test Employee",
+    items: [
+      {
+        name: "Trending1",
+        qty: 1,
+        price: 10.0,
+        note: "10 EUR product for testing",
+      },
+    ],
+  };
 
 const order = {
   ...defaultOrder,

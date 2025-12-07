@@ -5,6 +5,7 @@ import App from "./App";
 import { AuthProvider } from "./context/AuthContext";
 import { ThemeProvider, CssBaseline } from "@mui/material";
 import muiTheme from "./theme/muiTheme";
+import "./config/stripe"; 
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

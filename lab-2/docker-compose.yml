@@ -8,6 +8,13 @@ services:
       - "8080:8080"
     environment:
       - SPRING_PROFILES_ACTIVE=dev
+      - STRIPE_API_KEY=${STRIPE_API_KEY}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
+      - JWT_SECRET=${JWT_SECRET}
+      - LOGGING_LEVEL_ROOT=INFO
+      - LOGGING_LEVEL_COM_SALES_POS_SYSTEM=DEBUG
+      - LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB=INFO
+      - LOGGING_LEVEL_ORG_HIBERNATE=WARN
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health || exit 0"]
       interval: 30s
@@ -21,9 +28,14 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        - VITE_STRIPE_PUBLIC_KEY=${VITE_STRIPE_PUBLIC_KEY}
     container_name: cps-frontend
     ports:
       - "3000:3000"
+    environment:
+      - VITE_STRIPE_PUBLIC_KEY=${VITE_STRIPE_PUBLIC_KEY}
+      - VITE_API_URL=${VITE_API_URL:-http://localhost:8080/api}
     depends_on:
       - backend
     networks:
