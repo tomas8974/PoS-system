@@ -28,8 +28,6 @@ import com.sales.pos_system.order.dto.*;
 import com.sales.pos_system.order.entity.*;
 import com.sales.pos_system.order.repository.*;
 import com.sales.pos_system.payment.service.PaymentService;
-import com.sales.pos_system.pricing.dto.PricingResponse;
-import com.sales.pos_system.pricing.service.PricingService;
 import com.sales.pos_system.pricing.entity.TaxRate;
 import com.sales.pos_system.user.service.UserService;
 import com.sales.pos_system.user.entity.User;
@@ -44,7 +42,6 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final OrderLineRepository orderLineRepository;
     private final CatalogService catalogService;
-    private final PricingService pricingService;
     private final PaymentService paymentService;
     private final InventoryService inventoryService;
     private final MerchantService merchantService;
@@ -73,7 +70,6 @@ public class OrderServiceImpl implements OrderService {
             order.addLine(savedOrderLine);
             
         }
-        
         savedOrder.setLines(orderLines);
         savedOrder = orderRepository.save(savedOrder);
         return savedOrder;
@@ -82,7 +78,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional(readOnly = true)
     public Order getOrderById(UUID id) {
-        Order order = orderRepository.findById(id)
+        Order order = orderRepository.findDetailedById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Order", id));
         return order;
     }
@@ -98,7 +94,7 @@ public class OrderServiceImpl implements OrderService {
     public Order addLineToOrder(UUID orderId, OrderLineCreateRequest request) {
         validateOrderLineRequest(request);
 
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findDetailedById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
 
         if (order.getStatus() != OrderStatus.OPEN || order.getPaymentStatus() == PaymentStatus.PAID) {
@@ -117,7 +113,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public Order removeLineFromOrder(UUID orderId, UUID lineId) {
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findDetailedById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
 
         OrderLine orderLine = orderLineRepository.findById(lineId)
@@ -142,7 +138,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public Order updateOrderStatus(UUID orderId, OrderStatusUpdateRequest request) {
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findDetailedById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
 
         order.setStatus(request.getStatus());
@@ -153,10 +149,10 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public Order closeOrder(UUID orderId) {
-        Order order = orderRepository.findById(orderId).
+        Order order = orderRepository.findDetailedById(orderId).
             orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
-        if (order.getStatus() != OrderStatus.OPEN || order.getPaymentStatus() != PaymentStatus.UNPAID) {
-            throw new BusinessException("Cannot close a closed, cancelled or paid order.");
+        if (order.getStatus() != OrderStatus.OPEN || order.getPaymentStatus() != PaymentStatus.PAID) {
+            throw new BusinessException("Cannot close a closed, cancelled or unpaid order.");
         }
 
         if(merchantService.isInventoryEnabled(order.getMerchant().getId())){
@@ -171,7 +167,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public Order cancelOrder(UUID orderId) {
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findDetailedById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
 
         if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.CLOSED) {
@@ -200,37 +196,21 @@ public class OrderServiceImpl implements OrderService {
         if (item.getProductId() != null && item.getServiceId() != null) {
             throw new BusinessException("Order line cannot have both productId and serviceId.");
         }
-    
-        if (item.getQuantity() <= 0) {
+        if (item.getQuantity() < 0) {
             throw new BusinessException("Quantity must be greater than zero.");
         }
         if (item.getServiceId() != null && item.getEmployeeId() == null) { 
             throw new BusinessException("Employee ID is required for service items."); 
         }
+        if (item.getProductId() != null && item.getEmployeeId() != null){
+            throw new BusinessException("Employee ID should not be specified for product items.");
+        }
     }
     @Override
     public void recordPayment(UUID orderId, UUID paymentId, int amountCents) {
         
-       // TO DO LATER
-       
-        /* Order order = orderRepository.findById(orderId).
-            orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
-        // Update payment_status based on total paid vs order total
-        
-        List<OrderLineResponse> lineResponses = convertOrderLinesToLineResponse(order.getLines());
-        List<PricingLineItem> pricingItems = buildPricingLineItems(lineResponses);
-        PricingResponse total = pricingService.computeTotals(order.getMerchant().getId(), pricingItems);
-        PaymentResponse paymentResponse = paymentService.getPaymentById(paymentId);
-        if (paymentResponse == null) {
-            throw new ResourceNotFoundException("Payment", paymentId);
-        }
-        if (paymentResponse.getAmountCents() == total.getTotalCents()){
-            order.setPaymentStatus(PaymentStatus.PAID);
-        }
-        else {
-            // TO DO
-        }
-        orderRepository.save(order);*/
+       // TO DO
+    
     }
 
 
@@ -254,7 +234,7 @@ public class OrderServiceImpl implements OrderService {
             UUID id = item.getProductId() != null ? item.getProductId() : item.getServiceId();
             CatalogItemInfo info = infoMap.get(id);
 
-            if (info == null) {
+            if (info.getType() == null || info == null) {
                 throw new ResourceNotFoundException("Catalog item", id);
             }
 
@@ -268,10 +248,6 @@ public class OrderServiceImpl implements OrderService {
 
             if (info.getPrice() == null || info.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new BusinessException("Catalog item has invalid price: " + info.getName());
-            }
-
-            if (info.getTaxRateId() == null) {
-                throw new BusinessException("Catalog item has no tax rate: " + info.getName());
             }
         }
     }
@@ -325,7 +301,7 @@ public class OrderServiceImpl implements OrderService {
             employee = userService.getUserById(item.getEmployeeId());
             unitPriceCents = service.getBasePrice();
         }
-        BigDecimal lineTotal = unitPriceCents.multiply(BigDecimal.valueOf(item.getQuantity())); // TEMPORARY MUST BE CHANGED
+        //BigDecimal lineTotal = unitPriceCents.multiply(BigDecimal.valueOf(item.getQuantity())); // TEMPORARY MUST BE CHANGED
         OrderLine orderLine = OrderLine.builder()
             .order(order)
             .product(product)
@@ -334,13 +310,9 @@ public class OrderServiceImpl implements OrderService {
             .quantity(item.getQuantity())
             .unitPriceCents(unitPriceCents)
             .taxRate(taxRate)
-            .lineTotalCents(lineTotal)
+            //.lineTotalCents(lineTotal)
             .build();
 
-        //List<OrderLine> orderLines = List.of(orderLine);
-        //PricingResponse total = pricingService.computeTotals(order.getMerchant().getId(), orderLines);
-        
-        //orderLine.setLineTotalCents(total.getTotalCents());
         return orderLine;
     }
     private List<OrderLine> createOrderLines(Order order, List<OrderLineCreateRequest> items) {
