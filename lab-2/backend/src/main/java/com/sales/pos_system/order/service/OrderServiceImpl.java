@@ -3,6 +3,7 @@ package com.sales.pos_system.order.service;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -74,12 +75,15 @@ public class OrderServiceImpl implements OrderService {
         Merchant merchant = merchantService.getMerchantById(merchantId);
         log.debug("Merchant validated: {}", merchantId);
         User user = userService.getUserById(userId);
+        if (!user.getMerchant().getId().equals(merchant.getId())){
+            throw new BusinessException("User does not belong to this merchang");
+        }
         log.debug("User validated: {}", userId);
         for (OrderLineCreateRequest line : request.getItems()) {
             validateOrderLineRequest(line);
         }
 
-        resolveAndValidateProductsServices(merchantId, request.getItems());
+        resolveAndValidateProductsServices(merchant, request.getItems());
         
         if(merchantService.isInventoryEnabled(merchantId)){
             reserveStock(request.getItems());
@@ -136,14 +140,16 @@ public class OrderServiceImpl implements OrderService {
      * @return updated Order
      */
     @Override
-    public Order addLineToOrder(UUID orderId, OrderLineCreateRequest request) {
+    public Order addLineToOrder(UUID orderId, UUID merchantId, OrderLineCreateRequest request) {
         validateOrderLineRequest(request);
-
+        Merchant merchant = merchantService.getMerchantById(merchantId);
         Order order = getOrderOrThrow(orderId);
 
         if (order.getStatus() != OrderStatus.OPEN || order.getPaymentStatus() == PaymentStatus.PAID) {
             throw new BusinessException("Cannot modify a closed, cancelled or paid order.");
         }
+
+        resolveAndValidateProductService(merchant, request);
 
         if (request.getProductId() != null && merchantService.isInventoryEnabled(order.getMerchant().getId())){
             inventoryService.reserveStock(request.getProductId(), request.getQuantity());
@@ -312,41 +318,49 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
-    private void resolveAndValidateProductsServices(UUID merchantId, List<OrderLineCreateRequest> items) {
-        Set<UUID> itemIds = new HashSet<>();
-        for (OrderLineCreateRequest item : items) {
-            if (item.getProductId() != null) {
-                itemIds.add(item.getProductId());
-            } else if (item.getServiceId() != null) {
-                itemIds.add(item.getServiceId());
+    private void resolveAndValidateProductService(Merchant merchant, OrderLineCreateRequest item) {
+        UUID id = item.getProductId() != null ? item.getProductId() : item.getServiceId();
+        List<CatalogItemInfo> infos = catalogService.resolveItems(Collections.singletonList(id));
+        if (infos.isEmpty()) {
+            throw new ResourceNotFoundException("Catalog item", id);
+        }
+        CatalogItemInfo info = infos.get(0);
+    
+        if (info == null || info.getType() == null) {
+            throw new ResourceNotFoundException("Catalog item", id);
+        }
+    
+        if (item.getProductId() != null && info.getType() != CatalogItemType.PRODUCT) {
+            throw new BusinessException("Expected a PRODUCT but got a SERVICE for id: " + id);
+        }
+    
+        if (item.getServiceId() != null && info.getType() != CatalogItemType.SERVICE) {
+            throw new BusinessException("Expected a SERVICE but got a PRODUCT for id: " + id);
+        }
+    
+        if (info.getPrice() == null || info.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException("Catalog item has invalid price: " + info.getName());
+        }
+        if (item.getProductId() != null){
+            var product = catalogService.getProductById(item.getProductId());
+            if (!product.getMerchant().getId().equals(merchant.getId())){
+                throw new BusinessException("This merchant has no such product: " + product.getId());
             }
         }
-
-        List<CatalogItemInfo> infos = catalogService.resolveItems(new ArrayList<>(itemIds));
-
-        Map<UUID, CatalogItemInfo> infoMap = infos.stream()
-            .collect(Collectors.toMap(CatalogItemInfo::getId, x -> x));
-
+        else if (item.getServiceId() != null && item.getEmployeeId() != null){
+            var service = catalogService.getServiceById(item.getServiceId());
+            if (!service.getMerchant().getId().equals(merchant.getId())){
+                throw new BusinessException("This merchant has no such service: " + service.getId());
+            }
+            var employee = userService.getUserById(item.getEmployeeId());
+            if (!employee.getMerchant().getId().equals(merchant.getId())){
+                throw new BusinessException("This user does not belong to this merchant");
+            }
+        }
+    }
+    private void resolveAndValidateProductsServices(Merchant merchant, List<OrderLineCreateRequest> items) {
         for (OrderLineCreateRequest item : items) {
-
-            UUID id = item.getProductId() != null ? item.getProductId() : item.getServiceId();
-            CatalogItemInfo info = infoMap.get(id);
-
-            if (info.getType() == null || info == null) {
-                throw new ResourceNotFoundException("Catalog item", id);
-            }
-
-            if (item.getProductId() != null && info.getType() != CatalogItemType.PRODUCT) {
-                throw new BusinessException("Expected a PRODUCT but got a SERVICE for id: " + id);
-            }
-
-            if (item.getServiceId() != null && info.getType() != CatalogItemType.SERVICE) {
-                throw new BusinessException("Expected a SERVICE but got a PRODUCT for id: " + id);
-            }
-
-            if (info.getPrice() == null || info.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new BusinessException("Catalog item has invalid price: " + info.getName());
-            }
+            resolveAndValidateProductService(merchant, item);
         }
     }
 
@@ -399,7 +413,7 @@ public class OrderServiceImpl implements OrderService {
             employee = userService.getUserById(item.getEmployeeId());
             unitPriceCents = service.getBasePrice();
         }
-        //BigDecimal lineTotal = unitPriceCents.multiply(BigDecimal.valueOf(item.getQuantity())); // TEMPORARY MUST BE CHANGED
+        BigDecimal lineTotal = unitPriceCents.multiply(BigDecimal.valueOf(item.getQuantity())); // TEMPORARY MUST BE CHANGED
         OrderLine orderLine = OrderLine.builder()
             .order(order)
             .product(product)
@@ -408,7 +422,7 @@ public class OrderServiceImpl implements OrderService {
             .quantity(item.getQuantity())
             .unitPriceCents(unitPriceCents)
             .taxRate(taxRate)
-            //.lineTotalCents(lineTotal)
+            .lineTotalCents(lineTotal)
             .build();
 
         return orderLine;

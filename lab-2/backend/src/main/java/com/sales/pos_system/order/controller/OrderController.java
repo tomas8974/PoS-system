@@ -94,13 +94,14 @@ public class OrderController {
      * @param request line item details
      * @return updated OrderResponse
      */
-    @PostMapping("/{orderId}/lines")
+    @PostMapping("/{merchantId}/{orderId}/lines")
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> addLineToOrder(
             @PathVariable UUID orderId,
+            @PathVariable UUID merchantId,
             @Valid @RequestBody OrderLineCreateRequest request) {
         log.info("Adding line to order: {}", orderId);
-        return ResponseEntity.ok(orderMapper.toResponse(orderService.addLineToOrder(orderId, request)));
+        return ResponseEntity.ok(orderMapper.toResponse(orderService.addLineToOrder(orderId, merchantId, request)));
     }
 
     /**

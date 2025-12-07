@@ -6,10 +6,18 @@ import com.sales.pos_system.catalog.repository.ProductRepository;
 import com.sales.pos_system.catalog.repository.ServiceRepository;
 import com.sales.pos_system.common.enums.EmployeeType;
 import com.sales.pos_system.common.enums.MerchantPlan;
+import com.sales.pos_system.common.enums.OrderStatus;
+import com.sales.pos_system.common.enums.PaymentStatus;
 import com.sales.pos_system.common.enums.UserRole;
 import com.sales.pos_system.common.enums.UserStatus;
+import com.sales.pos_system.inventory.entity.StockItem;
+import com.sales.pos_system.inventory.repository.StockItemRepository;
 import com.sales.pos_system.merchant.entity.Merchant;
 import com.sales.pos_system.merchant.repository.MerchantRepository;
+import com.sales.pos_system.order.entity.Order;
+import com.sales.pos_system.order.entity.OrderLine;
+import com.sales.pos_system.order.repository.OrderLineRepository;
+import com.sales.pos_system.order.repository.OrderRepository;
 import com.sales.pos_system.user.entity.User;
 import com.sales.pos_system.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +38,9 @@ public class DataInitializer implements CommandLineRunner {
     private final ProductRepository productRepository;
     private final ServiceRepository serviceRepository;
     private final PasswordEncoder passwordEncoder;
+    private final OrderRepository orderRepository;
+    private final OrderLineRepository orderLineRepository;
+    private final StockItemRepository stockItemRepository;
 
     @Override
     public void run(String... args) {
@@ -103,6 +114,33 @@ public class DataInitializer implements CommandLineRunner {
 
             log.info("Default regular user created: email='user', password='123'");
 
+            Merchant merchant2 = Merchant.builder()
+            .name("Business")
+            .email("admin@business.com")
+            .phone("+1234567890")
+            .plan(MerchantPlan.PRO)
+            .build();
+                merchant2 = merchantRepository.save(merchant2);
+
+                // Create admin user with password "123"
+                User adminUser2 = User.builder()
+                        .email("admin2")
+                        .fullName("Administrator2")
+                        .passwordHash(passwordEncoder.encode("123"))
+                        .role(UserRole.OWNER)
+                        .status(UserStatus.ACTIVE)
+                        .merchant(merchant2)
+                        .build();
+                adminUser2 = userRepository.save(adminUser2);
+
+                // Update merchant with owner
+                merchant2.setOwnerUserId(adminUser2.getId());
+                merchantRepository.save(merchant2);
+
+                log.info("NEW MERCHANT: Default admin2 user created: email='admin2', password='123'");
+                
+
+
             // Create test products for Stripe payment testing
             log.info("Creating test products for payment testing...");
             
@@ -122,7 +160,7 @@ public class DataInitializer implements CommandLineRunner {
                     .description("Natural organic shampoo for all hair types - 25 EUR")
                     .basePrice(new BigDecimal("25.00"))
                     .sku("SHMP-001")
-                    .merchant(merchant)
+                    .merchant(merchant2)
                     .build();
             productRepository.save(product2);
             
@@ -147,6 +185,24 @@ public class DataInitializer implements CommandLineRunner {
             productRepository.save(product4);
             
             log.info("4 test products created for payment testing");
+
+                StockItem stockItem = StockItem.builder()
+                        .product(product1)
+                        .merchant(merchant)
+                        .quantityOnHand(4)
+                        .reservedQuantity(0)
+                        .build();
+                stockItemRepository.save(stockItem);
+                log.info("Stock item for product1 created");
+
+                StockItem stockItem2 = StockItem.builder()
+                        .product(product2)
+                        .merchant(merchant)
+                        .quantityOnHand(8)
+                        .reservedQuantity(0)
+                        .build();
+                stockItemRepository.save(stockItem2);
+                log.info("Stock item for product2 created");
 
             // Create test services
             log.info("Creating test services...");
@@ -179,6 +235,46 @@ public class DataInitializer implements CommandLineRunner {
             serviceRepository.save(service3);
             
             log.info("3 test services created");
+
+            Order order = Order.builder()
+                        .merchant(merchant)
+                        .createdBy(foodServiceEmployee)
+                        .status(OrderStatus.OPEN)
+                        .paymentStatus(PaymentStatus.PAID)
+                        .closedAt(null)
+                        .build();
+                orderRepository.save(order);
+                
+                OrderLine orderLine = OrderLine.builder()
+                        .order(order)
+                        .product(product1)
+                        .service(null)
+                        .employee(null)
+                        .quantity(2)
+                        .unitPriceCents(product1.getBasePrice())
+                        .taxRate(null)
+                        .lineTotalCents(BigDecimal.valueOf(39.98))
+                        .build();
+
+                OrderLine orderLine2 = OrderLine.builder()
+                        .order(order)
+                        .product(product2)
+                        .service(null)
+                        .employee(null)
+                        .quantity(3)
+                        .unitPriceCents(product2.getBasePrice())
+                        .taxRate(null)
+                        .lineTotalCents(BigDecimal.valueOf(29.97))
+                        .build();
+                order.addLine(orderLine);
+                order.addLine(orderLine2);
+                orderLineRepository.save(orderLine);
+                orderLineRepository.save(orderLine2);
+                orderRepository.save(order);
+
+            
+
+                log.info("Created order with 2 order lines");
         } else {
             log.info("Admin user already exists, skipping initialization");
         }
