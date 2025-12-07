@@ -6,7 +6,6 @@ services:
     container_name: cps-backend
     network_mode: host
     environment:
-      - SPRING_PROFILES_ACTIVE=prod
       - DB_HOST=${DB_HOST}
       - DB_PORT=${DB_PORT}
       - DB_DATABASE=${DB_DATABASE}
