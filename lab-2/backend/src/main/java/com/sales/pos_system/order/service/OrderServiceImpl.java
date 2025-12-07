@@ -21,8 +21,6 @@ import com.sales.pos_system.common.enums.OrderStatus;
 import com.sales.pos_system.common.enums.PaymentStatus;
 import com.sales.pos_system.common.exception.BusinessException;
 import com.sales.pos_system.common.exception.ResourceNotFoundException;
-import com.sales.pos_system.common.enums.OrderStatus;
-import com.sales.pos_system.common.enums.PaymentStatus;
 import com.sales.pos_system.inventory.service.InventoryService;
 import com.sales.pos_system.merchant.service.MerchantService;
 import com.sales.pos_system.merchant.entity.Merchant;
@@ -30,19 +28,15 @@ import com.sales.pos_system.order.dto.*;
 import com.sales.pos_system.order.entity.*;
 import com.sales.pos_system.order.repository.*;
 import com.sales.pos_system.payment.entity.OrderPayment;
-import com.sales.pos_system.payment.service.PaymentService;
+import com.sales.pos_system.pricing.dto.PricingResponse;
 import com.sales.pos_system.pricing.entity.TaxRate;
+import com.sales.pos_system.pricing.service.PricingService;
 import com.sales.pos_system.user.service.UserService;
 import com.sales.pos_system.user.entity.User;
 
+
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;;
 
 /**
  * Order service handling order lifecycle and payment integration.
@@ -58,18 +52,33 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final OrderLineRepository orderLineRepository;
     private final CatalogService catalogService;
-    private final PaymentService paymentService;
     private final InventoryService inventoryService;
     private final MerchantService merchantService;
     private final UserService userService;
+    private final PricingService pricingService;
+
+
+    /**
+     * Creates a new order.
+     * Validates merchant and user, resolves items, checks inventory, calculates totals.
+     *
+     * @param merchantId the merchant ID
+     * @param userId the user ID who created the order
+     * @param request order creation details
+     * @return Created Order
+     */
 
     @Override
     public Order createOrder(UUID merchantId, UUID userId, OrderCreateRequest request) {
+        log.debug("Creating order for merchant: {}, created by user: {}", merchantId, userId);
         Merchant merchant = merchantService.getMerchantById(merchantId);
+        log.debug("Merchant validated: {}", merchantId);
         User user = userService.getUserById(userId);
+        log.debug("User validated: {}", userId);
         for (OrderLineCreateRequest line : request.getItems()) {
             validateOrderLineRequest(line);
-        }        
+        }
+
         resolveAndValidateProductsServices(merchantId, request.getItems());
         
         if(merchantService.isInventoryEnabled(merchantId)){
@@ -88,14 +97,20 @@ public class OrderServiceImpl implements OrderService {
         }
         savedOrder.setLines(orderLines);
         savedOrder = orderRepository.save(savedOrder);
+        log.info("Successfully created order: {} for merchant: {}", savedOrder.getId(), merchantId);
         return savedOrder;
     }
 
+    /**
+     * Retrieves an order by ID.
+     *
+     * @param id the order ID
+     * @return Order
+     */
     @Override
     @Transactional(readOnly = true)
     public Order getOrderById(UUID id) {
-        Order order = orderRepository.findDetailedById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Order", id));
+        Order order = getOrderOrThrow(id);
         return order;
     }
 
@@ -108,7 +123,8 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional(readOnly = true)
     public List<Order> getOrdersByMerchant(UUID merchantId) {
-        return orderRepository.findByMerchantId(merchantId).stream()
+        Merchant merchant = merchantService.getMerchantById(merchantId);
+        return orderRepository.findByMerchantId(merchant.getId()).stream()
             .toList();
     }
 
@@ -123,8 +139,7 @@ public class OrderServiceImpl implements OrderService {
     public Order addLineToOrder(UUID orderId, OrderLineCreateRequest request) {
         validateOrderLineRequest(request);
 
-        Order order = orderRepository.findDetailedById(orderId)
-            .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
+        Order order = getOrderOrThrow(orderId);
 
         if (order.getStatus() != OrderStatus.OPEN || order.getPaymentStatus() == PaymentStatus.PAID) {
             throw new BusinessException("Cannot modify a closed, cancelled or paid order.");
@@ -149,8 +164,7 @@ public class OrderServiceImpl implements OrderService {
      * @return updated Order
      */
     public Order removeLineFromOrder(UUID orderId, UUID lineId) {
-        Order order = orderRepository.findDetailedById(orderId)
-            .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
+        Order order = getOrderOrThrow(orderId);
 
         OrderLine orderLine = orderLineRepository.findById(lineId)
             .orElseThrow(() -> new ResourceNotFoundException("Order line", lineId));
@@ -181,8 +195,7 @@ public class OrderServiceImpl implements OrderService {
      */
     @Override
     public Order updateOrderStatus(UUID orderId, OrderStatusUpdateRequest request) {
-        Order order = orderRepository.findDetailedById(orderId)
-            .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
+        Order order = getOrderOrThrow(orderId);
 
         order.setStatus(request.getStatus());
         order.setUpdatedAt(LocalDateTime.now());
@@ -190,10 +203,16 @@ public class OrderServiceImpl implements OrderService {
         return savedOrder;
     }
 
+    /**
+     * Closes an order (finalizes it).
+     * Validates payment is complete before closing.
+     *
+     * @param orderId the order ID
+     * @return updated Order
+     */
     @Override
     public Order closeOrder(UUID orderId) {
-        Order order = orderRepository.findDetailedById(orderId).
-            orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
+        Order order = getOrderOrThrow(orderId);
         if (order.getStatus() != OrderStatus.OPEN || order.getPaymentStatus() != PaymentStatus.PAID) {
             throw new BusinessException("Cannot close a closed, cancelled or unpaid order.");
         }
@@ -208,10 +227,16 @@ public class OrderServiceImpl implements OrderService {
         return savedOrder;
     }
 
+    /**
+     * Cancels an order.
+     * Releases inventory reservations if applicable.
+     *
+     * @param orderId the order ID
+     * @return updated Order
+     */
     @Override
     public Order cancelOrder(UUID orderId) {
-        Order order = orderRepository.findDetailedById(orderId)
-            .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
+        Order order = getOrderOrThrow(orderId);
 
         if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.CLOSED) {
             throw new BusinessException("Order is already cancelled or closed.");
@@ -230,6 +255,43 @@ public class OrderServiceImpl implements OrderService {
         return savedOrder;
     }
 
+    
+    /**
+     * Records a payment for an order.
+     * Updates order payment status based on total paid vs order total.
+     * This is called by the PaymentService when a payment is confirmed.
+     *
+     * @param orderId the order ID
+     * @param paymentId the payment ID (for reference)
+     * @param amountCents amount paid in cents
+     */
+    @Override
+    public void recordPayment(UUID orderId, UUID paymentId, int amountCents) {
+        log.debug("Recording payment: {} for order: {}, amount: {} cents", paymentId, orderId, amountCents);
+
+        Order order = getOrderOrThrow(orderId);
+
+        // Calculate total paid
+        long totalPaidCents = order.getPayments().stream()
+                .mapToLong(OrderPayment::getAmountCents)
+                .sum();
+
+        log.debug("Total paid for order: {}: {} cents", orderId, totalPaidCents + amountCents);
+
+        // Update payment status
+        PricingResponse orderTotal = pricingService.computeTotals(order.getMerchant().getId(), order.getLines());
+        if ((totalPaidCents + amountCents) >= orderTotal.getTotalCents().multiply(BigDecimal.valueOf(100)).intValue()) {
+            log.debug("Order: {} fully paid, updating payment status to PAID", orderId);
+            order.setPaymentStatus(PaymentStatus.PAID);
+        } else {
+            log.debug("Order: {} partially paid, updating payment status to PARTIALLY_PAID", orderId);
+            order.setPaymentStatus(PaymentStatus.PARTIALLY_PAID);
+        }
+
+        orderRepository.save(order);
+        log.info("Successfully recorded payment for order: {}", orderId);
+    }
+    /* ----- PRIVATE HELPER FUNCTIONS ----- */
     private void validateOrderLineRequest(OrderLineCreateRequest item) {
 
         if (item.getProductId() == null && item.getServiceId() == null) {
@@ -249,44 +311,6 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("Employee ID should not be specified for product items.");
         }
     }
-    /**
-     * Records a payment for an order.
-     * Updates order payment status based on total paid vs order total.
-     * This is called by the PaymentService when a payment is confirmed.
-     *
-     * @param orderId the order ID
-     * @param paymentId the payment ID (for reference)
-     * @param amountCents amount paid in cents
-     */
-    @Override
-    public void recordPayment(UUID orderId, UUID paymentId, int amountCents) {
-        log.debug("Recording payment: {} for order: {}, amount: {} cents", paymentId, orderId, amountCents);
-
-        Order order = orderRepository.findDetailedById(orderId).
-            orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
-
-        // Calculate total paid
-        long totalPaidCents = order.getPayments().stream()
-                .mapToLong(OrderPayment::getAmountCents)
-                .sum();
-
-        log.debug("Total paid for order: {}: {} cents", orderId, totalPaidCents + amountCents);
-
-        // Update payment status
-        //int orderTotalCents = calculateOrderTotal(order);
-        int orderTotalCents = 0;
-        if ((totalPaidCents + amountCents) >= orderTotalCents) {
-            log.debug("Order: {} fully paid, updating payment status to PAID", orderId);
-            order.setPaymentStatus(PaymentStatus.PAID);
-        } else {
-            log.debug("Order: {} partially paid, updating payment status to PARTIALLY_PAID", orderId);
-            order.setPaymentStatus(PaymentStatus.PARTIALLY_PAID);
-        }
-
-        orderRepository.save(order);
-        log.info("Successfully recorded payment for order: {}", orderId);
-    }
-
 
     private void resolveAndValidateProductsServices(UUID merchantId, List<OrderLineCreateRequest> items) {
         Set<UUID> itemIds = new HashSet<>();
@@ -396,5 +420,13 @@ public class OrderServiceImpl implements OrderService {
             orderLines.add(orderLine);
         }
         return orderLines;
+    }
+
+    private Order getOrderOrThrow(UUID orderId) {
+        return orderRepository.findDetailedById(orderId)
+                .orElseThrow(() -> {
+                    log.warn("Order not found: {}", orderId);
+                    return new ResourceNotFoundException("Order", orderId);
+                });
     }
 }

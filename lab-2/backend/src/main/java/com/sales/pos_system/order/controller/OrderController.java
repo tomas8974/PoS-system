@@ -2,9 +2,8 @@ package com.sales.pos_system.order.controller;
 
 import com.sales.pos_system.order.dto.*;
 import com.sales.pos_system.order.entity.*;
+import com.sales.pos_system.order.mapper.OrderMapper;
 import com.sales.pos_system.order.service.OrderService;
-import com.sales.pos_system.pricing.dto.PricingResponse;
-import com.sales.pos_system.pricing.service.PricingService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +13,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -40,7 +38,7 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
-    private final PricingService pricingService;
+    private final OrderMapper orderMapper;
 
     /**
      * Creates a new order for a merchant.
@@ -58,7 +56,7 @@ public class OrderController {
             @Valid @RequestBody OrderCreateRequest request) {
         log.info("Creating order for merchant: {}, user: {}", merchantId, userId);
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(mapToOrderResponse(orderService.createOrder(merchantId, userId, request)));
+            .body(orderMapper.toResponse(orderService.createOrder(merchantId, userId, request)));
     }
 
     /**
@@ -71,7 +69,7 @@ public class OrderController {
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> getOrderById(@PathVariable UUID id) {
         log.info("Retrieving order: {}", id);
-        return ResponseEntity.ok(mapToOrderResponse(orderService.getOrderById(id)));
+        return ResponseEntity.ok(orderMapper.toResponse(orderService.getOrderById(id)));
     }
     /**
      * Retrieves all orders for a specific merchant.
@@ -83,9 +81,7 @@ public class OrderController {
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<OrderResponse>> getOrdersByMerchant(@RequestParam UUID merchantId) {
         List<Order> orders = orderService.getOrdersByMerchant(merchantId);
-        List<OrderResponse> responses = orders.stream()
-            .map(this::mapToOrderResponse)
-            .toList();
+        List<OrderResponse> responses = orderMapper.toResponseList(orders);
 
         log.info("Retrieving orders for merchant: {}", merchantId);
         return ResponseEntity.ok(responses);
@@ -104,7 +100,7 @@ public class OrderController {
             @PathVariable UUID orderId,
             @Valid @RequestBody OrderLineCreateRequest request) {
         log.info("Adding line to order: {}", orderId);
-        return ResponseEntity.ok(mapToOrderResponse(orderService.addLineToOrder(orderId, request)));
+        return ResponseEntity.ok(orderMapper.toResponse(orderService.addLineToOrder(orderId, request)));
     }
 
     /**
@@ -120,7 +116,7 @@ public class OrderController {
             @PathVariable UUID orderId,
             @PathVariable UUID lineId) {
         log.info("Removing line: {} from order: {}", lineId, orderId);
-        return ResponseEntity.ok(mapToOrderResponse(orderService.removeLineFromOrder(orderId, lineId)));
+        return ResponseEntity.ok(orderMapper.toResponse(orderService.removeLineFromOrder(orderId, lineId)));
     }
 
     /**
@@ -136,7 +132,7 @@ public class OrderController {
             @PathVariable UUID id,
             @Valid @RequestBody OrderStatusUpdateRequest request) {
         log.info("Updating order: {} status to: {}", id, request.getStatus());
-        return ResponseEntity.ok(mapToOrderResponse(orderService.updateOrderStatus(id, request)));
+        return ResponseEntity.ok(orderMapper.toResponse(orderService.updateOrderStatus(id, request)));
     }
 
     /**
@@ -150,7 +146,7 @@ public class OrderController {
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> closeOrder(@PathVariable UUID id) {
         log.info("Closing order: {}", id);
-        return ResponseEntity.ok(mapToOrderResponse(orderService.closeOrder(id)));
+        return ResponseEntity.ok(orderMapper.toResponse(orderService.closeOrder(id)));
     }
 
     /**
@@ -164,51 +160,6 @@ public class OrderController {
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
     public ResponseEntity<OrderResponse> cancelOrder(@PathVariable UUID id) {
         log.info("Cancelling order: {}", id);
-        return ResponseEntity.ok(mapToOrderResponse(orderService.cancelOrder(id)));
-    }
-
-    private OrderResponse mapToOrderResponse(Order order) {
-        List<OrderLineResponse> lineResponses = convertOrderLinesToLineResponse(order.getLines());
-        PricingResponse total = pricingService.computeTotals(order.getMerchant().getId(), order.getLines());
-
-        return OrderResponse.builder()
-            .id(order.getId())
-            .merchantId(order.getMerchant().getId())
-            .createdById(order.getCreatedBy().getId())
-            .status(order.getStatus())
-            .lines(lineResponses)
-            .paymentStatus(order.getPaymentStatus())
-            .totalCents(total.getTotalCents())
-            .createdAt(order.getCreatedAt())
-            .closedAt(order.getClosedAt())
-            .build();
-    }
-
-    private List<OrderLineResponse> convertOrderLinesToLineResponse(List<OrderLine> items){
-        List<OrderLineResponse> lineResponses = new ArrayList<>();
-        for (OrderLine line : items){
-            OrderLineResponse lineResponse = mapToOrderLineResponse(line);
-            lineResponses.add(lineResponse);
-        }
-        return lineResponses;
-    }
-
-    private OrderLineResponse mapToOrderLineResponse(OrderLine line){
-        return OrderLineResponse.builder()
-        .id(line.getId())
-        .productId(line.getProduct() != null ? line.getProduct().getId() : null)
-        .serviceId(line.getService() != null ? line.getService().getId() : null)
-        .employeeId(line.getEmployee() != null ? line.getEmployee().getId() : null)
-        .itemName(resolveItemName(line))
-        .quantity(line.getQuantity())
-        .unitPriceCents(line.getUnitPriceCents())
-        .lineTotalCents(line.getLineTotalCents())
-        .build();
-    }
-
-    private String resolveItemName(OrderLine line) {
-        if (line.getProduct() != null) return line.getProduct().getName();
-        if (line.getService() != null) return line.getService().getName();
-        return "";
+        return ResponseEntity.ok(orderMapper.toResponse(orderService.cancelOrder(id)));
     }
 }
