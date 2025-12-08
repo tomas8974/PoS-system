@@ -1,5 +1,7 @@
 package com.sales.pos_system.order.entity;
 
+import java.math.BigDecimal;
+
 import com.sales.pos_system.catalog.entity.Product;
 import com.sales.pos_system.catalog.entity.Service;
 import com.sales.pos_system.common.entity.BaseEntity;
@@ -39,7 +41,7 @@ public class OrderLine extends BaseEntity {
 
     // Snapshot of price at time of sale (immutable for historical accuracy)
     @Column(name = "unit_price_cents", nullable = false)
-    private Integer unitPriceCents;
+    private BigDecimal unitPriceCents;
 
     // Immutable reference to tax rate version used
     @ManyToOne(fetch = FetchType.LAZY)
@@ -47,5 +49,5 @@ public class OrderLine extends BaseEntity {
     private TaxRate taxRate;
 
     @Column(name = "line_total_cents", nullable = false)
-    private Integer lineTotalCents;
+    private BigDecimal lineTotalCents;
 }

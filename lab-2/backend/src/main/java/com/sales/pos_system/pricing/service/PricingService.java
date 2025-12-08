@@ -2,6 +2,7 @@ package com.sales.pos_system.pricing.service;
 
 import com.sales.pos_system.pricing.dto.*;
 import com.sales.pos_system.pricing.entity.*;
+import com.sales.pos_system.order.entity.OrderLine;
 
 import java.util.List;
 import java.util.UUID;
@@ -9,7 +10,7 @@ import java.util.UUID;
 public interface PricingService {
 
     // Compute totals for order lines
-    PricingResponse computeTotals(UUID merchantId, List<PricingLineItem> items);
+    PricingResponse computeTotals(UUID merchantId, List<OrderLine> items);
 
     // Tax rate management
     TaxRate createTaxRate(UUID merchantId, TaxRateCreateRequest request);
