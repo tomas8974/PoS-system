@@ -41,7 +41,7 @@ public class OrderLine extends BaseEntity {
 
     // Snapshot of price at time of sale (immutable for historical accuracy)
     @Column(name = "unit_price_cents", nullable = false)
-    private BigDecimal unitPriceCents;
+    private Integer unitPriceCents;
 
     // Immutable reference to tax rate version used
     @ManyToOne(fetch = FetchType.LAZY)
@@ -49,5 +49,5 @@ public class OrderLine extends BaseEntity {
     private TaxRate taxRate;
 
     @Column(name = "line_total_cents", nullable = false)
-    private BigDecimal lineTotalCents;
+    private Integer lineTotalCents;
 }

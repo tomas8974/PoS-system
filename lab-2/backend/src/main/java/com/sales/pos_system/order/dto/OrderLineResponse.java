@@ -3,7 +3,6 @@ package com.sales.pos_system.order.dto;
 import lombok.Builder;
 import lombok.Data;
 
-import java.math.BigDecimal;
 import java.util.UUID;
 
 @Data
@@ -15,6 +14,6 @@ public class OrderLineResponse {
     private UUID employeeId;
     private String itemName;
     private Integer quantity;
-    private BigDecimal unitPriceCents;
-    private BigDecimal lineTotalCents;
+    private Integer unitPriceCents;
+    private Integer lineTotalCents;
 }
