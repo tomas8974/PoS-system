@@ -1,5 +1,6 @@
 package com.sales.pos_system.pricing.controller;
 
+import com.sales.pos_system.order.entity.OrderLine;
 import com.sales.pos_system.pricing.dto.*;
 import com.sales.pos_system.pricing.entity.*;
 import com.sales.pos_system.pricing.service.PricingService;
@@ -22,7 +23,7 @@ public class PricingController {
     @PostMapping("/compute")
     public ResponseEntity<PricingResponse> computeTotals(
             @RequestParam UUID merchantId,
-            @Valid @RequestBody List<PricingLineItem> items) {
+            @Valid @RequestBody List<OrderLine> items) {
         return ResponseEntity.ok(pricingService.computeTotals(merchantId, items));
     }
 

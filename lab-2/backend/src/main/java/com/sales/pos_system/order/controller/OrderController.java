@@ -1,7 +1,10 @@
 package com.sales.pos_system.order.controller;
 
 import com.sales.pos_system.order.dto.*;
+import com.sales.pos_system.order.entity.*;
+import com.sales.pos_system.order.mapper.OrderMapper;
 import com.sales.pos_system.order.service.OrderService;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,6 +38,7 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
+    private final OrderMapper orderMapper;
 
     /**
      * Creates a new order for a merchant.
@@ -51,8 +55,8 @@ public class OrderController {
             @RequestParam UUID userId,
             @Valid @RequestBody OrderCreateRequest request) {
         log.info("Creating order for merchant: {}, user: {}", merchantId, userId);
-        OrderResponse response = orderService.createOrder(merchantId, userId, request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(orderMapper.toResponse(orderService.createOrder(merchantId, userId, request)));
     }
 
     /**
@@ -65,10 +69,8 @@ public class OrderController {
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> getOrderById(@PathVariable UUID id) {
         log.info("Retrieving order: {}", id);
-        OrderResponse response = orderService.getOrderById(id);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(orderMapper.toResponse(orderService.getOrderById(id)));
     }
-
     /**
      * Retrieves all orders for a specific merchant.
      *
@@ -78,9 +80,11 @@ public class OrderController {
     @GetMapping
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<OrderResponse>> getOrdersByMerchant(@RequestParam UUID merchantId) {
+        List<Order> orders = orderService.getOrdersByMerchant(merchantId);
+        List<OrderResponse> responses = orderMapper.toResponseList(orders);
+
         log.info("Retrieving orders for merchant: {}", merchantId);
-        List<OrderResponse> response = orderService.getOrdersByMerchant(merchantId);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(responses);
     }
 
     /**
@@ -90,14 +94,14 @@ public class OrderController {
      * @param request line item details
      * @return updated OrderResponse
      */
-    @PostMapping("/{orderId}/lines")
+    @PostMapping("/{merchantId}/{orderId}/lines")
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> addLineToOrder(
             @PathVariable UUID orderId,
+            @PathVariable UUID merchantId,
             @Valid @RequestBody OrderLineCreateRequest request) {
         log.info("Adding line to order: {}", orderId);
-        OrderResponse response = orderService.addLineToOrder(orderId, request);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(orderMapper.toResponse(orderService.addLineToOrder(orderId, merchantId, request)));
     }
 
     /**
@@ -113,8 +117,7 @@ public class OrderController {
             @PathVariable UUID orderId,
             @PathVariable UUID lineId) {
         log.info("Removing line: {} from order: {}", lineId, orderId);
-        OrderResponse response = orderService.removeLineFromOrder(orderId, lineId);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(orderMapper.toResponse(orderService.removeLineFromOrder(orderId, lineId)));
     }
 
     /**
@@ -130,8 +133,7 @@ public class OrderController {
             @PathVariable UUID id,
             @Valid @RequestBody OrderStatusUpdateRequest request) {
         log.info("Updating order: {} status to: {}", id, request.getStatus());
-        OrderResponse response = orderService.updateOrderStatus(id, request);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(orderMapper.toResponse(orderService.updateOrderStatus(id, request)));
     }
 
     /**
@@ -145,8 +147,7 @@ public class OrderController {
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> closeOrder(@PathVariable UUID id) {
         log.info("Closing order: {}", id);
-        OrderResponse response = orderService.closeOrder(id);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(orderMapper.toResponse(orderService.closeOrder(id)));
     }
 
     /**
@@ -160,7 +161,6 @@ public class OrderController {
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
     public ResponseEntity<OrderResponse> cancelOrder(@PathVariable UUID id) {
         log.info("Cancelling order: {}", id);
-        OrderResponse response = orderService.cancelOrder(id);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(orderMapper.toResponse(orderService.cancelOrder(id)));
     }
 }

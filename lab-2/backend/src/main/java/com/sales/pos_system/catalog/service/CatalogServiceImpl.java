@@ -5,6 +5,7 @@ import com.sales.pos_system.catalog.entity.Product;
 import com.sales.pos_system.catalog.entity.Service;
 import com.sales.pos_system.catalog.repository.ProductRepository;
 import com.sales.pos_system.catalog.repository.ServiceRepository;
+import com.sales.pos_system.common.enums.CatalogItemType;
 import com.sales.pos_system.common.exception.ResourceNotFoundException;
 import com.sales.pos_system.merchant.entity.Merchant;
 import com.sales.pos_system.merchant.repository.MerchantRepository;
@@ -150,18 +151,18 @@ public class CatalogServiceImpl implements CatalogService {
         for (UUID id : itemIds) {
             Service service = serviceRepository.findById(id).orElse(null);
             Product product = productRepository.findById(id).orElse(null);
-            String type = "";
+            CatalogItemType type = null;
             String name = "";
             BigDecimal price = BigDecimal.ZERO;
             UUID taxRateId = null;
             if(service != null) {
-                type = "SERVICE";
+                type = CatalogItemType.SERVICE;
                 name = service.getName();
                 price = service.getBasePrice();
                 taxRateId = service.getTaxRate() != null ? service.getTaxRate().getId() : null;
             }
             else if (product != null) {
-                type = "PRODUCT";
+                type = CatalogItemType.PRODUCT;
                 name = product.getName();
                 price = product.getBasePrice();
                 taxRateId = product.getTaxRate() != null ? product.getTaxRate().getId() : null;
