@@ -9,13 +9,15 @@ const paymentApi = {
    * Create a payment intent for card payment processing
    * @param {string} orderId - Order ID
    * @param {number} amountCents - Amount in cents
+   * @param {string} method - Payment method (CARD, CASH, GIFT_CARD)
    * @returns {object} Payment intent with clientSecret for Stripe
    */
-  createPaymentIntent: async (orderId, amountCents) => {
+  createPaymentIntent: async (orderId, amountCents, method = 'CARD') => {
     try {
       const response = await apiClient.post('/payments/intent', {
         orderId,
         amountCents,
+        method,
       });
       return response.data;
     } catch (error) {

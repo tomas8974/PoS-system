@@ -1,10 +1,7 @@
 import React, { useState } from "react";
 import {
-  AppBar,
-  Toolbar,
   Typography,
   Box,
-  Avatar,
   Button,
   Table,
   TableHead,
@@ -31,11 +28,9 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import EditIcon from "@mui/icons-material/Edit";
 import ReceiptIcon from "@mui/icons-material/Receipt";
 import DeleteIcon from "@mui/icons-material/Delete";
-import { useNavigate } from "react-router-dom";
-import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
+import AdminLayout from "../../components/layout/AdminLayout";
 
 export default function BusinessManagement() {
-  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
 
   // Modal states
@@ -123,13 +118,6 @@ export default function BusinessManagement() {
     }
   };
 
-  const navItems = [
-    { label: "Employee", path: "/admin/employee-management" },
-    { label: "Business", path: "/admin/business-management" },
-    { label: "Order", path: "/admin/order-management" },
-    { label: "Catalogue", path: "/admin/catalogue-management" },
-  ];
-
   // Handlers
   const handleView = (business) => {
     setSelectedBusiness(business);
@@ -197,49 +185,8 @@ export default function BusinessManagement() {
   );
 
   return (
-    <Box sx={{ flexGrow: 1, bgcolor: "#fafafa", minHeight: "100vh" }}>
-      {/* Top App Bar */}
-      <AppBar
-        position="static"
-        color="default"
-        elevation={0}
-        sx={{ borderBottom: 1, borderColor: "divider", px: 10 }}
-      >
-        <Toolbar sx={{ display: "flex", justifyContent: "space-between" }}>
-          <Typography
-            variant="h6"
-            sx={{ fontWeight: "bold", cursor: "pointer" }}
-            onClick={() => navigate("/")}
-          >
-            LOGO
-          </Typography>
-
-          <Box sx={{ display: "flex", gap: 4 }}>
-            {navItems.map((item) => (
-              <Typography
-                key={item.label}
-                variant="body1"
-                sx={{
-                  cursor: "pointer",
-                  "&:hover": { color: "primary.main" },
-                  fontWeight: 500,
-                  textDecoration:
-                    window.location.pathname === item.path ? "underline" : "none",
-                }}
-                onClick={() => navigate(item.path)}
-              >
-                {item.label}
-              </Typography>
-            ))}
-          </Box>
-
-          <AvatarWithMenu/>
-        </Toolbar>
-      </AppBar>
-
-      {/* Page Content */}
-      <Box sx={{ px: 10, mt: 6 }}>
-        <Box
+    <AdminLayout>
+      <Box
           sx={{
             display: "flex",
             justifyContent: "space-between",
@@ -323,7 +270,6 @@ export default function BusinessManagement() {
             </TableBody>
           </Table>
         </TableContainer>
-      </Box>
 
       {/* View Dialog */}
       <Dialog open={viewDialogOpen} onClose={() => setViewDialogOpen(false)} maxWidth="sm" fullWidth>
@@ -476,6 +422,6 @@ export default function BusinessManagement() {
           {snackbar.message}
         </Alert>
       </Snackbar>
-    </Box>
+    </AdminLayout>
   );
 }

@@ -1,100 +1,70 @@
+import { useEffect, useState } from "react";
 import {
-  AppBar,
-  Toolbar,
   Typography,
-  IconButton,
-  Avatar,
   Box,
   Button,
-  Paper,
-  Collapse,
-  Stack,
-  TextField,
   Alert,
   CircularProgress,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
+  Paper,
+  Stack,
+  Divider,
 } from "@mui/material";
-import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Elements } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
-import NotificationsIcon from "@mui/icons-material/Notifications";
-import MenuIcon from "@mui/icons-material/Menu";
-import CreditCardIcon from "@mui/icons-material/CreditCard";
-import CardGiftcardIcon from "@mui/icons-material/CardGiftcard";
-import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
 import StripePaymentForm from "../../components/forms/StripePaymentForm";
-import paymentApi from "../../api/paymentApi";
 import { STRIPE_CONFIG } from "../../config/stripe";
+import EmployeeLayout from "../../components/layout/EmployeeLayout";
 
 const stripePromise = loadStripe(STRIPE_CONFIG.publicKey);
 
 export default function PaymentFlow() {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [selectedMethod, setSelectedMethod] = useState(null);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
-  const [giftCardCode, setGiftCardCode] = useState("");
-  const [showGiftDialog, setShowGiftDialog] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
 
   const order = location.state?.order;
-  const orderId = order?.id;
-  const totalDueCents = order
-    ? Math.round(order.items.reduce((sum, item) => sum + item.price * item.qty, 0) * 1.08 * 100)
-    : 38146; // 381.46 EUR in cents
-  const totalDueEur = (totalDueCents / 100).toFixed(2);
 
-  const paymentButtons = [
-    {
-      label: "Pay by Card",
-      icon: <CreditCardIcon />,
-      method: "card",
-    },
-    {
-      label: "Pay with Gift Card",
-      icon: <CardGiftcardIcon />,
-      method: "gift",
-    },
-  ];
-
-  const handleCardPayment = () => {
-    setSelectedMethod("card");
-  };
-
-  const handleGiftCardPayment = async () => {
-    if (!giftCardCode) {
-      setError("Please enter gift card code");
-      return;
+  // Redirect if no order data
+  useEffect(() => {
+    if (!order) {
+      navigate("/employee/orders");
     }
+  }, [order, navigate]);
 
-    setLoading(true);
-    setError(null);
+  // Show loading while checking for order
+  if (!order) {
+    return (
+      <EmployeeLayout>
+        <Box sx={{ display: "flex", justifyContent: "center", mt: 10 }}>
+          <CircularProgress />
+        </Box>
+      </EmployeeLayout>
+    );
+  }
 
-    try {
-      await paymentApi.recordGiftCardPayment(orderId, giftCardCode);
-      setSuccess(true);
-      setShowGiftDialog(false);
-      setGiftCardCode("");
-      setTimeout(() => {
-        navigate("/employee/dashboard");
-      }, 2000);
-    } catch (err) {
-      setError(err.response?.data?.message || "Failed to record gift card payment");
-    } finally {
-      setLoading(false);
+  // Support both frontend mock format and backend API format
+  const items = order.items || order.lines || [];
+
+  // Calculate totals (handle both price formats)
+  const subtotalCents = items.reduce((sum, item) => {
+    const qty = item.quantity || item.qty || 1;
+    // Backend uses unitPriceCents/lineTotalCents, mock uses price (in EUR)
+    if (item.lineTotalCents) {
+      return sum + item.lineTotalCents;
     }
-  };
+    const priceCents = item.unitPriceCents || (item.price * 100);
+    return sum + priceCents * qty;
+  }, 0);
+
+  const taxRate = 0.08;
+  const taxCents = Math.round(subtotalCents * taxRate);
+  const totalCents = subtotalCents + taxCents;
 
   const handlePaymentSuccess = () => {
     setSuccess(true);
-    setSelectedMethod(null);
     setTimeout(() => {
       navigate("/employee/dashboard");
     }, 2000);
@@ -105,238 +75,130 @@ export default function PaymentFlow() {
   };
 
   return (
-    <Box
-      sx={{
-        display: "flex",
-        flexGrow: 1,
-        position: "relative",
-        bgcolor: "#fff",
-        minHeight: "100vh",
-      }}
-    >
-      {/* Floating left vertical menu */}
-      <Box
-        sx={{
-          position: "fixed",
-          left: 16,
-          top: "50%",
-          transform: "translateY(-50%)",
-          zIndex: 10,
-        }}
-      >
+    <EmployeeLayout>
+      <Box sx={{ px: 12, pl: 20, mt: 4 }}>
         <Paper
-          elevation={4}
+          elevation={3}
           sx={{
-            bgcolor: "#e0e0e0",
-            borderRadius: 8,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            p: 1,
-            boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+            borderRadius: 4,
+            p: 4,
+            width: "60%",
+            bgcolor: "#fafafa",
           }}
         >
-          <IconButton onClick={() => setMenuOpen(!menuOpen)} sx={{ mb: 1 }}>
-            <MenuIcon />
-          </IconButton>
+          <Typography variant="h5" sx={{ fontWeight: "bold", mb: 3 }}>
+            Checkout
+          </Typography>
 
-          <Collapse in={menuOpen} timeout="auto">
-            <Stack spacing={1} sx={{ width: "100%", alignItems: "center" }}>
-              <Button
-                fullWidth
-                variant="text"
-                sx={{ color: "black", textTransform: "none" }}
-                onClick={() => navigate("/employee/dashboard")}
-              >
-                New Order
-              </Button>
-              <Button
-                fullWidth
-                variant="text"
-                sx={{ color: "black", textTransform: "none" }}
-                onClick={() => navigate("/employee/history")}
-              >
-                Orders
-              </Button>
-              <Button
-                fullWidth
-                variant="text"
-                sx={{ color: "black", textTransform: "none" }}
-              >
-                Clock-in/out
-              </Button>
-            </Stack>
-          </Collapse>
-        </Paper>
-      </Box>
+          {success && (
+            <Alert severity="success" sx={{ mb: 2 }}>
+              Payment successful! Redirecting...
+            </Alert>
+          )}
 
-      {/* Main content */}
-      <Box sx={{ flexGrow: 1 }}>
-        {/* Top Bar */}
-        <AppBar
-          position="static"
-          color="default"
-          elevation={0}
-          sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}
-        >
-          <Toolbar sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Typography
-              variant="h6"
-              sx={{ fontWeight: "bold", cursor: "pointer" }}
-              onClick={() => navigate("/employee/dashboard")}
-            >
-              LOGO
-            </Typography>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <AvatarWithMenu alt="User" />
-              <IconButton>
-                <NotificationsIcon />
-              </IconButton>
-            </Box>
-          </Toolbar>
-        </AppBar>
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          )}
 
-        {/* Payment Container */}
-        <Box sx={{ px: 12, pl: 20, mt: 4 }}>
-          <Paper
-            elevation={3}
-            sx={{
-              borderRadius: 4,
-              p: 4,
-              width: "60%",
-              bgcolor: "#fafafa",
-            }}
-          >
-            {success && (
-              <Alert severity="success" sx={{ mb: 2 }}>
-                Payment successful! Redirecting...
-              </Alert>
-            )}
+          {/* Order Summary */}
+          <Typography variant="h6" sx={{ mb: 2, color: "text.secondary" }}>
+            Order Summary
+          </Typography>
 
-            {error && (
-              <Alert severity="error" sx={{ mb: 2 }}>
-                {error}
-              </Alert>
-            )}
+          <Stack spacing={1} sx={{ mb: 2 }}>
+            {items.map((item, index) => {
+              const name = item.itemName || item.name;
+              const qty = item.quantity || item.qty || 1;
+              const unitPrice = item.unitPriceCents
+                ? item.unitPriceCents / 100
+                : item.price || 0;
+              const lineTotal = item.lineTotalCents
+                ? item.lineTotalCents / 100
+                : unitPrice * qty;
 
-            {/* Total Due */}
-            <Typography
-              variant="h5"
-              sx={{ fontWeight: "bold", mb: 3, color: "black" }}
-            >
-              Total Due: €{totalDueEur}
-            </Typography>
-
-            {/* Payment Options */}
-            <Stack spacing={2} sx={{ mb: 3 }}>
-              {paymentButtons.map((btn) => (
-                <Button
-                  key={btn.method}
-                  startIcon={btn.icon}
-                  onClick={() => {
-                    if (btn.method === "card") {
-                      handleCardPayment();
-                    } else if (btn.method === "gift") {
-                      setShowGiftDialog(true);
-                    }
-                  }}
-                  variant="contained"
+              return (
+                <Box
+                  key={index}
                   sx={{
-                    justifyContent: "flex-start",
-                    fontSize: "1rem",
-                    height: 60,
-                    bgcolor:
-                      selectedMethod === btn.method ? "#2196f3" : "#efefefff",
-                    color: selectedMethod === btn.method ? "white" : "black",
-                    boxShadow:
-                      selectedMethod === btn.method
-                        ? "0 0 10px rgba(33,150,243,0.5)"
-                        : "none",
-                    "&:hover": {
-                      bgcolor:
-                        selectedMethod === btn.method ? "#1976d2" : "#efefefff",
-                    },
+                    display: "flex",
+                    justifyContent: "space-between",
+                    py: 0.5,
                   }}
                 >
-                  {btn.label}
-                </Button>
-              ))}
-            </Stack>
+                  <Typography>
+                    {qty}x {name}
+                  </Typography>
+                  <Typography>EUR {lineTotal.toFixed(2)}</Typography>
+                </Box>
+              );
+            })}
+          </Stack>
 
-            {/* Stripe Payment Form */}
-            {selectedMethod === "card" && (
-              <Elements stripe={stripePromise}>
-                <StripePaymentForm
-                  orderId={orderId}
-                  amountCents={totalDueCents}
-                  onSuccess={handlePaymentSuccess}
-                  onError={handlePaymentError}
-                />
-              </Elements>
-            )}
+          <Divider sx={{ my: 2 }} />
 
-            {/* Gift Card Payment Dialog */}
-            <Dialog open={showGiftDialog} onClose={() => setShowGiftDialog(false)} maxWidth="sm" fullWidth>
-              <DialogTitle>Record Gift Card Payment</DialogTitle>
-              <DialogContent sx={{ pt: 2 }}>
-                <TextField
-                  label="Gift Card Code"
-                  value={giftCardCode}
-                  onChange={(e) => setGiftCardCode(e.target.value)}
-                  fullWidth
-                  autoFocus
-                />
-              </DialogContent>
-              <DialogActions>
-                <Button onClick={() => setShowGiftDialog(false)}>Cancel</Button>
-                <Button
-                  onClick={handleGiftCardPayment}
-                  variant="contained"
-                  disabled={loading}
-                >
-                  {loading ? <CircularProgress size={20} /> : "Record Payment"}
-                </Button>
-              </DialogActions>
-            </Dialog>
-
-            {/* Split payments */}
-            <Button
-              variant="outlined"
+          {/* Totals */}
+          <Stack spacing={1} sx={{ mb: 3 }}>
+            <Box
               sx={{
-                color: "black",
-                borderColor: "gray",
-                "&:hover": { borderColor: "black" },
+                display: "flex",
+                justifyContent: "space-between",
+                color: "text.secondary",
               }}
             >
-              Split payments
-            </Button>
-
-            {/* Close */}
-            <Box sx={{ display: "flex", justifyContent: "center", mt: 6, gap: 2 }}>
-              <Button
-                variant="outlined"
-                onClick={() => navigate("/employee/dashboard")}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="contained"
-                sx={{
-                  bgcolor: "#b0b0b0",
-                  color: "black",
-                  fontSize: "1rem",
-                  px: 6,
-                  py: 1.5,
-                  "&:hover": { bgcolor: "#9e9e9e" },
-                }}
-                onClick={() => navigate("/employee/dashboard")}
-              >
-                Done
-              </Button>
+              <Typography>Subtotal:</Typography>
+              <Typography>EUR {(subtotalCents / 100).toFixed(2)}</Typography>
             </Box>
-          </Paper>
-        </Box>
+            <Box
+              sx={{
+                display: "flex",
+                justifyContent: "space-between",
+                color: "text.secondary",
+              }}
+            >
+              <Typography>Tax (8%):</Typography>
+              <Typography>EUR {(taxCents / 100).toFixed(2)}</Typography>
+            </Box>
+            <Box
+              sx={{
+                display: "flex",
+                justifyContent: "space-between",
+              }}
+            >
+              <Typography sx={{ fontWeight: "bold", fontSize: "1.1rem" }}>
+                Total:
+              </Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "1.1rem" }}>
+                EUR {(totalCents / 100).toFixed(2)}
+              </Typography>
+            </Box>
+          </Stack>
+
+          <Divider sx={{ my: 3 }} />
+
+          {/* Stripe Payment Form */}
+          <Elements stripe={stripePromise}>
+            <StripePaymentForm
+              orderId={order.id}
+              amountCents={totalCents}
+              onSuccess={handlePaymentSuccess}
+              onError={handlePaymentError}
+            />
+          </Elements>
+
+          {/* Cancel Button */}
+          <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
+            <Button
+              variant="outlined"
+              onClick={() => navigate("/employee/orders")}
+              disabled={success}
+            >
+              Cancel
+            </Button>
+          </Box>
+        </Paper>
       </Box>
-    </Box>
+    </EmployeeLayout>
   );
 }

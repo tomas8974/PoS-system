@@ -1,25 +1,16 @@
 import { useState, useMemo } from "react";
 import {
-  AppBar,
-  Toolbar,
   Typography,
-  IconButton,
-  Avatar,
   Box,
   Button,
-  Paper,
-  Collapse,
   Stack,
   TextField,
   Card,
 } from "@mui/material";
-import NotificationsIcon from "@mui/icons-material/Notifications";
-import MenuIcon from "@mui/icons-material/Menu";
 import { useNavigate } from "react-router-dom";
-import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
+import EmployeeLayout from "../../components/layout/EmployeeLayout";
 
 export default function OrderHistory() {
-  const [menuOpen, setMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState("All");
   const navigate = useNavigate();
@@ -91,99 +82,9 @@ export default function OrderHistory() {
   ];
 
   return (
-    <Box
-      sx={{
-        display: "flex",
-        flexGrow: 1,
-        position: "relative",
-        bgcolor: "#fff",
-        minHeight: "100vh",
-      }}
-    >
-            {/* Floating left vertical menu */}
-      <Box
-        sx={{
-          position: "fixed",      // fixed to viewport
-          left: 16,
-          top: "50%",
-          transform: "translateY(-50%)",
-          zIndex: 10,
-        }}
-      >
-        <Paper
-          elevation={4}
-          sx={{
-            bgcolor: "#e0e0e0",
-            borderRadius: 8,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            p: 1,
-            boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
-          }}
-        >
-          <IconButton onClick={() => setMenuOpen(!menuOpen)} sx={{ mb: 1 }}>
-            <MenuIcon />
-          </IconButton>
-
-          <Collapse in={menuOpen} timeout="auto">
-            <Stack spacing={1} sx={{ width: "100%", alignItems: "center" }}>
-              <Button
-                fullWidth
-                variant="text"
-                sx={{ color: "black", textTransform: "none" }}
-              >
-                New Order
-              </Button>
-              <Button
-                fullWidth
-                variant="text"
-                sx={{ color: "black", textTransform: "none" }}
-                onClick={() => navigate("/employee/history")}
-              >
-                Orders
-              </Button>
-              <Button
-                fullWidth
-                variant="text"
-                sx={{ color: "black", textTransform: "none" }}
-              >
-                Clock-in/out
-              </Button>
-            </Stack>
-          </Collapse>
-        </Paper>
-      </Box>
-
-
-      {/* Main content */}
-      <Box sx={{ flexGrow: 1 }}>
-        {/* Top Bar */}
-        <AppBar
-          position="static"
-          color="default"
-          elevation={0}
-          sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}
-        >
-          <Toolbar sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Typography
-              variant="h6"
-              sx={{ fontWeight: "bold", cursor: "pointer" }}
-              onClick={() => navigate("/employee/dashboard")}
-            >
-              LOGO
-            </Typography>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <AvatarWithMenu alt="User" />
-              <IconButton>
-                <NotificationsIcon />
-              </IconButton>
-            </Box>
-          </Toolbar>
-        </AppBar>
-
-        {/* Page Header */}
-        <Box sx={{ px: 6 , ml:12}}>
+    <EmployeeLayout>
+      {/* Page Header */}
+      <Box sx={{ px: 6 , ml:12}}>
           <Typography variant="h5" sx={{ fontWeight: "bold", mb: 0.5 }}>
             Order history
           </Typography>
@@ -290,7 +191,6 @@ export default function OrderHistory() {
             ))}
           </Stack>
         </Box>
-      </Box>
-    </Box>
+    </EmployeeLayout>
   );
 }
