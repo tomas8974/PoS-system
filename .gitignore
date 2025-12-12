@@ -8,6 +8,9 @@
 *.iws
 *.ipr
 .DS_Store
+supabase
+.*
+.temp
 
 # Maven
 target/
