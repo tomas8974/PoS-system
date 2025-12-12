@@ -33,7 +33,7 @@ export default function StripePaymentForm({ orderId, amountCents, onSuccess, onE
 
     try {
       // 1. Create payment intent on backend
-      const paymentIntent = await paymentApi.createPaymentIntent(orderId, amountCents);
+      const paymentIntent = await paymentApi.createPaymentIntent(orderId, amountCents, 'CARD');
 
       // 2. Confirm payment with Stripe
       const { error: stripeError, paymentIntent: confirmedIntent } =

@@ -1,32 +1,20 @@
-import { useState } from "react";
 import {
-  AppBar,
-  Toolbar,
   Typography,
-  IconButton,
-  Avatar,
   Box,
   Button,
   Card,
-  Stack,
   Container,
-  Collapse,
   Paper,
   Chip,
+  Stack,
 } from "@mui/material";
-import NotificationsIcon from "@mui/icons-material/Notifications";
-import MenuIcon from "@mui/icons-material/Menu";
 import RestaurantIcon from "@mui/icons-material/Restaurant";
 import SpaIcon from "@mui/icons-material/Spa";
-import AddShoppingCartIcon from "@mui/icons-material/AddShoppingCart";
-import EventIcon from "@mui/icons-material/Event";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import EmployeeTypeChip from "../../components/common/EmployeeTypeChip";
-import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
+import EmployeeLayout from "../../components/layout/EmployeeLayout";
 
 export default function Dashboard() {
-  const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -93,104 +81,9 @@ export default function Dashboard() {
   };
 
   return (
-    <Box
-      sx={{
-        display: "flex",
-        flexGrow: 1,
-        position: "relative",
-        bgcolor: "#ffffff",
-        minHeight: "100vh",
-      }}
-    >
-      {/* Floating left vertical menu */}
-      <Box
-        sx={{
-          position: "fixed",
-          left: 16,
-          top: "50%",
-          transform: "translateY(-50%)",
-          zIndex: 10,
-        }}
-      >
-        <Paper
-          elevation={4}
-          sx={{
-            bgcolor: config.bgColor,
-            borderRadius: 8,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            p: 1,
-            boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
-            border: `2px solid ${config.color}20`,
-          }}
-        >
-          <IconButton onClick={() => setMenuOpen(!menuOpen)} sx={{ mb: 1, color: config.color }}>
-            <MenuIcon />
-          </IconButton>
-
-          <Collapse in={menuOpen} timeout="auto">
-            <Stack spacing={1} sx={{ width: "100%", alignItems: "center" }}>
-              <Button
-                fullWidth
-                variant="text"
-                startIcon={isFoodService ? <AddShoppingCartIcon /> : <EventIcon />}
-                sx={{ color: config.color, textTransform: "none" }}
-              >
-                {isFoodService ? "New Order" : "New Booking"}
-              </Button>
-              <Button
-                fullWidth
-                variant="text"
-                sx={{ color: config.color, textTransform: "none" }}
-                onClick={() => navigate("/employee/history")}
-              >
-                {config.itemLabel}
-              </Button>
-              <Button
-                fullWidth
-                variant="text"
-                sx={{ color: config.color, textTransform: "none" }}
-              >
-                Clock-in/out
-              </Button>
-            </Stack>
-          </Collapse>
-        </Paper>
-      </Box>
-
-      {/* Main content */}
-      <Box sx={{ flexGrow: 1, mx: 0, py: 0 }}>
-        {/* Top bar */}
-        <AppBar
-          position="static"
-          color="default"
-          elevation={0}
-          sx={{ borderBottom: 1, borderColor: "divider", mb: 3, px: 0 }}
-        >
-          <Toolbar sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <Typography variant="h6" sx={{ fontWeight: "bold" }}>
-                LOGO
-              </Typography>
-              {employeeType && <EmployeeTypeChip type={employeeType} />}
-            </Box>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <Typography variant="body2" color="text.secondary">
-                {user?.name || "Employee"}
-              </Typography>
-              <AvatarWithMenu name={user?.name} alt={user?.name} sx={{ bgcolor: config.color }}>
-                {user?.name?.charAt(0) || "E"}
-              </AvatarWithMenu>
-              <IconButton>
-                <NotificationsIcon />
-              </IconButton>
-            </Box>
-          </Toolbar>
-        </AppBar>
-
-        {/* Date and section header */}
-        <Container sx={{ mb: 2, ml: 12 }}>
+    <EmployeeLayout>
+      {/* Date and section header */}
+      <Container sx={{ mb: 2, ml: 12 }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1 }}>
             <Typography variant="h5" sx={{ fontWeight: "bold" }}>
               My Day - {formattedDate}
@@ -294,7 +187,6 @@ export default function Dashboard() {
             </Stack>
           </Paper>
         </Container>
-      </Box>
-    </Box>
+    </EmployeeLayout>
   );
 }

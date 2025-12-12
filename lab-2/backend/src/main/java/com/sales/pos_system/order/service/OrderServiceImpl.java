@@ -332,9 +332,9 @@ public class OrderServiceImpl implements OrderService {
     private OrderLine createOrderLine(Order order, OrderLineCreateRequest item){
         User employee = null;
         TaxRate taxRate = null;
-        BigDecimal unitPriceCents = null;
-        
-        Product product = item.getProductId() != null 
+        Integer unitPriceCents = null;
+
+        Product product = item.getProductId() != null
             ? catalogService.getProductById(item.getProductId())
             : null;
 
@@ -344,14 +344,14 @@ public class OrderServiceImpl implements OrderService {
 
         if (product != null) {
             taxRate = product.getTaxRate();
-            unitPriceCents = product.getBasePrice();
-        } 
+            unitPriceCents = product.getBasePrice().intValue();
+        }
         else if (service != null) {
             taxRate = service.getTaxRate();
             employee = userService.getUserById(item.getEmployeeId());
-            unitPriceCents = service.getBasePrice();
+            unitPriceCents = service.getBasePrice().intValue();
         }
-        BigDecimal lineTotal = unitPriceCents.multiply(BigDecimal.valueOf(item.getQuantity())); // TEMPORARY MUST BE CHANGED
+        Integer lineTotal = unitPriceCents * item.getQuantity(); // TEMPORARY MUST BE CHANGED
         OrderLine orderLine = OrderLine.builder()
             .order(order)
             .product(product)

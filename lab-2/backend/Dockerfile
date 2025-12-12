@@ -26,5 +26,5 @@ COPY --from=build /app/target/*.jar app.jar
 
 EXPOSE 8080
 
-# Run with H2 (dev profile)
+# Run the application
 ENTRYPOINT ["java", "-jar", "app.jar"]
