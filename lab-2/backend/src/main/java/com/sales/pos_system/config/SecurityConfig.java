@@ -37,6 +37,7 @@ public class SecurityConfig {
                     .requestMatchers("/api/payments/webhook").permitAll()
                     .requestMatchers("/api/merchants/public/**").permitAll()
                     .requestMatchers(HttpMethod.POST,"/api/merchants").permitAll()
+                    .requestMatchers("/api/sms/test").permitAll() // SMS test endpoint
                     .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

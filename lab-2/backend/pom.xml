@@ -78,6 +78,13 @@
 			<version>24.10.0</version>
 		</dependency>
 
+		<!-- Twilio SDK (for SMS) -->
+		<dependency>
+			<groupId>com.twilio.sdk</groupId>
+			<artifactId>twilio</artifactId>
+			<version>10.1.5</version>
+		</dependency>
+
 		<!-- Testing -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
