@@ -143,7 +143,7 @@ VITE_API_URL=http://localhost:8080/api
 
 | Service | Status | Details |
 |---------|--------|---------|
-| ReservationServiceImpl | Read-Only | `getReservationById()`, `getReservationsByMerchant()`, `getReservationsByEmployee()`, `isEmployeeAvailable()`. TODO: `createReservation()`, `updateReservationStatus()`, `cancelReservation()`, `generateOrderFromReservation()` |
+| ReservationServiceImpl | Complete | `createReservation()`, `getReservationById()`, `getReservationsByMerchant()`, `getReservationsByEmployee()`, `updateReservationStatus()`, `cancelReservation()`, `generateOrderFromReservation()`, `isEmployeeAvailable()`. Includes SMS notifications and audit logging. |
 | PricingServiceImpl | Not Started | All 7 methods throw `UnsupportedOperationException`: `computeTotals()`, `createTaxRate()`, `getTaxRateById()`, `getActiveTaxRates()`, `createDiscount()`, `validateDiscountCode()`, `applyDiscount()` |
 
 ### Security & Authentication - Complete

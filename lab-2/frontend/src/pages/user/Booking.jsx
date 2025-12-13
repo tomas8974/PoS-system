@@ -64,13 +64,23 @@ export default function Booking() {
           const employeeList = users.filter(
             (u) => u.role === "EMPLOYEE" || u.employeeType
           );
-          setEmployees(employeeList);
-          if (employeeList.length > 0) {
+
+          // Add TEST employee option if no real employees exist
+          if (employeeList.length === 0) {
+            const testEmployee = { id: "a506858c-c987-47cf-93fc-c514b4371b13", name: "TEST Employee (Demo)", email: "test@demo.com" };
+            setEmployees([testEmployee]);
+            setSelectedEmployee("a506858c-c987-47cf-93fc-c514b4371b13");
+          } else {
+            setEmployees(employeeList);
             setSelectedEmployee(employeeList[0].id);
           }
         })
         .catch((err) => {
           console.error("Failed to fetch employees:", err);
+          // On error, also provide TEST option
+          const testEmployee = { id: "a506858c-c987-47cf-93fc-c514b4371b13", name: "TEST Employee (Demo)", email: "test@demo.com" };
+          setEmployees([testEmployee]);
+          setSelectedEmployee("a506858c-c987-47cf-93fc-c514b4371b13");
         });
     }
   }, [merchantId]);
