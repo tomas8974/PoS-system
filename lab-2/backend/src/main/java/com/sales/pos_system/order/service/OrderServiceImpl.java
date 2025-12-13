@@ -3,12 +3,15 @@ package com.sales.pos_system.order.service;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sales.pos_system.audit.service.AuditService;
 import com.sales.pos_system.catalog.entity.Product;
 import com.sales.pos_system.catalog.service.CatalogService;
 import com.sales.pos_system.common.enums.OrderStatus;
@@ -31,7 +34,7 @@ import com.sales.pos_system.user.entity.User;
 
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Order service handling order lifecycle and payment integration.
@@ -52,6 +55,7 @@ public class OrderServiceImpl implements OrderService {
     private final UserService userService;
     private final PricingService pricingService;
     private final OrderValidator orderValidator;
+    private final AuditService auditService;
 
 
     /**
@@ -96,6 +100,17 @@ public class OrderServiceImpl implements OrderService {
         }
         savedOrder.setLines(orderLines);
         savedOrder = orderRepository.save(savedOrder);
+
+        // Audit log: order created
+        auditService.logAction(
+                user.getId(),
+                "order.created",
+                "Order",
+                savedOrder.getId(),
+                null,
+                buildOrderAuditData(savedOrder)
+        );
+
         return savedOrder;
     }
 
@@ -157,6 +172,17 @@ public class OrderServiceImpl implements OrderService {
         var savedOrderLine = orderLineRepository.save(orderLine);
         order.addLine(savedOrderLine);
         var savedOrder = orderRepository.save(order);
+
+        // Audit log: line added
+        auditService.logAction(
+                order.getCreatedBy().getId(),
+                "order.line_added",
+                "Order",
+                savedOrder.getId(),
+                null,
+                buildOrderLineAuditData(savedOrderLine)
+        );
+
         return savedOrder;
     }
 
@@ -185,9 +211,23 @@ public class OrderServiceImpl implements OrderService {
         if (orderLine.getProduct() != null && merchantService.isInventoryEnabled(order.getMerchant().getId())){
             inventoryService.releaseReservation(orderLine.getProduct().getId(), orderLine.getQuantity());
         }
+
+        Map<String, Object> lineDataBefore = buildOrderLineAuditData(orderLine);
+
         order.removeLine(orderLine);
         orderLineRepository.delete(orderLine);
         var savedOrder = orderRepository.save(order);
+
+        // Audit log: line removed
+        auditService.logAction(
+                order.getCreatedBy().getId(),
+                "order.line_removed",
+                "Order",
+                savedOrder.getId(),
+                lineDataBefore,
+                null
+        );
+
         return savedOrder;
     }
 
@@ -226,6 +266,8 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("Cannot close an empty order");
         }
 
+        Map<String, Object> dataBefore = buildOrderAuditData(order);
+
         if(merchantService.isInventoryEnabled(order.getMerchant().getId())){
             commitStock(order.getLines());
         }
@@ -233,6 +275,17 @@ public class OrderServiceImpl implements OrderService {
         order.setUpdatedAt(LocalDateTime.now());
         order.setClosedAt(order.getUpdatedAt());
         var savedOrder = orderRepository.save(order);
+
+        // Audit log: order closed
+        auditService.logAction(
+                order.getCreatedBy().getId(),
+                "order.closed",
+                "Order",
+                savedOrder.getId(),
+                dataBefore,
+                buildOrderAuditData(savedOrder)
+        );
+
         return savedOrder;
     }
 
@@ -250,6 +303,9 @@ public class OrderServiceImpl implements OrderService {
         if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.CLOSED) {
             throw new BusinessException("Order is already cancelled or closed.");
         }
+
+        Map<String, Object> dataBefore = buildOrderAuditData(order);
+
         if (merchantService.isInventoryEnabled(order.getMerchant().getId())){
             for (OrderLine orderline : order.getLines()){
                 if(orderline.getProduct() != null ){
@@ -261,6 +317,17 @@ public class OrderServiceImpl implements OrderService {
         order.setUpdatedAt(LocalDateTime.now());
         order.setClosedAt(order.getUpdatedAt());
         var savedOrder = orderRepository.save(order);
+
+        // Audit log: order cancelled
+        auditService.logAction(
+                order.getCreatedBy().getId(),
+                "order.cancelled",
+                "Order",
+                savedOrder.getId(),
+                dataBefore,
+                buildOrderAuditData(savedOrder)
+        );
+
         return savedOrder;
     }
 
@@ -380,5 +447,31 @@ public class OrderServiceImpl implements OrderService {
                     log.warn("Order not found: {}", orderId);
                     return new ResourceNotFoundException("Order", orderId);
                 });
+    }
+
+    private Map<String, Object> buildOrderAuditData(Order order) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("orderId", order.getId().toString());
+        data.put("merchantId", order.getMerchant().getId().toString());
+        data.put("status", order.getStatus().toString());
+        data.put("paymentStatus", order.getPaymentStatus().toString());
+        data.put("lineCount", order.getLines() != null ? order.getLines().size() : 0);
+        return data;
+    }
+
+    private Map<String, Object> buildOrderLineAuditData(OrderLine line) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("lineId", line.getId().toString());
+        data.put("orderId", line.getOrder().getId().toString());
+        data.put("quantity", line.getQuantity());
+        data.put("unitPriceCents", line.getUnitPriceCents());
+        data.put("lineTotalCents", line.getLineTotalCents());
+        if (line.getProduct() != null) {
+            data.put("productId", line.getProduct().getId().toString());
+        }
+        if (line.getService() != null) {
+            data.put("serviceId", line.getService().getId().toString());
+        }
+        return data;
     }
 }

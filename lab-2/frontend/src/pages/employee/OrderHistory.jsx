@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   Typography,
   Box,
@@ -6,60 +6,69 @@ import {
   Stack,
   TextField,
   Card,
+  CircularProgress,
+  Alert,
 } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
+import { useAuth } from "../../context/AuthContext";
+import { fetchOrders } from "../../api/orderApi";
 
 export default function OrderHistory() {
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState("All");
   const navigate = useNavigate();
 
-  // Dummy order data
-  const orders = [
-    {
-      id: 123,
-      date: "Oct 26, 2025",
-      customer: "Jane Doe",
-      total: 381.46,
-      category: "Color Services",
-    },
-    {
-      id: 124,
-      date: "Oct 28, 2025",
-      customer: "Sarah Parker",
-      total: 125.0,
-      category: "Hair Services",
-    },
-    {
-      id: 125,
-      date: "Nov 2, 2025",
-      customer: "Amanda Liu",
-      total: 220.5,
-      category: "Nail Services",
-    },
-    {
-      id: 126,
-      date: "Nov 3, 2025",
-      customer: "Tom Davis",
-      total: 90.0,
-      category: "Retail Products",
-    },
-    {
-      id: 127,
-      date: "Nov 5, 2025",
-      customer: "Lena Gray",
-      total: 410.0,
-      category: "Color Services",
-    },
-    {
-      id: 128,
-      date: "Nov 6, 2025",
-      customer: "Olivia Cruz",
-      total: 310.75,
-      category: "Hair Services",
-    },
-  ];
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Fetch closed orders on mount
+  useEffect(() => {
+    const loadOrders = async () => {
+      if (!user?.merchantId) return;
+
+      try {
+        setLoading(true);
+        setError(null);
+        const data = await fetchOrders(user.merchantId);
+
+        // Filter to CLOSED orders and map to display format
+        const closedOrders = data
+          .filter(o => o.status === "CLOSED")
+          .map(order => {
+            const totalCents = order.lines?.reduce((sum, line) => sum + (line.lineTotalCents || 0), 0) || 0;
+            return {
+              id: order.id,
+              date: order.closedAt
+                ? new Date(order.closedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+                : order.createdAt
+                  ? new Date(order.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+                  : "N/A",
+              customer: order.createdBy?.fullName || "Unknown",
+              total: totalCents / 100,
+              category: order.lines?.[0]?.service?.name || order.lines?.[0]?.product?.name || "General",
+              rawOrder: order,
+            };
+          });
+        setOrders(closedOrders);
+      } catch (err) {
+        console.error("Failed to fetch orders:", err);
+        setError(err.response?.data?.message || err.message || "Failed to load order history");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadOrders();
+  }, [user?.merchantId]);
+
+  // Extract unique categories from orders
+  const categories = useMemo(() => {
+    const cats = new Set(orders.map(o => o.category));
+    return ["All", ...Array.from(cats)];
+  }, [orders]);
 
   // Filter + search logic
   const filteredOrders = useMemo(() => {
@@ -68,75 +77,75 @@ export default function OrderHistory() {
         selectedFilter === "All" || order.category === selectedFilter;
       const matchesSearch =
         order.customer.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        order.id.toString().includes(searchQuery);
+        order.id.toString().toLowerCase().includes(searchQuery.toLowerCase());
       return matchesFilter && matchesSearch;
     });
   }, [orders, selectedFilter, searchQuery]);
 
-  const filters = [
-    "All",
-    "Hair Services",
-    "Color Services",
-    "Nail Services",
-    "Retail Products",
-  ];
-
   return (
     <EmployeeLayout>
       {/* Page Header */}
-      <Box sx={{ px: 6 , ml:12}}>
-          <Typography variant="h5" sx={{ fontWeight: "bold", mb: 0.5 }}>
-            Order history
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Search and view past orders
-          </Typography>
+      <Box sx={{ px: 6, ml: 12 }}>
+        <Typography variant="h5" sx={{ fontWeight: "bold", mb: 0.5 }}>
+          Order history
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+          Search and view past orders
+        </Typography>
 
-          {/* Search + Filters */}
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 2,
-              mb: 3,
-              flexWrap: "wrap",
-            }}
-          >
-            <TextField
-              variant="outlined"
-              size="small"
-              placeholder="Search by name or order #"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              sx={{ width: 250 }}
-            />
+        {/* Search + Filters */}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 2,
+            mb: 3,
+            flexWrap: "wrap",
+          }}
+        >
+          <TextField
+            variant="outlined"
+            size="small"
+            placeholder="Search by name or order #"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            sx={{ width: 250 }}
+          />
 
-            <Stack direction="row" spacing={1}>
-              {filters.map((filter) => (
-                <Button
-                  key={filter}
-                  variant={selectedFilter === filter ? "contained" : "outlined"}
-                  sx={{
-                    color:
-                      selectedFilter === filter ? "white" : "black",
-                    bgcolor:
-                      selectedFilter === filter ? "#2196f3" : "transparent",
-                    borderColor:
-                      selectedFilter === filter ? "#2196f3" : "gray",
-                    "&:hover": {
-                      bgcolor:
-                        selectedFilter === filter ? "#1976d2" : "#f0f0f0",
-                    },
-                  }}
-                  onClick={() => setSelectedFilter(filter)}
-                >
-                  {filter}
-                </Button>
-              ))}
-            </Stack>
+          <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
+            {categories.slice(0, 5).map((filter) => (
+              <Button
+                key={filter}
+                variant={selectedFilter === filter ? "contained" : "outlined"}
+                size="small"
+                sx={{
+                  color: selectedFilter === filter ? "white" : "black",
+                  bgcolor: selectedFilter === filter ? "#2196f3" : "transparent",
+                  borderColor: selectedFilter === filter ? "#2196f3" : "gray",
+                  "&:hover": {
+                    bgcolor: selectedFilter === filter ? "#1976d2" : "#f0f0f0",
+                  },
+                }}
+                onClick={() => setSelectedFilter(filter)}
+              >
+                {filter}
+              </Button>
+            ))}
+          </Stack>
+        </Box>
+
+        {/* Content */}
+        {loading ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+            <CircularProgress />
           </Box>
-
-          {/* Order List */}
+        ) : error ? (
+          <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>
+        ) : filteredOrders.length === 0 ? (
+          <Typography color="text.secondary" sx={{ py: 4, textAlign: "center" }}>
+            No orders found
+          </Typography>
+        ) : (
           <Stack spacing={2} sx={{ mb: 6 }}>
             {filteredOrders.map((order) => (
               <Card
@@ -163,7 +172,7 @@ export default function OrderHistory() {
                 {/* Order details */}
                 <Box sx={{ flexGrow: 1 }}>
                   <Typography variant="h6" sx={{ fontWeight: "bold" }}>
-                    Order #{order.id} | {order.date}
+                    Order #{order.id?.substring(0, 8)}... | {order.date}
                   </Typography>
 
                   <Typography variant="body2" sx={{ color: "gray" }}>
@@ -178,8 +187,8 @@ export default function OrderHistory() {
                       variant="outlined"
                       size="small"
                       onClick={() =>
-                        navigate("/employee/order-management", {
-                          state: { order },
+                        navigate("/employee/orders", {
+                          state: { order: order.rawOrder },
                         })
                       }
                     >
@@ -190,7 +199,8 @@ export default function OrderHistory() {
               </Card>
             ))}
           </Stack>
-        </Box>
+        )}
+      </Box>
     </EmployeeLayout>
   );
 }

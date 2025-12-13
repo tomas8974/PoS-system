@@ -97,4 +97,22 @@ public class PaymentController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * Records a cash payment for an order.
+     * The cash payment is immediately marked as captured.
+     *
+     * @param orderId the order ID
+     * @param request contains the cash amount in cents
+     * @return PaymentResponse with payment details
+     */
+    @PostMapping("/cash/{orderId}")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<PaymentResponse> recordCashPayment(
+            @PathVariable UUID orderId,
+            @Valid @RequestBody CashPaymentRequest request) {
+        log.info("Recording cash payment for order: {}", orderId);
+        PaymentResponse response = paymentService.recordCashPayment(orderId, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
 }
