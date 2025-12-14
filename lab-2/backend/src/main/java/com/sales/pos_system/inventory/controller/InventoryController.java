@@ -19,6 +19,13 @@ public class InventoryController {
 
     private final InventoryService inventoryService;
 
+    @PostMapping("/{productId}/{merchantId}")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    public ResponseEntity<StockItemResponse> createStock(@PathVariable UUID productId,
+            @PathVariable UUID merchantId){
+        return ResponseEntity.ok(mapToResponse(inventoryService.createStock(productId, merchantId)));
+    }
+    
     @GetMapping("/product/{productId}")
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<StockItemResponse> getStockByProductId(@PathVariable UUID productId) {
@@ -49,6 +56,13 @@ public class InventoryController {
             @PathVariable UUID productId,
             @RequestParam int quantity) {
         return ResponseEntity.ok(inventoryService.hasAvailableStock(productId, quantity));
+    }
+
+    @PostMapping("/restock")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<Void> restockItem(@RequestParam UUID productId, @RequestParam int quantity) {
+        inventoryService.restockItem(productId, quantity);
+        return ResponseEntity.ok().build();
     }
 
     private StockItemResponse mapToResponse(StockItem stockItem) {

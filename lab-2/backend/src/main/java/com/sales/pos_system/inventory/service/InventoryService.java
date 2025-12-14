@@ -9,6 +9,8 @@ import java.util.UUID;
 public interface InventoryService {
 
     // Stock management
+    StockItem createStock(UUID productId, UUID merchantId);
+
     StockItem getStockByProductId(UUID productId);
 
     List<StockItem> getStockByMerchant(UUID merchantId);
@@ -27,4 +29,6 @@ public interface InventoryService {
 
     // Restock (for returns)
     void restockItem(UUID productId, int quantity);
+
+    public void deleteStockItem(UUID productId);
 }

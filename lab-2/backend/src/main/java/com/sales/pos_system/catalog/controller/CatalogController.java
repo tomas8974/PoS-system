@@ -60,6 +60,11 @@ public class CatalogController {
     ) {
         return ResponseEntity.ok(mapToProductResponse(catalogService.updateProduct(id, request)));
     }
+    @DeleteMapping("/products/{id}")
+    public ResponseEntity<Void> deleteProduct(@PathVariable UUID id) {
+        catalogService.deleteProduct(id);
+        return ResponseEntity.noContent().build();
+    }
 
     // Services
     @PostMapping("/services")
@@ -100,6 +105,12 @@ public class CatalogController {
         @Valid @RequestBody ServiceUpdateRequest request
     ) {
         return ResponseEntity.ok(mapToServiceResponse(catalogService.updateService(id, request)));
+    }
+
+    @DeleteMapping("/services/{id}")
+    public ResponseEntity<Void> deleteService(@PathVariable UUID id) {
+        catalogService.deleteService(id);
+        return ResponseEntity.noContent().build();
     }
 
     private ProductResponse mapToProductResponse(Product product){
