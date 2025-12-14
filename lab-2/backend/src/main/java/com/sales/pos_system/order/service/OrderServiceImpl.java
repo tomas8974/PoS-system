@@ -25,7 +25,11 @@ import com.sales.pos_system.order.dto.*;
 import com.sales.pos_system.order.entity.*;
 import com.sales.pos_system.order.repository.*;
 import com.sales.pos_system.order.validator.OrderValidator;
+import com.sales.pos_system.payment.dto.PaymentIntentRequest;
+import com.sales.pos_system.payment.dto.PaymentIntentResponse;
+import com.sales.pos_system.payment.dto.InitiatePaymentRequest;
 import com.sales.pos_system.payment.entity.OrderPayment;
+import com.sales.pos_system.payment.service.PaymentService;
 import com.sales.pos_system.pricing.dto.PricingResponse;
 import com.sales.pos_system.pricing.entity.TaxRate;
 import com.sales.pos_system.pricing.service.PricingService;
@@ -36,11 +40,7 @@ import com.sales.pos_system.user.entity.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-/**
- * Order service handling order lifecycle and payment integration.
- * Connected to frontend for order management.
- * Integrates with PaymentService for payment processing.
- */
+
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -54,37 +54,33 @@ public class OrderServiceImpl implements OrderService {
     private final MerchantService merchantService;
     private final UserService userService;
     private final PricingService pricingService;
+    private final PaymentService paymentService;
     private final OrderValidator orderValidator;
     private final AuditService auditService;
 
-
-    /**
-     * Creates a new order.
-     * Validates merchant and user, resolves items, checks inventory, calculates totals.
-     *
-     * @param merchantId the merchant ID
-     * @param userId the user ID who created the order
-     * @param request order creation details
-     * @return Created Order
-     */
-
     @Override
     public Order createOrder(UUID merchantId, UUID userId, OrderCreateRequest request) {
+        log.info("Creating order for merchant: {}, user: {}", merchantId, userId);
         Merchant merchant = merchantService.getMerchantById(merchantId);
         User user = userService.getUserById(userId);
         if (!user.getMerchant().getId().equals(merchant.getId())){
+            log.error("User {} does not belong to merchant {}", userId, merchantId);
             throw new BusinessException("User does not belong to this merchang");
         }
         if (request.getItems().isEmpty()) {
+            log.error("Order creation failed: no items provided");
             throw new BusinessException("Order must contain at least one item.");
         }
+        log.debug("Validating {} order line items", request.getItems().size());
         for (OrderLineCreateRequest line : request.getItems()) {
             orderValidator.validateOrderLineRequest(line);
         }
 
         orderValidator.resolveAndValidateProductsServices(merchant, request.getItems());
         orderValidator.validateDuplicateItems(request.getItems());
+        log.debug("Order validation passed for merchant: {}", merchantId);
         if(merchantService.isInventoryEnabled(merchantId)){
+            log.debug("Reserving stock for {} items", request.getItems().size());
             reserveStock(request.getItems());
         }
         Order order = createOrderEntity(merchant, user);
@@ -100,6 +96,7 @@ public class OrderServiceImpl implements OrderService {
         }
         savedOrder.setLines(orderLines);
         savedOrder = orderRepository.save(savedOrder);
+        log.info("Order created successfully with ID: {}, lines: {}", savedOrder.getId(), orderLines.size());
 
         // Audit log: order created
         auditService.logAction(
@@ -114,50 +111,66 @@ public class OrderServiceImpl implements OrderService {
         return savedOrder;
     }
 
-    /**
-     * Retrieves an order by ID.
-     *
-     * @param id the order ID
-     * @return Order
-     */
+    @Override
+    public PaymentIntentResponse initiatePayment(UUID orderId, InitiatePaymentRequest request) {
+        log.info("Initiating payment for order: {}, method: {}", orderId, request.getMethod());
+        Order order = getOrderOrThrow(orderId);
+        Merchant merchant = order.getMerchant();
+
+        if (order.getLines().isEmpty()) {
+            log.error("Cannot initiate payment for empty order: {}", orderId);
+            throw new BusinessException("Cannot initiate payment for an empty order");
+        }
+        log.debug("Computing order total for order: {}", orderId);
+        PricingResponse orderTotal = pricingService.computeTotals(merchant.getId(), order.getLines());
+
+        int totalCents = orderTotal.getTotalCents().multiply(BigDecimal.valueOf(100)).intValue();
+
+        PaymentIntentRequest paymentRequest = PaymentIntentRequest.builder()
+                .orderId(orderId)
+                .amountCents(totalCents)
+                .method(request.getMethod())
+                .build();
+
+        log.info("Initiating payment for order: {} with amount: {} cents", orderId, totalCents);
+        return paymentService.createPaymentIntent(paymentRequest);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public Order getOrderById(UUID id) {
+        log.debug("Fetching order by ID: {}", id);
         Order order = getOrderOrThrow(id);
+        log.debug("Found order: {}, status: {}, lines: {}", id, order.getStatus(), order.getLines().size());
         return order;
     }
 
-    /**
-     * Retrieves all orders for a specific merchant.
-     *
-     * @param merchantId the merchant ID
-     * @return list of Order for the merchant
-     */
     @Override
     @Transactional(readOnly = true)
     public List<Order> getOrdersByMerchant(UUID merchantId) {
+        log.debug("Fetching orders for merchant: {}", merchantId);
         Merchant merchant = merchantService.getMerchantById(merchantId);
-        return orderRepository.findByMerchantId(merchant.getId()).stream()
+        List<Order> orders = orderRepository.findByMerchantId(merchant.getId()).stream()
             .toList();
+        log.info("Found {} orders for merchant: {}", orders.size(), merchantId);
+        return orders;
     }
 
-    /**
-     * Adds a line item to an open order.
-     *
-     * @param orderId the order ID
-     * @param request line item details
-     * @return updated Order
-     */
     @Override
     public Order addLineToOrder(UUID orderId, UUID merchantId, OrderLineCreateRequest request) {
+        log.info("Adding line to order: {}, productId: {}, serviceId: {}, qty: {}", 
+                orderId, request.getProductId(), request.getServiceId(), request.getQuantity());
         orderValidator.validateOrderLineRequest(request);
         Merchant merchant = merchantService.getMerchantById(merchantId);
         Order order = getOrderOrThrow(orderId);
         if (!order.getMerchant().getId().equals(merchant.getId())){
+            log.error("Order {} does not belong to merchant {}", orderId, merchantId);
             throw new BusinessException("Order does not belong to this merchant");
         }
 
         if (order.getStatus() != OrderStatus.OPEN || order.getPaymentStatus() == PaymentStatus.PAID) {
+            log.error("Cannot add line to order {}: status={}, paymentStatus={}", 
+                    orderId, order.getStatus(), order.getPaymentStatus());
             throw new BusinessException("Cannot modify a closed, cancelled or paid order.");
         }
 
@@ -172,6 +185,7 @@ public class OrderServiceImpl implements OrderService {
         var savedOrderLine = orderLineRepository.save(orderLine);
         order.addLine(savedOrderLine);
         var savedOrder = orderRepository.save(order);
+        log.info("Line added to order: {}, lineId: {}", orderId, savedOrderLine.getId());
 
         // Audit log: line added
         auditService.logAction(
@@ -187,24 +201,24 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-     /**
-     * Removes a line item from an order.
-     *
-     * @param orderId the order ID
-     * @param lineId the line ID to remove
-     * @return updated Order
-     */
     public Order removeLineFromOrder(UUID orderId, UUID lineId) {
+        log.info("Removing line: {} from order: {}", lineId, orderId);
         Order order = getOrderOrThrow(orderId);
 
         OrderLine orderLine = orderLineRepository.findById(lineId)
-            .orElseThrow(() -> new ResourceNotFoundException("Order line", lineId));
+            .orElseThrow(() -> {
+                log.error("Order line not found: {}", lineId);
+                return new ResourceNotFoundException("Order line", lineId);
+            });
 
         if (order.getStatus() != OrderStatus.OPEN || order.getPaymentStatus() == PaymentStatus.PAID) {
+            log.error("Cannot remove line from order {}: status={}, paymentStatus={}", 
+                    orderId, order.getStatus(), order.getPaymentStatus());
             throw new BusinessException("Cannot modify a closed, cancelled or paid order.");
         }
 
         if (!order.getLines().contains(orderLine)) {
+            log.error("Order line {} does not belong to order {}", lineId, orderId);
             throw new BusinessException("Order line does not belong to the specified Order.");
         }
 
@@ -217,6 +231,7 @@ public class OrderServiceImpl implements OrderService {
         order.removeLine(orderLine);
         orderLineRepository.delete(orderLine);
         var savedOrder = orderRepository.save(order);
+        log.info("Line removed from order: {}, remaining lines: {}", orderId, savedOrder.getLines().size());
 
         // Audit log: line removed
         auditService.logAction(
@@ -231,38 +246,31 @@ public class OrderServiceImpl implements OrderService {
         return savedOrder;
     }
 
-    /**
-     * Updates the order status.
-     *
-     * @param orderId the order ID
-     * @param request new status
-     * @return updated Order
-     */
     @Override
     public Order updateOrderStatus(UUID orderId, OrderStatusUpdateRequest request) {
+        log.info("Updating order {} status to: {}", orderId, request.getStatus());
         Order order = getOrderOrThrow(orderId);
+        OrderStatus previousStatus = order.getStatus();
 
         order.setStatus(request.getStatus());
         order.setUpdatedAt(LocalDateTime.now());
         var savedOrder = orderRepository.save(order);
+        log.info("Order {} status updated from {} to {}", orderId, previousStatus, savedOrder.getStatus());
         return savedOrder;
     }
 
-    /**
-     * Closes an order (finalizes it).
-     * Validates payment is complete before closing.
-     *
-     * @param orderId the order ID
-     * @return updated Order
-     */
     @Override
     public Order closeOrder(UUID orderId) {
+        log.info("Closing order: {}", orderId);
         Order order = getOrderOrThrow(orderId);
         if (order.getStatus() != OrderStatus.OPEN || order.getPaymentStatus() != PaymentStatus.PAID) {
+            log.error("Cannot close order {}: status={}, paymentStatus={}", 
+                    orderId, order.getStatus(), order.getPaymentStatus());
             throw new BusinessException("Cannot close a closed, cancelled or unpaid order.");
         }
 
         if (order.getLines().isEmpty()){
+            log.error("Cannot close empty order: {}", orderId);
             throw new BusinessException("Cannot close an empty order");
         }
 
@@ -275,6 +283,7 @@ public class OrderServiceImpl implements OrderService {
         order.setUpdatedAt(LocalDateTime.now());
         order.setClosedAt(order.getUpdatedAt());
         var savedOrder = orderRepository.save(order);
+        log.info("Order {} closed successfully at {}", orderId, savedOrder.getClosedAt());
 
         // Audit log: order closed
         auditService.logAction(
@@ -289,24 +298,20 @@ public class OrderServiceImpl implements OrderService {
         return savedOrder;
     }
 
-    /**
-     * Cancels an order.
-     * Releases inventory reservations if applicable.
-     *
-     * @param orderId the order ID
-     * @return updated Order
-     */
     @Override
     public Order cancelOrder(UUID orderId) {
+        log.info("Cancelling order: {}", orderId);
         Order order = getOrderOrThrow(orderId);
 
         if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.CLOSED) {
+            log.error("Order {} is already cancelled or closed: status={}", orderId, order.getStatus());
             throw new BusinessException("Order is already cancelled or closed.");
         }
 
         Map<String, Object> dataBefore = buildOrderAuditData(order);
 
         if (merchantService.isInventoryEnabled(order.getMerchant().getId())){
+            log.debug("Releasing inventory reservations for order: {}", orderId);
             for (OrderLine orderline : order.getLines()){
                 if(orderline.getProduct() != null ){
                     inventoryService.releaseReservation(orderline.getProduct().getId(), orderline.getQuantity());
@@ -317,6 +322,7 @@ public class OrderServiceImpl implements OrderService {
         order.setUpdatedAt(LocalDateTime.now());
         order.setClosedAt(order.getUpdatedAt());
         var savedOrder = orderRepository.save(order);
+        log.info("Order {} cancelled successfully", orderId);
 
         // Audit log: order cancelled
         auditService.logAction(
@@ -331,16 +337,6 @@ public class OrderServiceImpl implements OrderService {
         return savedOrder;
     }
 
-    
-    /**
-     * Records a payment for an order.
-     * Updates order payment status based on total paid vs order total.
-     * This is called by the PaymentService when a payment is confirmed.
-     *
-     * @param orderId the order ID
-     * @param paymentId the payment ID (for reference)
-     * @param amountCents amount paid in cents
-     */
     @Override
     public void recordPayment(UUID orderId, UUID paymentId, int amountCents) {
         log.debug("Recording payment: {} for order: {}, amount: {} cents", paymentId, orderId, amountCents);

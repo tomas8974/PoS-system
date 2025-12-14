@@ -4,5 +4,5 @@ public enum UserRole {
     OWNER,
     MANAGER,
     EMPLOYEE,
-    USER
+    USER,
 }

@@ -1,8 +1,5 @@
 package com.sales.pos_system.sms.template;
 
-/**
- * Centralized SMS message templates.
- */
 public final class SmsTemplates {
 
     private SmsTemplates() {
