@@ -9,7 +9,7 @@ CPS (Centralized Point of Sales) - A POS and Booking Management system for cater
 ## Tech Stack
 
 - **Frontend**: React 19 + Vite 7, Material-UI 7, React Router 7, Redux Toolkit, Zustand, React Hook Form, Axios
-- **Backend**: Spring Boot 3.5.7, Java 21, Maven, PostgreSQL (Supabase), Spring Security, JWT, Stripe SDK
+- **Backend**: Spring Boot 3.5.7, Java 21, Maven, PostgreSQL (Supabase), Spring Security, JWT, Stripe SDK, Twilio SDK
 - **Database**: Supabase PostgreSQL (Session Pooler)
 - **Migrations**: Supabase CLI
 
@@ -72,8 +72,9 @@ Each domain follows: `entity/`, `repository/`, `service/`, `controller/`, `dto/`
 - `reservation/` - Appointments/bookings for beauty services
 - `inventory/` - StockItem tracking (optional, feature-gated by merchant plan)
 - `audit/` - ActionLog for audit trail
+- `sms/` - Twilio SMS integration (feature-gated by merchant plan)
 - `common/` - BaseEntity, enums, exceptions
-- `config/` - Security, CORS, JWT configuration
+- `config/` - Security, CORS, JWT, Stripe, Twilio configuration
 
 ### Database
 - **Supabase PostgreSQL** via Session Pooler (IPv4 compatible)
@@ -104,6 +105,12 @@ VITE_STRIPE_PUBLIC_KEY=pk_test_...
 # Security
 JWT_SECRET=<32+ char secret>
 
+# Twilio SMS
+TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+TWILIO_AUTH_TOKEN=<auth_token>
+TWILIO_PHONE_NUMBER=+1xxxxxxxxxx
+PERSONAL_PHONE_NUMBER=+xxxxxxxxxxx  # For testing SMS
+
 # Frontend
 VITE_API_URL=http://localhost:8080/api
 ```
@@ -130,12 +137,13 @@ VITE_API_URL=http://localhost:8080/api
 | MerchantServiceImpl | Complete | `createMerchant()` with owner user creation, `updateMerchant()`, `deleteMerchant()`, `isInventoryEnabled()`, `isSmsEnabled()` |
 | InventoryServiceImpl | 90% Complete | `reserveStock()`, `commitReservation()`, `releaseReservation()`, `restockItem()`, `hasAvailableStock()`. Missing: `updateStock()` |
 | AuditServiceImpl | Basic | `logAction()` creates ActionLog records, `getLogById()` |
+| TwilioSmsServiceImpl | Complete | `sendSms()`, `sendReservationConfirmation()`, `sendReservationCancellation()`, `sendOrderCompletionNotification()`, `sendOrderCancellationNotification()`. Feature-gated by merchant plan (BASIC/PRO) |
 
 ### Backend Services - Partially Implemented
 
 | Service | Status | Details |
 |---------|--------|---------|
-| ReservationServiceImpl | Read-Only | `getReservationById()`, `getReservationsByMerchant()`, `getReservationsByEmployee()`, `isEmployeeAvailable()`. TODO: `createReservation()`, `updateReservationStatus()`, `cancelReservation()`, `generateOrderFromReservation()` |
+| ReservationServiceImpl | Complete | `createReservation()`, `getReservationById()`, `getReservationsByMerchant()`, `getReservationsByEmployee()`, `updateReservationStatus()`, `cancelReservation()`, `generateOrderFromReservation()`, `isEmployeeAvailable()`. Includes SMS notifications and audit logging. |
 | PricingServiceImpl | Not Started | All 7 methods throw `UnsupportedOperationException`: `computeTotals()`, `createTaxRate()`, `getTaxRateById()`, `getActiveTaxRates()`, `createDiscount()`, `validateDiscountCode()`, `applyDiscount()` |
 
 ### Security & Authentication - Complete
@@ -147,7 +155,7 @@ VITE_API_URL=http://localhost:8080/api
 | SecurityConfig | Complete | CSRF disabled, CORS enabled, stateless sessions, public endpoints configured, JWT filter wired |
 | Role-Based Access | Complete | `@PreAuthorize` annotations on controllers (OWNER, MANAGER, EMPLOYEE roles) |
 
-**Public Endpoints**: `/api/auth/**`, `/api/payments/webhook`, `/api/merchants/public/**`, `POST /api/merchants`
+**Public Endpoints**: `/api/auth/**`, `/api/payments/webhook`, `/api/merchants/public/**`, `POST /api/merchants`, `/api/sms/test`
 
 ### Frontend - Complete
 
@@ -195,6 +203,7 @@ VITE_API_URL=http://localhost:8080/api
 - [x] Axios client with `/api` proxy
 - [x] Material-UI 7 component library
 - [x] Stripe SDK in `pom.xml`
+- [x] Twilio SDK in `pom.xml`
 - [x] JWT authentication complete
 - [x] `@PreAuthorize` annotations on controllers
 - [x] Axios interceptors for JWT auth + token refresh
@@ -421,3 +430,76 @@ The checkout handles both mock data format and backend API format:
 - Tax rate: 8% (hardcoded in frontend)
 - Calculated as: `taxCents = Math.round(subtotalCents * 0.08)`
 - When `PricingService` is implemented, consider fetching tax rates from backend
+
+---
+
+## Twilio SMS Implementation (Dec 2025)
+
+### Overview
+SMS notifications for reservation confirmations and order notifications, feature-gated by merchant subscription plan.
+
+### Module Structure
+```
+sms/
+├── config/TwilioConfiguration.java    # Initializes Twilio SDK on startup
+├── controller/SmsTestController.java  # Test endpoint: POST /api/sms/test
+├── dto/
+│   ├── SmsRequest.java                # toPhoneNumber, message
+│   └── SmsResponse.java               # messageId, status, success, errorMessage
+├── exception/SmsDeliveryException.java
+├── service/
+│   ├── SmsService.java                # Interface (provider-agnostic)
+│   └── TwilioSmsServiceImpl.java      # Twilio implementation
+└── template/SmsTemplates.java         # Message templates
+```
+
+### Feature Gating
+- SMS enabled for **BASIC** and **PRO** merchant plans only
+- FREE plan merchants have SMS calls silently skipped
+- Uses `MerchantService.isSmsEnabled(merchantId)` for checking
+
+### Available Methods
+| Method | Purpose |
+|--------|---------|
+| `sendSms(SmsRequest)` | Low-level SMS send |
+| `sendReservationConfirmation(...)` | Reservation booked notification |
+| `sendReservationCancellation(...)` | Reservation cancelled notification |
+| `sendOrderCompletionNotification(...)` | Order completed notification |
+| `sendOrderCancellationNotification(...)` | Order cancelled notification |
+
+### Test Endpoint
+```bash
+# Uses PERSONAL_PHONE_NUMBER from .env
+curl -X POST "http://localhost:8080/api/sms/test"
+
+# With custom message
+curl -X POST "http://localhost:8080/api/sms/test?message=Hello%20World"
+
+# To specific phone
+curl -X POST "http://localhost:8080/api/sms/test?phone=+1234567890"
+```
+
+### Integration Points (Future)
+When reservation write operations are implemented:
+1. Inject `SmsService` into `ReservationServiceImpl`
+2. Call `sendReservationConfirmation()` after `createReservation()`
+3. Call `sendReservationCancellation()` after `cancelReservation()`
+4. Extract phone from `customerContact.get("phone")`
+
+### Environment Variables
+```bash
+TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+TWILIO_AUTH_TOKEN=<auth_token>
+TWILIO_PHONE_NUMBER=+1xxxxxxxxxx      # Twilio sender number
+PERSONAL_PHONE_NUMBER=+xxxxxxxxxxx    # For test endpoint
+```
+
+### Docker Compose
+Twilio variables must be passed to the backend container in `docker-compose.yml`:
+```yaml
+environment:
+  - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+  - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+  - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+  - PERSONAL_PHONE_NUMBER=${PERSONAL_PHONE_NUMBER}
+```

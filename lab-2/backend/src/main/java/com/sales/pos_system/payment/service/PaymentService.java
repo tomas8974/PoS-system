@@ -44,4 +44,13 @@ public interface PaymentService {
      * @return PaymentResponse with payment details
      */
     PaymentResponse getPaymentById(UUID paymentId);
+
+    /**
+     * Records a cash payment for an order.
+     *
+     * @param orderId the order ID
+     * @param request contains the cash amount in cents
+     * @return PaymentResponse with payment details
+     */
+    PaymentResponse recordCashPayment(UUID orderId, CashPaymentRequest request);
 }

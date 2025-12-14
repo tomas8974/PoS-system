@@ -4,7 +4,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: cps-backend
-    network_mode: host
+    ports:
+      - "8080:8080"
     environment:
       - DB_HOST=${DB_HOST}
       - DB_PORT=${DB_PORT}
@@ -14,6 +15,10 @@ services:
       - STRIPE_API_KEY=${STRIPE_API_KEY}
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
       - JWT_SECRET=${JWT_SECRET}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+      - PERSONAL_PHONE_NUMBER=${PERSONAL_PHONE_NUMBER}
       - LOGGING_LEVEL_ROOT=INFO
       - LOGGING_LEVEL_COM_SALES_POS_SYSTEM=DEBUG
       - LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB=INFO
@@ -33,7 +38,8 @@ services:
       args:
         - VITE_STRIPE_PUBLIC_KEY=${VITE_STRIPE_PUBLIC_KEY}
     container_name: cps-frontend
-    network_mode: host
+    ports:
+      - "3000:3000"
     environment:
       - VITE_STRIPE_PUBLIC_KEY=${VITE_STRIPE_PUBLIC_KEY}
       - VITE_API_URL=${VITE_API_URL:-http://localhost:8080/api}

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Typography,
   Box,
@@ -20,24 +20,43 @@ import {
   Alert,
   Chip,
   Divider,
+  CircularProgress,
 } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import EditIcon from "@mui/icons-material/Edit";
-import AddCircleIcon from "@mui/icons-material/AddCircle";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AdminLayout from "../../components/layout/AdminLayout";
+import { useAuth } from "../../context/AuthContext";
+import {
+  fetchProducts,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+  fetchServices,
+  createService,
+  updateService,
+  deleteService,
+} from "../../api/catalogApi";
 
 export default function CatalogueManagement() {
+  const { user } = useAuth();
   const [productSearch, setProductSearch] = useState("");
   const [serviceSearch, setServiceSearch] = useState("");
+
+  // Data states
+  const [productData, setProductData] = useState([]);
+  const [serviceData, setServiceData] = useState([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [loadingServices, setLoadingServices] = useState(true);
+  const [error, setError] = useState(null);
 
   // Product modal states
   const [productViewOpen, setProductViewOpen] = useState(false);
   const [productEditOpen, setProductEditOpen] = useState(false);
   const [productAddOpen, setProductAddOpen] = useState(false);
   const [productDeleteOpen, setProductDeleteOpen] = useState(false);
-  const [variationAddOpen, setVariationAddOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [savingProduct, setSavingProduct] = useState(false);
 
   // Service modal states
   const [serviceViewOpen, setServiceViewOpen] = useState(false);
@@ -45,6 +64,7 @@ export default function CatalogueManagement() {
   const [serviceAddOpen, setServiceAddOpen] = useState(false);
   const [serviceDeleteOpen, setServiceDeleteOpen] = useState(false);
   const [selectedService, setSelectedService] = useState(null);
+  const [savingService, setSavingService] = useState(false);
 
   // Snackbar
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
@@ -57,12 +77,6 @@ export default function CatalogueManagement() {
     price: "",
   });
 
-  // Variation form
-  const [variationForm, setVariationForm] = useState({
-    name: "",
-    priceModifier: "",
-  });
-
   // Service form
   const [serviceForm, setServiceForm] = useState({
     name: "",
@@ -71,73 +85,60 @@ export default function CatalogueManagement() {
     price: "",
   });
 
-  // ---------- PRODUCT DATA ----------
-  const [productData, setProductData] = useState([
-    {
-      id: "prod-001",
-      name: "Hair Gel",
-      sku: "GEL-STR-001",
-      description: "Strong hold hair gel with matte finish.",
-      price: "$12.99",
-      variations: [{ name: "Small", priceModifier: "-$2" }, { name: "Large", priceModifier: "+$3" }],
-    },
-    {
-      id: "prod-002",
-      name: "Shampoo",
-      sku: "SHP-ORG-002",
-      description: "Organic shampoo for daily use.",
-      price: "$9.99",
-      variations: [{ name: "200ml" }, { name: "400ml", priceModifier: "+$4" }, { name: "1L", priceModifier: "+$10" }],
-    },
-    {
-      id: "prod-003",
-      name: "Conditioner",
-      sku: "CON-HYD-003",
-      description: "Hydrating conditioner for all hair types.",
-      price: "$10.49",
-      variations: [{ name: "Standard" }],
-    },
-    ...Array.from({ length: 17 }, (_, i) => ({
-      id: `prod-${(i + 4).toString().padStart(3, "0")}`,
-      name: `Test Product ${i + 4}`,
-      sku: `TST-${Math.random().toString(36).substring(2, 5).toUpperCase()}-${i + 4}`,
-      description: `Sample description for product ${i + 4}.`,
-      price: `$${(8 + i * 0.75).toFixed(2)}`,
-      variations: Array.from({ length: (i % 4) + 1 }, (_, j) => ({ name: `Variant ${j + 1}` })),
-    })),
-  ]);
+  // Map backend product to frontend format
+  const mapProduct = (prod) => ({
+    id: prod.id,
+    name: prod.name,
+    sku: prod.sku || "",
+    description: prod.description || "",
+    price: `$${((prod.basePrice || 0) / 100).toFixed(2)}`,
+    basePriceCents: prod.basePrice || 0,
+    variations: prod.variations || [],
+  });
 
-  // ---------- SERVICE DATA ----------
-  const [serviceData, setServiceData] = useState([
-    {
-      id: "serv-001",
-      name: "Haircut",
-      description: "Professional haircut with styling.",
-      duration: 45,
-      price: "$25.00",
-    },
-    {
-      id: "serv-002",
-      name: "Hair Coloring",
-      description: "Full hair coloring service with consultation.",
-      duration: 90,
-      price: "$60.00",
-    },
-    {
-      id: "serv-003",
-      name: "Beard Trim",
-      description: "Quick beard trim and shaping.",
-      duration: 20,
-      price: "$15.00",
-    },
-    ...Array.from({ length: 12 }, (_, i) => ({
-      id: `serv-${(i + 4).toString().padStart(3, "0")}`,
-      name: `Test Service ${i + 4}`,
-      description: `Sample description for service ${i + 4}.`,
-      duration: 20 + i * 5,
-      price: `$${(20 + i * 2.5).toFixed(2)}`,
-    })),
-  ]);
+  // Map backend service to frontend format
+  const mapService = (serv) => ({
+    id: serv.id,
+    name: serv.name,
+    description: serv.description || "",
+    duration: serv.durationMinutes || 0,
+    price: `$${((serv.basePrice || 0) / 100).toFixed(2)}`,
+    basePriceCents: serv.basePrice || 0,
+  });
+
+  // Fetch data on mount
+  useEffect(() => {
+    const loadProducts = async () => {
+      if (!user?.merchantId) return;
+      try {
+        setLoadingProducts(true);
+        const data = await fetchProducts(user.merchantId);
+        setProductData(data.map(mapProduct));
+      } catch (err) {
+        console.error("Failed to fetch products:", err);
+        setError(err.response?.data?.message || "Failed to load products");
+      } finally {
+        setLoadingProducts(false);
+      }
+    };
+
+    const loadServices = async () => {
+      if (!user?.merchantId) return;
+      try {
+        setLoadingServices(true);
+        const data = await fetchServices(user.merchantId);
+        setServiceData(data.map(mapService));
+      } catch (err) {
+        console.error("Failed to fetch services:", err);
+        setError(err.response?.data?.message || "Failed to load services");
+      } finally {
+        setLoadingServices(false);
+      }
+    };
+
+    loadProducts();
+    loadServices();
+  }, [user?.merchantId]);
 
   // ---------- PRODUCT HANDLERS ----------
   const handleProductView = (product) => {
@@ -151,7 +152,7 @@ export default function CatalogueManagement() {
       name: product.name,
       sku: product.sku,
       description: product.description,
-      price: product.price.replace("$", ""),
+      price: (product.basePriceCents / 100).toFixed(2),
     });
     setProductEditOpen(true);
   };
@@ -166,68 +167,69 @@ export default function CatalogueManagement() {
     setProductDeleteOpen(true);
   };
 
-  const handleAddVariation = (product) => {
-    setSelectedProduct(product);
-    setVariationForm({ name: "", priceModifier: "" });
-    setVariationAddOpen(true);
-  };
-
   const handleProductFormChange = (e) => {
     const { name, value } = e.target;
     setProductForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleVariationFormChange = (e) => {
-    const { name, value } = e.target;
-    setVariationForm((prev) => ({ ...prev, [name]: value }));
+  const handleSaveProductAdd = async () => {
+    if (!user?.merchantId) return;
+    setSavingProduct(true);
+    try {
+      const productData = {
+        name: productForm.name,
+        sku: productForm.sku,
+        description: productForm.description,
+        basePrice: Math.round(parseFloat(productForm.price) * 100),
+      };
+      const newProduct = await createProduct(user.merchantId, productData);
+      setProductData((prev) => [mapProduct(newProduct), ...prev]);
+      setProductAddOpen(false);
+      setSnackbar({ open: true, message: "Product added successfully!", severity: "success" });
+    } catch (err) {
+      console.error("Failed to create product:", err);
+      setSnackbar({ open: true, message: err.response?.data?.message || "Failed to add product", severity: "error" });
+    } finally {
+      setSavingProduct(false);
+    }
   };
 
-  const handleSaveProductAdd = () => {
-    const newProduct = {
-      id: `prod-${String(productData.length + 1).padStart(3, "0")}`,
-      name: productForm.name,
-      sku: productForm.sku,
-      description: productForm.description,
-      price: `$${productForm.price}`,
-      variations: [],
-    };
-    setProductData((prev) => [newProduct, ...prev]);
-    setProductAddOpen(false);
-    setSnackbar({ open: true, message: "Product added successfully!", severity: "success" });
+  const handleSaveProductEdit = async () => {
+    if (!selectedProduct) return;
+    setSavingProduct(true);
+    try {
+      const productData = {
+        name: productForm.name,
+        sku: productForm.sku,
+        description: productForm.description,
+        basePrice: Math.round(parseFloat(productForm.price) * 100),
+      };
+      const updated = await updateProduct(selectedProduct.id, productData);
+      setProductData((prev) => prev.map((p) => p.id === selectedProduct.id ? mapProduct(updated) : p));
+      setProductEditOpen(false);
+      setSnackbar({ open: true, message: "Product updated successfully!", severity: "success" });
+    } catch (err) {
+      console.error("Failed to update product:", err);
+      setSnackbar({ open: true, message: err.response?.data?.message || "Failed to update product", severity: "error" });
+    } finally {
+      setSavingProduct(false);
+    }
   };
 
-  const handleSaveProductEdit = () => {
-    setProductData((prev) =>
-      prev.map((p) =>
-        p.id === selectedProduct.id
-          ? { ...p, name: productForm.name, sku: productForm.sku, description: productForm.description, price: `$${productForm.price}` }
-          : p
-      )
-    );
-    setProductEditOpen(false);
-    setSnackbar({ open: true, message: "Product updated successfully!", severity: "success" });
-  };
-
-  const handleConfirmProductDelete = () => {
-    setProductData((prev) => prev.filter((p) => p.id !== selectedProduct.id));
-    setProductDeleteOpen(false);
-    setSnackbar({ open: true, message: "Product deleted successfully!", severity: "success" });
-  };
-
-  const handleSaveVariation = () => {
-    const newVariation = {
-      name: variationForm.name,
-      priceModifier: variationForm.priceModifier || undefined,
-    };
-    setProductData((prev) =>
-      prev.map((p) =>
-        p.id === selectedProduct.id
-          ? { ...p, variations: [...p.variations, newVariation] }
-          : p
-      )
-    );
-    setVariationAddOpen(false);
-    setSnackbar({ open: true, message: "Variation added successfully!", severity: "success" });
+  const handleConfirmProductDelete = async () => {
+    if (!selectedProduct) return;
+    setSavingProduct(true);
+    try {
+      await deleteProduct(selectedProduct.id);
+      setProductData((prev) => prev.filter((p) => p.id !== selectedProduct.id));
+      setProductDeleteOpen(false);
+      setSnackbar({ open: true, message: "Product deleted successfully!", severity: "success" });
+    } catch (err) {
+      console.error("Failed to delete product:", err);
+      setSnackbar({ open: true, message: err.response?.data?.message || "Failed to delete product", severity: "error" });
+    } finally {
+      setSavingProduct(false);
+    }
   };
 
   // ---------- SERVICE HANDLERS ----------
@@ -242,7 +244,7 @@ export default function CatalogueManagement() {
       name: service.name,
       description: service.description,
       duration: String(service.duration),
-      price: service.price.replace("$", ""),
+      price: (service.basePriceCents / 100).toFixed(2),
     });
     setServiceEditOpen(true);
   };
@@ -262,84 +264,119 @@ export default function CatalogueManagement() {
     setServiceForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSaveServiceAdd = () => {
-    const newService = {
-      id: `serv-${String(serviceData.length + 1).padStart(3, "0")}`,
-      name: serviceForm.name,
-      description: serviceForm.description,
-      duration: parseInt(serviceForm.duration, 10),
-      price: `$${serviceForm.price}`,
-    };
-    setServiceData((prev) => [newService, ...prev]);
-    setServiceAddOpen(false);
-    setSnackbar({ open: true, message: "Service added successfully!", severity: "success" });
+  const handleSaveServiceAdd = async () => {
+    if (!user?.merchantId) return;
+    setSavingService(true);
+    try {
+      const serviceData = {
+        merchantId: user.merchantId,
+        name: serviceForm.name,
+        description: serviceForm.description,
+        durationMinutes: parseInt(serviceForm.duration, 10),
+        basePrice: Math.round(parseFloat(serviceForm.price) * 100),
+      };
+      const newService = await createService(serviceData);
+      setServiceData((prev) => [mapService(newService), ...prev]);
+      setServiceAddOpen(false);
+      setSnackbar({ open: true, message: "Service added successfully!", severity: "success" });
+    } catch (err) {
+      console.error("Failed to create service:", err);
+      setSnackbar({ open: true, message: err.response?.data?.message || "Failed to add service", severity: "error" });
+    } finally {
+      setSavingService(false);
+    }
   };
 
-  const handleSaveServiceEdit = () => {
-    setServiceData((prev) =>
-      prev.map((s) =>
-        s.id === selectedService.id
-          ? { ...s, name: serviceForm.name, description: serviceForm.description, duration: parseInt(serviceForm.duration, 10), price: `$${serviceForm.price}` }
-          : s
-      )
-    );
-    setServiceEditOpen(false);
-    setSnackbar({ open: true, message: "Service updated successfully!", severity: "success" });
+  const handleSaveServiceEdit = async () => {
+    if (!selectedService) return;
+    setSavingService(true);
+    try {
+      const serviceData = {
+        name: serviceForm.name,
+        description: serviceForm.description,
+        durationMinutes: parseInt(serviceForm.duration, 10),
+        basePrice: Math.round(parseFloat(serviceForm.price) * 100),
+      };
+      const updated = await updateService(selectedService.id, serviceData);
+      setServiceData((prev) => prev.map((s) => s.id === selectedService.id ? mapService(updated) : s));
+      setServiceEditOpen(false);
+      setSnackbar({ open: true, message: "Service updated successfully!", severity: "success" });
+    } catch (err) {
+      console.error("Failed to update service:", err);
+      setSnackbar({ open: true, message: err.response?.data?.message || "Failed to update service", severity: "error" });
+    } finally {
+      setSavingService(false);
+    }
   };
 
-  const handleConfirmServiceDelete = () => {
-    setServiceData((prev) => prev.filter((s) => s.id !== selectedService.id));
-    setServiceDeleteOpen(false);
-    setSnackbar({ open: true, message: "Service deleted successfully!", severity: "success" });
+  const handleConfirmServiceDelete = async () => {
+    if (!selectedService) return;
+    setSavingService(true);
+    try {
+      await deleteService(selectedService.id);
+      setServiceData((prev) => prev.filter((s) => s.id !== selectedService.id));
+      setServiceDeleteOpen(false);
+      setSnackbar({ open: true, message: "Service deleted successfully!", severity: "success" });
+    } catch (err) {
+      console.error("Failed to delete service:", err);
+      setSnackbar({ open: true, message: err.response?.data?.message || "Failed to delete service", severity: "error" });
+    } finally {
+      setSavingService(false);
+    }
   };
 
   // ---------- FILTERS ----------
   const filteredProducts = productData.filter(
     (item) =>
-      item.id.toLowerCase().includes(productSearch.toLowerCase()) ||
-      item.name.toLowerCase().includes(productSearch.toLowerCase()) ||
-      item.sku.toLowerCase().includes(productSearch.toLowerCase()) ||
-      item.description.toLowerCase().includes(productSearch.toLowerCase())
+      (item.id?.toString() || "").toLowerCase().includes(productSearch.toLowerCase()) ||
+      (item.name || "").toLowerCase().includes(productSearch.toLowerCase()) ||
+      (item.sku || "").toLowerCase().includes(productSearch.toLowerCase()) ||
+      (item.description || "").toLowerCase().includes(productSearch.toLowerCase())
   );
 
   const filteredServices = serviceData.filter(
     (item) =>
-      item.id.toLowerCase().includes(serviceSearch.toLowerCase()) ||
-      item.name.toLowerCase().includes(serviceSearch.toLowerCase()) ||
-      item.description.toLowerCase().includes(serviceSearch.toLowerCase())
+      (item.id?.toString() || "").toLowerCase().includes(serviceSearch.toLowerCase()) ||
+      (item.name || "").toLowerCase().includes(serviceSearch.toLowerCase()) ||
+      (item.description || "").toLowerCase().includes(serviceSearch.toLowerCase())
   );
 
   return (
     <AdminLayout>
       {/* ---------- PRODUCTS TABLE ---------- */}
       <Box sx={{ mb: 6 }}>
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
-            <Typography variant="h5" sx={{ fontWeight: "bold" }}>
-              Products
-            </Typography>
-            <Button
-              variant="contained"
-              onClick={handleProductAdd}
-              sx={{ backgroundColor: "#424242", "&:hover": { backgroundColor: "#333333" }, textTransform: "none", fontWeight: 600 }}
-            >
-              Add Product
-            </Button>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
+          <Typography variant="h5" sx={{ fontWeight: "bold" }}>
+            Products
+          </Typography>
+          <Button
+            variant="contained"
+            onClick={handleProductAdd}
+            sx={{ backgroundColor: "#424242", "&:hover": { backgroundColor: "#333333" }, textTransform: "none", fontWeight: 600 }}
+          >
+            Add Product
+          </Button>
+        </Box>
+
+        <TextField
+          fullWidth
+          placeholder="Search by ID, name, SKU, or description"
+          value={productSearch}
+          onChange={(e) => setProductSearch(e.target.value)}
+          sx={{ mb: 2 }}
+          size="medium"
+        />
+
+        {loadingProducts ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+            <CircularProgress />
           </Box>
-
-          <TextField
-            fullWidth
-            placeholder="Search by ID, name, SKU, or description"
-            value={productSearch}
-            onChange={(e) => setProductSearch(e.target.value)}
-            sx={{ mb: 2 }}
-            size="medium"
-          />
-
+        ) : (
           <TableContainer component={Paper} sx={{ borderRadius: 2, boxShadow: "0 2px 6px rgba(0,0,0,0.08)", maxHeight: 400, overflowY: "auto" }}>
             <Table stickyHeader>
               <TableHead>
                 <TableRow sx={{ bgcolor: "#f5f5f5" }}>
-                  {["Product ID", "Product Name", "SKU", "Description", "Base Price", "Variations", "Actions"].map((head) => (
+                  {["Product ID", "Product Name", "SKU", "Description", "Base Price", "Actions"].map((head) => (
                     <TableCell key={head} sx={{ fontWeight: "bold", color: "text.primary" }}>
                       {head}
                     </TableCell>
@@ -347,18 +384,23 @@ export default function CatalogueManagement() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {filteredProducts.map((prod) => (
-                  <TableRow key={prod.id} hover>
-                    <TableCell>{prod.id}</TableCell>
-                    <TableCell>{prod.name}</TableCell>
-                    <TableCell>{prod.sku}</TableCell>
-                    <TableCell>{prod.description}</TableCell>
-                    <TableCell>{prod.price}</TableCell>
-                    <TableCell>
-                      <Box component="span" sx={{ backgroundColor: "#e3f2fd", color: "#1565c0", borderRadius: "8px", px: 2, py: 0.5, fontWeight: 600 }}>
-                        {prod.variations.length}
-                      </Box>
+                {filteredProducts.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                      <Typography color="text.secondary">No products found</Typography>
                     </TableCell>
+                  </TableRow>
+                ) : filteredProducts.map((prod) => (
+                  <TableRow key={prod.id} hover>
+                    <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
+                      {prod.id?.substring(0, 8)}...
+                    </TableCell>
+                    <TableCell>{prod.name}</TableCell>
+                    <TableCell>{prod.sku || "-"}</TableCell>
+                    <TableCell sx={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {prod.description || "-"}
+                    </TableCell>
+                    <TableCell>{prod.price}</TableCell>
                     <TableCell>
                       <Box sx={{ display: "flex", gap: 1 }}>
                         <IconButton sx={{ color: "#1976d2" }} onClick={() => handleProductView(prod)} title="View Details">
@@ -366,9 +408,6 @@ export default function CatalogueManagement() {
                         </IconButton>
                         <IconButton sx={{ color: "#424242" }} onClick={() => handleProductEdit(prod)} title="Edit">
                           <EditIcon />
-                        </IconButton>
-                        <IconButton sx={{ color: "#2e7d32" }} onClick={() => handleAddVariation(prod)} title="Add Variation">
-                          <AddCircleIcon />
                         </IconButton>
                         <IconButton sx={{ color: "#d32f2f" }} onClick={() => handleProductDelete(prod)} title="Delete">
                           <DeleteIcon />
@@ -380,32 +419,38 @@ export default function CatalogueManagement() {
               </TableBody>
             </Table>
           </TableContainer>
+        )}
+      </Box>
+
+      {/* ---------- SERVICES TABLE ---------- */}
+      <Box>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
+          <Typography variant="h5" sx={{ fontWeight: "bold" }}>
+            Services
+          </Typography>
+          <Button
+            variant="contained"
+            onClick={handleServiceAdd}
+            sx={{ backgroundColor: "#424242", "&:hover": { backgroundColor: "#333333" }, textTransform: "none", fontWeight: 600 }}
+          >
+            Add Service
+          </Button>
         </Box>
 
-        {/* ---------- SERVICES TABLE ---------- */}
-        <Box>
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
-            <Typography variant="h5" sx={{ fontWeight: "bold" }}>
-              Services
-            </Typography>
-            <Button
-              variant="contained"
-              onClick={handleServiceAdd}
-              sx={{ backgroundColor: "#424242", "&:hover": { backgroundColor: "#333333" }, textTransform: "none", fontWeight: 600 }}
-            >
-              Add Service
-            </Button>
+        <TextField
+          fullWidth
+          placeholder="Search by ID, name, or description"
+          value={serviceSearch}
+          onChange={(e) => setServiceSearch(e.target.value)}
+          sx={{ mb: 2 }}
+          size="medium"
+        />
+
+        {loadingServices ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+            <CircularProgress />
           </Box>
-
-          <TextField
-            fullWidth
-            placeholder="Search by ID, name, or description"
-            value={serviceSearch}
-            onChange={(e) => setServiceSearch(e.target.value)}
-            sx={{ mb: 2 }}
-            size="medium"
-          />
-
+        ) : (
           <TableContainer component={Paper} sx={{ borderRadius: 2, boxShadow: "0 2px 6px rgba(0,0,0,0.08)", maxHeight: 400, overflowY: "auto" }}>
             <Table stickyHeader>
               <TableHead>
@@ -418,11 +463,21 @@ export default function CatalogueManagement() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {filteredServices.map((serv) => (
+                {filteredServices.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                      <Typography color="text.secondary">No services found</Typography>
+                    </TableCell>
+                  </TableRow>
+                ) : filteredServices.map((serv) => (
                   <TableRow key={serv.id} hover>
-                    <TableCell>{serv.id}</TableCell>
+                    <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
+                      {serv.id?.substring(0, 8)}...
+                    </TableCell>
                     <TableCell>{serv.name}</TableCell>
-                    <TableCell>{serv.description}</TableCell>
+                    <TableCell sx={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {serv.description || "-"}
+                    </TableCell>
                     <TableCell>{serv.duration}</TableCell>
                     <TableCell>{serv.price}</TableCell>
                     <TableCell>
@@ -443,7 +498,8 @@ export default function CatalogueManagement() {
               </TableBody>
             </Table>
           </TableContainer>
-        </Box>
+        )}
+      </Box>
 
       {/* ========== PRODUCT DIALOGS ========== */}
 
@@ -455,16 +511,9 @@ export default function CatalogueManagement() {
             <Box sx={{ mt: 2 }}>
               <Typography variant="body1" sx={{ mb: 1 }}><strong>ID:</strong> {selectedProduct.id}</Typography>
               <Typography variant="body1" sx={{ mb: 1 }}><strong>Name:</strong> {selectedProduct.name}</Typography>
-              <Typography variant="body1" sx={{ mb: 1 }}><strong>SKU:</strong> {selectedProduct.sku}</Typography>
-              <Typography variant="body1" sx={{ mb: 1 }}><strong>Description:</strong> {selectedProduct.description}</Typography>
+              <Typography variant="body1" sx={{ mb: 1 }}><strong>SKU:</strong> {selectedProduct.sku || "-"}</Typography>
+              <Typography variant="body1" sx={{ mb: 1 }}><strong>Description:</strong> {selectedProduct.description || "-"}</Typography>
               <Typography variant="body1" sx={{ mb: 1 }}><strong>Base Price:</strong> {selectedProduct.price}</Typography>
-              <Divider sx={{ my: 2 }} />
-              <Typography variant="subtitle1" sx={{ fontWeight: "bold", mb: 1 }}>Variations ({selectedProduct.variations.length})</Typography>
-              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-                {selectedProduct.variations.map((v, idx) => (
-                  <Chip key={idx} label={`${v.name}${v.priceModifier ? ` (${v.priceModifier})` : ""}`} variant="outlined" />
-                ))}
-              </Box>
             </Box>
           )}
         </DialogContent>
@@ -479,15 +528,15 @@ export default function CatalogueManagement() {
         <DialogContent>
           <Box sx={{ mt: 2, display: "flex", flexDirection: "column", gap: 2 }}>
             <TextField label="Product Name" name="name" value={productForm.name} onChange={handleProductFormChange} fullWidth required />
-            <TextField label="SKU" name="sku" value={productForm.sku} onChange={handleProductFormChange} fullWidth required />
+            <TextField label="SKU" name="sku" value={productForm.sku} onChange={handleProductFormChange} fullWidth />
             <TextField label="Description" name="description" value={productForm.description} onChange={handleProductFormChange} fullWidth multiline rows={2} />
-            <TextField label="Base Price" name="price" value={productForm.price} onChange={handleProductFormChange} fullWidth required placeholder="e.g., 12.99" />
+            <TextField label="Base Price ($)" name="price" value={productForm.price} onChange={handleProductFormChange} fullWidth required placeholder="e.g., 12.99" />
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setProductAddOpen(false)}>Cancel</Button>
-          <Button onClick={handleSaveProductAdd} variant="contained" disabled={!productForm.name || !productForm.sku || !productForm.price}>
-            Add Product
+          <Button onClick={() => setProductAddOpen(false)} disabled={savingProduct}>Cancel</Button>
+          <Button onClick={handleSaveProductAdd} variant="contained" disabled={!productForm.name || !productForm.price || savingProduct}>
+            {savingProduct ? "Adding..." : "Add Product"}
           </Button>
         </DialogActions>
       </Dialog>
@@ -498,15 +547,15 @@ export default function CatalogueManagement() {
         <DialogContent>
           <Box sx={{ mt: 2, display: "flex", flexDirection: "column", gap: 2 }}>
             <TextField label="Product Name" name="name" value={productForm.name} onChange={handleProductFormChange} fullWidth required />
-            <TextField label="SKU" name="sku" value={productForm.sku} onChange={handleProductFormChange} fullWidth required />
+            <TextField label="SKU" name="sku" value={productForm.sku} onChange={handleProductFormChange} fullWidth />
             <TextField label="Description" name="description" value={productForm.description} onChange={handleProductFormChange} fullWidth multiline rows={2} />
-            <TextField label="Base Price" name="price" value={productForm.price} onChange={handleProductFormChange} fullWidth required placeholder="e.g., 12.99" />
+            <TextField label="Base Price ($)" name="price" value={productForm.price} onChange={handleProductFormChange} fullWidth required placeholder="e.g., 12.99" />
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setProductEditOpen(false)}>Cancel</Button>
-          <Button onClick={handleSaveProductEdit} variant="contained" disabled={!productForm.name || !productForm.sku || !productForm.price}>
-            Save Changes
+          <Button onClick={() => setProductEditOpen(false)} disabled={savingProduct}>Cancel</Button>
+          <Button onClick={handleSaveProductEdit} variant="contained" disabled={!productForm.name || !productForm.price || savingProduct}>
+            {savingProduct ? "Saving..." : "Save Changes"}
           </Button>
         </DialogActions>
       </Dialog>
@@ -518,24 +567,9 @@ export default function CatalogueManagement() {
           <Typography>Are you sure you want to delete "{selectedProduct?.name}"? This action cannot be undone.</Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setProductDeleteOpen(false)}>Cancel</Button>
-          <Button onClick={handleConfirmProductDelete} color="error" variant="contained">Delete</Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Add Variation Dialog */}
-      <Dialog open={variationAddOpen} onClose={() => setVariationAddOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Add Variation to "{selectedProduct?.name}"</DialogTitle>
-        <DialogContent>
-          <Box sx={{ mt: 2, display: "flex", flexDirection: "column", gap: 2 }}>
-            <TextField label="Variation Name" name="name" value={variationForm.name} onChange={handleVariationFormChange} fullWidth required placeholder="e.g., Large, Red, 500ml" />
-            <TextField label="Price Modifier (optional)" name="priceModifier" value={variationForm.priceModifier} onChange={handleVariationFormChange} fullWidth placeholder="e.g., +$5 or -$2" />
-          </Box>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setVariationAddOpen(false)}>Cancel</Button>
-          <Button onClick={handleSaveVariation} variant="contained" disabled={!variationForm.name}>
-            Add Variation
+          <Button onClick={() => setProductDeleteOpen(false)} disabled={savingProduct}>Cancel</Button>
+          <Button onClick={handleConfirmProductDelete} color="error" variant="contained" disabled={savingProduct}>
+            {savingProduct ? "Deleting..." : "Delete"}
           </Button>
         </DialogActions>
       </Dialog>
@@ -550,7 +584,7 @@ export default function CatalogueManagement() {
             <Box sx={{ mt: 2 }}>
               <Typography variant="body1" sx={{ mb: 1 }}><strong>ID:</strong> {selectedService.id}</Typography>
               <Typography variant="body1" sx={{ mb: 1 }}><strong>Name:</strong> {selectedService.name}</Typography>
-              <Typography variant="body1" sx={{ mb: 1 }}><strong>Description:</strong> {selectedService.description}</Typography>
+              <Typography variant="body1" sx={{ mb: 1 }}><strong>Description:</strong> {selectedService.description || "-"}</Typography>
               <Typography variant="body1" sx={{ mb: 1 }}><strong>Duration:</strong> {selectedService.duration} minutes</Typography>
               <Typography variant="body1" sx={{ mb: 1 }}><strong>Price:</strong> {selectedService.price}</Typography>
             </Box>
@@ -569,13 +603,13 @@ export default function CatalogueManagement() {
             <TextField label="Service Name" name="name" value={serviceForm.name} onChange={handleServiceFormChange} fullWidth required />
             <TextField label="Description" name="description" value={serviceForm.description} onChange={handleServiceFormChange} fullWidth multiline rows={2} />
             <TextField label="Duration (minutes)" name="duration" type="number" value={serviceForm.duration} onChange={handleServiceFormChange} fullWidth required />
-            <TextField label="Price" name="price" value={serviceForm.price} onChange={handleServiceFormChange} fullWidth required placeholder="e.g., 25.00" />
+            <TextField label="Price ($)" name="price" value={serviceForm.price} onChange={handleServiceFormChange} fullWidth required placeholder="e.g., 25.00" />
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setServiceAddOpen(false)}>Cancel</Button>
-          <Button onClick={handleSaveServiceAdd} variant="contained" disabled={!serviceForm.name || !serviceForm.duration || !serviceForm.price}>
-            Add Service
+          <Button onClick={() => setServiceAddOpen(false)} disabled={savingService}>Cancel</Button>
+          <Button onClick={handleSaveServiceAdd} variant="contained" disabled={!serviceForm.name || !serviceForm.duration || !serviceForm.price || savingService}>
+            {savingService ? "Adding..." : "Add Service"}
           </Button>
         </DialogActions>
       </Dialog>
@@ -588,13 +622,13 @@ export default function CatalogueManagement() {
             <TextField label="Service Name" name="name" value={serviceForm.name} onChange={handleServiceFormChange} fullWidth required />
             <TextField label="Description" name="description" value={serviceForm.description} onChange={handleServiceFormChange} fullWidth multiline rows={2} />
             <TextField label="Duration (minutes)" name="duration" type="number" value={serviceForm.duration} onChange={handleServiceFormChange} fullWidth required />
-            <TextField label="Price" name="price" value={serviceForm.price} onChange={handleServiceFormChange} fullWidth required placeholder="e.g., 25.00" />
+            <TextField label="Price ($)" name="price" value={serviceForm.price} onChange={handleServiceFormChange} fullWidth required placeholder="e.g., 25.00" />
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setServiceEditOpen(false)}>Cancel</Button>
-          <Button onClick={handleSaveServiceEdit} variant="contained" disabled={!serviceForm.name || !serviceForm.duration || !serviceForm.price}>
-            Save Changes
+          <Button onClick={() => setServiceEditOpen(false)} disabled={savingService}>Cancel</Button>
+          <Button onClick={handleSaveServiceEdit} variant="contained" disabled={!serviceForm.name || !serviceForm.duration || !serviceForm.price || savingService}>
+            {savingService ? "Saving..." : "Save Changes"}
           </Button>
         </DialogActions>
       </Dialog>
@@ -606,8 +640,10 @@ export default function CatalogueManagement() {
           <Typography>Are you sure you want to delete "{selectedService?.name}"? This action cannot be undone.</Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setServiceDeleteOpen(false)}>Cancel</Button>
-          <Button onClick={handleConfirmServiceDelete} color="error" variant="contained">Delete</Button>
+          <Button onClick={() => setServiceDeleteOpen(false)} disabled={savingService}>Cancel</Button>
+          <Button onClick={handleConfirmServiceDelete} color="error" variant="contained" disabled={savingService}>
+            {savingService ? "Deleting..." : "Delete"}
+          </Button>
         </DialogActions>
       </Dialog>
 
