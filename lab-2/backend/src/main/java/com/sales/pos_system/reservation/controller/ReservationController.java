@@ -33,7 +33,7 @@ public class ReservationController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("isAuthenticated()")
+    //@PreAuthorize("isAuthenticated()")
     public ResponseEntity<ReservationResponse> getReservationById(@PathVariable UUID id) {
         return ResponseEntity.ok(mapToResponse(reservationService.getReservationById(id)));
     }
@@ -94,6 +94,12 @@ public class ReservationController {
     private ReservationResponse mapToResponse(Reservation reservation) {
         return ReservationResponse.builder()
             .id(reservation.getId())
+            .merchantId(reservation.getMerchant().getId())
+            .serviceId(reservation.getService().getId())
+            .serviceName(reservation.getService().getName())
+            .employeeId(reservation.getEmployee().getId())
+            .employeeName(reservation.getEmployee().getFullName())
+            .customerContact(reservation.getCustomerContact())
             .status(reservation.getStatus())
             .startTime(reservation.getStartTime())
             .endTime(reservation.getEndTime())

@@ -95,7 +95,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     @Transactional(readOnly = true)
     public Reservation getReservationById(UUID id) {
-        Reservation reservation = reservationRepository.findById(id)
+        Reservation reservation = reservationRepository.findWithDetailsById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Reservation", id));
         return reservation;
     }
