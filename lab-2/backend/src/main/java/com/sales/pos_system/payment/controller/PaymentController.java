@@ -12,16 +12,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
-/**
- * REST Controller for payment operations.
- * Handles card payments via Stripe and gift card payments.
- * 
- * Endpoints:
- * - POST /api/payments/intent - Create Stripe PaymentIntent
- * - POST /api/payments/gift-card/{orderId} - Record gift card payment
- * - POST /api/payments/webhook - Stripe webhook receiver
- * - GET /api/payments/{id} - Retrieve payment details
- */
 @RestController
 @RequestMapping("/api/payments")
 @RequiredArgsConstructor
@@ -30,88 +20,66 @@ public class PaymentController {
 
     private final PaymentService paymentService;
 
-    /**
-     * Creates a Stripe PaymentIntent for card payment processing.
-     * The client receives the intent ID and client secret to complete payment on the frontend.
-     *
-     * @param request contains orderId, amountCents, and payment method
-     * @return PaymentIntentResponse with Stripe intent details
-     */
-    @PostMapping("/intent")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PostMapping("/initiate")
+    @PreAuthorize("hasAnyRole('OWNER')")
     public ResponseEntity<PaymentIntentResponse> createPaymentIntent(
-            @Valid @RequestBody PaymentIntentRequest request) {
-        log.info("Creating payment intent for order: {}", request.getOrderId());
+            @Valid 
+            @RequestBody 
+            PaymentIntentRequest request) {
+
+        log.info("POST /api/payments/initiate - Creating payment intent for order: {}, amount: {} cents, method: {}", 
+                request.getOrderId(), request.getAmountCents(), request.getMethod());
+
         PaymentIntentResponse response = paymentService.createPaymentIntent(request);
+        log.info("Payment intent created successfully for order: {}, intentId: {}", 
+                request.getOrderId(), response.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    /**
-     * Records a gift card payment for an order.
-     * The gift card code is validated and the amount is deducted from the card balance.
-     *
-     * @param orderId the order ID
-     * @param request contains gift card code and amount
-     * @return PaymentResponse with payment details
-     */
     @PostMapping("/gift-card/{orderId}")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('OWNER')")
     public ResponseEntity<PaymentResponse> recordGiftCardPayment(
             @PathVariable UUID orderId,
-            @Valid @RequestBody GiftCardPaymentRequest request) {
-        log.info("Recording gift card payment for order: {}", orderId);
+            @Valid 
+            @RequestBody GiftCardPaymentRequest request) {
+
+        log.info("POST /api/payments/gift-card/{} - Recording gift card payment, amount: {} cents", 
+                orderId, request.getAmountCents());
         PaymentResponse response = paymentService.recordGiftCardPayment(orderId, request);
+        log.info("Gift card payment recorded for order: {}, paymentId: {}", orderId, response.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    /**
-     * Webhook endpoint for Stripe payment events.
-     * Stripe sends payment_intent.succeeded and payment_intent.payment_failed events here.
-     * This endpoint must be publicly accessible and have a valid HTTPS URL configured in Stripe.
-     * No authentication required - Stripe signature is verified server-side.
-     *
-     * @param payload the Stripe webhook payload
-     * @param signature the Stripe signature header for verification
-     * @return 200 OK response
-     */
     @PostMapping("/webhook")
     public ResponseEntity<Void> handleWebhook(
             @RequestBody String payload,
             @RequestHeader("Stripe-Signature") String signature) {
-        log.info("Received Stripe webhook");
+        log.info("POST /api/payments/webhook - Received Stripe webhook, payload size: {} bytes", 
+                payload != null ? payload.length() : 0);
         paymentService.processWebhook(payload, signature);
+        log.info("Stripe webhook processed successfully");
         return ResponseEntity.ok().build();
     }
 
-    /**
-     * Retrieves payment details by payment ID.
-     *
-     * @param id the payment ID
-     * @return PaymentResponse with payment details
-     */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('OWNER')")
     public ResponseEntity<PaymentResponse> getPaymentById(@PathVariable UUID id) {
-        log.info("Retrieving payment details for payment ID: {}", id);
+        log.info("GET /api/payments/{} - Retrieving payment details", id);
         PaymentResponse response = paymentService.getPaymentById(id);
+        log.debug("Retrieved payment: {}, status: {}, amount: {} cents", 
+                id, response.getStatus(), response.getAmountCents());
         return ResponseEntity.ok(response);
     }
 
-    /**
-     * Records a cash payment for an order.
-     * The cash payment is immediately marked as captured.
-     *
-     * @param orderId the order ID
-     * @param request contains the cash amount in cents
-     * @return PaymentResponse with payment details
-     */
     @PostMapping("/cash/{orderId}")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('OWNER')")
     public ResponseEntity<PaymentResponse> recordCashPayment(
             @PathVariable UUID orderId,
             @Valid @RequestBody CashPaymentRequest request) {
-        log.info("Recording cash payment for order: {}", orderId);
+        log.info("POST /api/payments/cash/{} - Recording cash payment, amount: {} cents", 
+                orderId, request.getAmountCents());
         PaymentResponse response = paymentService.recordCashPayment(orderId, request);
+        log.info("Cash payment recorded for order: {}, paymentId: {}", orderId, response.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

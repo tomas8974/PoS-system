@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Typography,
   Box,
@@ -28,12 +29,14 @@ import {
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
+import PaymentIcon from "@mui/icons-material/Payment";
 import AdminLayout from "../../components/layout/AdminLayout";
 import { useAuth } from "../../context/AuthContext";
 import { fetchOrders, closeOrder, cancelOrder } from "../../api/orderApi";
 
 export default function OrderManagement() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
 
   // Data state
@@ -299,7 +302,12 @@ export default function OrderManagement() {
                 </TableCell>
               </TableRow>
             ) : filteredOrders.map((order) => (
-              <TableRow key={order.id} hover>
+              <TableRow 
+                key={order.id} 
+                hover 
+                onClick={() => navigate(`/admin/order-management/${order.id}`)}
+                sx={{ cursor: "pointer" }}
+              >
                 <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
                   {order.id?.substring(0, 8)}...
                 </TableCell>
@@ -319,10 +327,22 @@ export default function OrderManagement() {
                   />
                 </TableCell>
                 <TableCell>{order.date}</TableCell>
-                <TableCell>
+                <TableCell onClick={(e) => e.stopPropagation()}>
                   <Box sx={{ display: "flex", gap: 1 }}>
-                    <IconButton sx={{ color: "#1976d2" }} onClick={() => handleView(order)} title="View Details">
+                    <IconButton 
+                      sx={{ color: "#1976d2" }} 
+                      onClick={() => navigate(`/admin/order-management/${order.id}`)} 
+                      title="View Details & Pay"
+                    >
                       <VisibilityIcon />
+                    </IconButton>
+                    <IconButton
+                      sx={{ color: "#4caf50" }}
+                      onClick={() => navigate(`/admin/order-management/${order.id}`)}
+                      title="Process Payment"
+                      disabled={order.backendStatus !== "OPEN" || order.paymentStatus === "PAID"}
+                    >
+                      <PaymentIcon />
                     </IconButton>
                     <IconButton
                       sx={{ color: "#2e7d32" }}

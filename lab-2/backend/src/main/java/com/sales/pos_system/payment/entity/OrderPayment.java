@@ -24,7 +24,6 @@ public class OrderPayment extends BaseEntity {
     @Column(name = "payment_method", nullable = false)
     private PaymentMethod paymentMethod;
 
-    // External reference (e.g., Stripe payment intent ID)
     @Column(name = "gateway_ref_id")
     private String gatewayRefId;
 

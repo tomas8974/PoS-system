@@ -6,6 +6,7 @@ import Register from "../pages/auth/Register";
 import Home from "../pages/user/Home";
 import Dashboard from "../pages/employee/Dashboard";
 import OrderManagement from "../pages/admin/OrderManagement";
+import OrderDetails from "../pages/admin/OrderDetails";
 import BusinessManagement from "../pages/admin/BusinessManagement";
 import CatalogueManagement from "../pages/admin/CatalogueManagement";
 import EmployeeManagement from "../pages/admin/EmployeeManagement";
@@ -47,6 +48,7 @@ export default function AppRouter() {
         <Route path="/admin/employee-management" element={<EmployeeManagement />} />
         <Route path="/admin/business-management" element={<BusinessManagement />} />
         <Route path="/admin/order-management" element={<OrderManagement />} />
+        <Route path="/admin/order-management/:orderId" element={<OrderDetails />} />
         <Route path="/admin/catalogue-management" element={<CatalogueManagement />} />
       </Route>
 

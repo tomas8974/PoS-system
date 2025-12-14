@@ -14,7 +14,7 @@ const paymentApi = {
    */
   createPaymentIntent: async (orderId, amountCents, method = 'CARD') => {
     try {
-      const response = await apiClient.post('/payments/intent', {
+      const response = await apiClient.post('/payments/initiate', {
         orderId,
         amountCents,
         method,
@@ -40,6 +40,24 @@ const paymentApi = {
       return response.data;
     } catch (error) {
       console.error('Error recording gift card payment:', error);
+      throw error;
+    }
+  },
+
+  /**
+   * Record a cash payment for an order
+   * @param {string} orderId - Order ID
+   * @param {number} amountCents - Amount in cents
+   * @returns {object} Payment confirmation
+   */
+  recordCashPayment: async (orderId, amountCents) => {
+    try {
+      const response = await apiClient.post(`/payments/cash/${orderId}`, {
+        amountCents,
+      });
+      return response.data;
+    } catch (error) {
+      console.error('Error recording cash payment:', error);
       throw error;
     }
   },

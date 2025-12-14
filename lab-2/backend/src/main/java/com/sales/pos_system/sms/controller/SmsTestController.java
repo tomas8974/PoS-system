@@ -9,10 +9,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-/**
- * Test controller for SMS functionality.
- * Use this to verify Twilio integration is working.
- */
 @RestController
 @RequestMapping("/api/sms")
 @RequiredArgsConstructor
@@ -24,12 +20,6 @@ public class SmsTestController {
     @Value("${twilio.test.phone:}")
     private String testPhoneNumber;
 
-    /**
-     * Send a test SMS to the configured PERSONAL_PHONE_NUMBER.
-     *
-     * Usage: POST /api/sms/test
-     * Or with custom phone: POST /api/sms/test?phone=+1234567890
-     */
     @PostMapping("/test")
     public ResponseEntity<SmsResponse> testSms(
             @RequestParam(required = false) String phone,

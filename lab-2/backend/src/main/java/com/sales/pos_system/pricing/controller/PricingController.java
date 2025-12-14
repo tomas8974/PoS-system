@@ -6,6 +6,7 @@ import com.sales.pos_system.pricing.entity.*;
 import com.sales.pos_system.pricing.service.PricingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/pricing")
 @RequiredArgsConstructor
@@ -24,7 +26,11 @@ public class PricingController {
     public ResponseEntity<PricingResponse> computeTotals(
             @RequestParam UUID merchantId,
             @Valid @RequestBody List<OrderLine> items) {
-        return ResponseEntity.ok(pricingService.computeTotals(merchantId, items));
+        log.info("POST /api/pricing/compute - Computing totals for merchant: {} with {} items", 
+                merchantId, items != null ? items.size() : 0);
+        PricingResponse response = pricingService.computeTotals(merchantId, items);
+        log.debug("Computed totals response: {}", response);
+        return ResponseEntity.ok(response);
     }
 
     // Tax Rates
@@ -32,18 +38,26 @@ public class PricingController {
     public ResponseEntity<TaxRateResponse> createTaxRate(
             @RequestParam UUID merchantId,
             @Valid @RequestBody TaxRateCreateRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-            .body(mapToTaxRateResponse(pricingService.createTaxRate(merchantId, request)));
+        log.info("POST /api/pricing/tax-rates - Creating tax rate for merchant: {}, name: {}", 
+                merchantId, request.getName());
+        TaxRateResponse response = mapToTaxRateResponse(pricingService.createTaxRate(merchantId, request));
+        log.info("Tax rate created successfully with ID: {}", response.getId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping("/tax-rates/{id}")
     public ResponseEntity<TaxRateResponse> getTaxRateById(@PathVariable UUID id) {
-        return ResponseEntity.ok(mapToTaxRateResponse(pricingService.getTaxRateById(id)));
+        log.info("GET /api/pricing/tax-rates/{} - Fetching tax rate", id);
+        TaxRateResponse response = mapToTaxRateResponse(pricingService.getTaxRateById(id));
+        log.debug("Retrieved tax rate: {}", response.getName());
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/tax-rates")
     public ResponseEntity<List<TaxRateResponse>> getActiveTaxRates(@RequestParam UUID merchantId) {
+        log.info("GET /api/pricing/tax-rates - Fetching active tax rates for merchant: {}", merchantId);
         List<TaxRate> taxRates = pricingService.getActiveTaxRates(merchantId);
+        log.debug("Found {} active tax rates", taxRates.size());
         List<TaxRateResponse> taxRateResponses = taxRates.stream()
         .map(this::mapToTaxRateResponse)
         .toList();
@@ -55,13 +69,19 @@ public class PricingController {
     public ResponseEntity<DiscountResponse> createDiscount(
             @RequestParam UUID merchantId,
             @Valid @RequestBody DiscountCreateRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-            .body(mapToDiscountResponse(pricingService.createDiscount(merchantId, request)));
+        log.info("POST /api/pricing/discounts - Creating discount for merchant: {}, code: {}", 
+                merchantId, request.getCode());
+        DiscountResponse response = mapToDiscountResponse(pricingService.createDiscount(merchantId, request));
+        log.info("Discount created successfully with ID: {}", response.getId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping("/discounts/validate")
     public ResponseEntity<DiscountResponse> validateDiscountCode(@RequestParam String code) {
-        return ResponseEntity.ok(mapToDiscountResponse(pricingService.validateDiscountCode(code)));
+        log.info("GET /api/pricing/discounts/validate - Validating discount code: {}", code);
+        DiscountResponse response = mapToDiscountResponse(pricingService.validateDiscountCode(code));
+        log.info("Discount code validated successfully: {}", code);
+        return ResponseEntity.ok(response);
     }
 
     private TaxRateResponse mapToTaxRateResponse(TaxRate tax){
