@@ -1,11 +1,14 @@
 package com.sales.pos_system.inventory.service;
 
 import com.sales.pos_system.audit.service.AuditService;
+import com.sales.pos_system.catalog.repository.ProductRepository;
 import com.sales.pos_system.common.exception.BusinessException;
 import com.sales.pos_system.common.exception.ResourceNotFoundException;
 import com.sales.pos_system.inventory.dto.*;
 import com.sales.pos_system.inventory.entity.StockItem;
 import com.sales.pos_system.inventory.repository.StockItemRepository;
+import com.sales.pos_system.merchant.repository.MerchantRepository;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -22,6 +26,44 @@ public class InventoryServiceImpl implements InventoryService {
 
     private final StockItemRepository stockItemRepository;
     private final AuditService auditService;
+    private final ProductRepository productRepository;
+    private final MerchantRepository merchantRepository;
+
+    // creates stock item with default quantity set to 0
+    @Override
+    public StockItem createStock(UUID productId, UUID merchantId){
+        var product = productRepository.findById(productId).
+            orElseThrow(() -> new ResourceNotFoundException("Product", productId));
+        var merchant = merchantRepository.findById(merchantId).
+            orElseThrow(() -> new  ResourceNotFoundException("Merchant", merchantId));
+
+        // check for existing stock item
+        Optional<StockItem> existing = stockItemRepository.findByProductId(productId);
+        if (existing.isPresent()) {
+            throw new BusinessException("Stock item already exists for this product.");
+        }
+
+        StockItem stockItem = StockItem.builder()
+            .product(product)
+            .merchant(merchant)
+            .quantityOnHand(0)
+            .reservedQuantity(0)
+            .build();
+        
+        StockItem saved = stockItemRepository.save(stockItem);
+
+        // Audit log: stock item created
+        auditService.logAction(
+            null,
+            "inventory.created",
+            "StockItem",
+            saved.getId(),
+            null,
+            buildStockAuditData(saved)
+        );
+
+        return saved;
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -165,6 +207,14 @@ public class InventoryServiceImpl implements InventoryService {
                 dataBefore,
                 buildStockAuditData(saved)
         );
+    }
+
+    @Override
+    public void deleteStockItem(UUID productId){
+        StockItem stockItem = stockItemRepository.findByProductId(productId)
+            .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
+
+        stockItemRepository.delete(stockItem);
     }
 
     private Map<String, Object> buildStockAuditData(StockItem stockItem) {
