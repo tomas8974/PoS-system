@@ -1,8 +1,6 @@
 package com.sales.pos_system.payment.controller;
 
 import com.sales.pos_system.payment.dto.*;
-import com.sales.pos_system.payment.entity.OrderPayment;
-import com.sales.pos_system.payment.entity.Refund;
 import com.sales.pos_system.payment.service.PaymentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -99,25 +97,22 @@ public class PaymentController {
         return ResponseEntity.ok(response);
     }
 
-    private RefundResponse mapToRefundResponse(Refund refund){
-        return RefundResponse.builder()
-            .id(refund.getId())
-            .orderId(refund.getOrder().getId())
-            .paymentId(refund.getOrderPayment().getId())
-            .amountCents(refund.getAmountCents())
-            .reason(refund.getReason())
-            .createdAt(refund.getCreatedAt())
-            .build();
+    /**
+     * Records a cash payment for an order.
+     * The cash payment is immediately marked as captured.
+     *
+     * @param orderId the order ID
+     * @param request contains the cash amount in cents
+     * @return PaymentResponse with payment details
+     */
+    @PostMapping("/cash/{orderId}")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<PaymentResponse> recordCashPayment(
+            @PathVariable UUID orderId,
+            @Valid @RequestBody CashPaymentRequest request) {
+        log.info("Recording cash payment for order: {}", orderId);
+        PaymentResponse response = paymentService.recordCashPayment(orderId, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    private PaymentResponse mapToPaymentResponse(OrderPayment orderPayment){
-        return PaymentResponse.builder()
-            .id(orderPayment.getId())
-            .orderId(orderPayment.getOrder().getId())
-            .paymentMethod(orderPayment.getPaymentMethod())
-            .amountCents(orderPayment.getAmountCents())
-            .status(orderPayment.getStatus())
-            .createdAt(orderPayment.getCreatedAt())
-            .build();
-        }
 }

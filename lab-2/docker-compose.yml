@@ -7,22 +7,29 @@ services:
     ports:
       - "8080:8080"
     environment:
-      - SPRING_PROFILES_ACTIVE=dev
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_DATABASE=${DB_DATABASE}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
       - STRIPE_API_KEY=${STRIPE_API_KEY}
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
       - JWT_SECRET=${JWT_SECRET}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+      - PERSONAL_PHONE_NUMBER=${PERSONAL_PHONE_NUMBER}
       - LOGGING_LEVEL_ROOT=INFO
       - LOGGING_LEVEL_COM_SALES_POS_SYSTEM=DEBUG
       - LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB=INFO
       - LOGGING_LEVEL_ORG_HIBERNATE=WARN
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health || exit 0"]
+      test:
+        ["CMD", "curl", "-f", "http://localhost:8080/actuator/health || exit 0"]
       interval: 30s
       timeout: 10s
       retries: 5
       start_period: 40s
-    networks:
-      - cps-network
 
   frontend:
     build:
@@ -38,9 +45,3 @@ services:
       - VITE_API_URL=${VITE_API_URL:-http://localhost:8080/api}
     depends_on:
       - backend
-    networks:
-      - cps-network
-
-networks:
-  cps-network:
-    driver: bridge

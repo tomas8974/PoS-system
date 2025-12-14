@@ -5,9 +5,11 @@ import com.sales.pos_system.catalog.entity.Product;
 import com.sales.pos_system.catalog.entity.Service;
 import com.sales.pos_system.catalog.repository.ProductRepository;
 import com.sales.pos_system.catalog.repository.ServiceRepository;
+import com.sales.pos_system.common.enums.CatalogItemType;
 import com.sales.pos_system.common.exception.ResourceNotFoundException;
+import com.sales.pos_system.inventory.service.InventoryService;
 import com.sales.pos_system.merchant.entity.Merchant;
-import com.sales.pos_system.merchant.repository.MerchantRepository;
+import com.sales.pos_system.merchant.service.MerchantService;
 import com.sales.pos_system.pricing.entity.TaxRate;
 import com.sales.pos_system.pricing.repository.TaxRateRepository;
 import lombok.RequiredArgsConstructor;
@@ -25,13 +27,13 @@ public class CatalogServiceImpl implements CatalogService {
 
     private final ProductRepository productRepository;
     private final ServiceRepository serviceRepository;
-    private final MerchantRepository merchantRepository;
+    private final MerchantService merchantService;
     private final TaxRateRepository taxRateRepository;
+    private final InventoryService inventoryService;
 
     @Override
     public Product createProduct(UUID merchantId, ProductCreateRequest request) {
-        Merchant merchant = merchantRepository.findById(merchantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
+        Merchant merchant = merchantService.getMerchantById(merchantId);
         TaxRate taxRate = null;
         if(request.getTaxRateId() != null) {
             taxRate = taxRateRepository.findById(request.getTaxRateId())
@@ -48,6 +50,11 @@ public class CatalogServiceImpl implements CatalogService {
                 .build();
 
         var savedProduct = productRepository.save(newProduct);
+        
+        // creates stock for the product, quantity set to 0
+        if (merchant.isInventoryEnabled()){
+            inventoryService.createStock(savedProduct.getId(), merchant.getId());
+        }
 
         return savedProduct;
     }
@@ -82,13 +89,15 @@ public class CatalogServiceImpl implements CatalogService {
     public void deleteProduct(UUID id) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", id));
+        if (merchantService.isInventoryEnabled(product.getMerchant().getId())){
+            inventoryService.deleteStockItem(id);
+        }
         productRepository.delete(product);
     }
 
     @Override
     public Service createService(UUID merchantId, ServiceCreateRequest request) {
-        Merchant merchant = merchantRepository.findById(merchantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
+        Merchant merchant = merchantService.getMerchantById(merchantId);
         TaxRate taxRate = null;
         if(request.getTaxRateId() != null) {
             taxRate = taxRateRepository.findById(request.getTaxRateId())
@@ -150,18 +159,18 @@ public class CatalogServiceImpl implements CatalogService {
         for (UUID id : itemIds) {
             Service service = serviceRepository.findById(id).orElse(null);
             Product product = productRepository.findById(id).orElse(null);
-            String type = "";
+            CatalogItemType type = null;
             String name = "";
             BigDecimal price = BigDecimal.ZERO;
             UUID taxRateId = null;
             if(service != null) {
-                type = "SERVICE";
+                type = CatalogItemType.SERVICE;
                 name = service.getName();
                 price = service.getBasePrice();
                 taxRateId = service.getTaxRate() != null ? service.getTaxRate().getId() : null;
             }
             else if (product != null) {
-                type = "PRODUCT";
+                type = CatalogItemType.PRODUCT;
                 name = product.getName();
                 price = product.getBasePrice();
                 taxRateId = product.getTaxRate() != null ? product.getTaxRate().getId() : null;

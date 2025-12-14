@@ -2,6 +2,8 @@ package com.sales.pos_system.order.repository;
 
 import com.sales.pos_system.common.enums.OrderStatus;
 import com.sales.pos_system.order.entity.Order;
+
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -12,6 +14,13 @@ import java.util.UUID;
 @Repository
 public interface OrderRepository extends JpaRepository<Order, UUID> {
 
+    @EntityGraph(attributePaths = {
+        "lines",
+        "lines.product",
+        "lines.service",
+        "lines.employee",
+        "lines.taxRate"
+    })
     List<Order> findByMerchantId(UUID merchantId);
 
     List<Order> findByMerchantIdAndStatus(UUID merchantId, OrderStatus status);
@@ -19,4 +28,13 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     Optional<Order> findByIdAndMerchantId(UUID id, UUID merchantId);
 
     List<Order> findByCreatedById(UUID userId);
+
+    @EntityGraph(attributePaths = {
+        "lines",
+        "lines.product",
+        "lines.service",
+        "lines.employee",
+        "lines.taxRate"
+    })
+    Optional<Order> findDetailedById(UUID id);
 }

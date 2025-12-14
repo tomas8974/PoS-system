@@ -1,5 +1,7 @@
 package com.sales.pos_system.order.entity;
 
+import java.math.BigDecimal;
+
 import com.sales.pos_system.catalog.entity.Product;
 import com.sales.pos_system.catalog.entity.Service;
 import com.sales.pos_system.common.entity.BaseEntity;

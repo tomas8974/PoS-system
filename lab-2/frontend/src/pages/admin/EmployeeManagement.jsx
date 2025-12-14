@@ -1,10 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
-  AppBar,
-  Toolbar,
   Typography,
   Box,
-  Avatar,
   Button,
   Table,
   TableHead,
@@ -26,17 +23,24 @@ import {
   MenuItem,
   Snackbar,
   Alert,
+  CircularProgress,
 } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
-import { useNavigate } from "react-router-dom";
 import EmployeeTypeChip from "../../components/common/EmployeeTypeChip";
-import { AvatarWithMenu } from "../../components/common/AvatarWithMenu";
+import AdminLayout from "../../components/layout/AdminLayout";
+import { useAuth } from "../../context/AuthContext";
+import { fetchUsersByMerchant, createUser, updateUser, deleteUser } from "../../api/userApi";
 
 export default function EmployeeManagement() {
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
+
+  // Data state
+  const [employeeData, setEmployeeData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   // Modal states
   const [viewDialogOpen, setViewDialogOpen] = useState(false);
@@ -44,6 +48,7 @@ export default function EmployeeManagement() {
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   // Snackbar state
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
@@ -52,29 +57,45 @@ export default function EmployeeManagement() {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
-    role: "Employee",
+    password: "",
+    role: "EMPLOYEE",
     employeeType: "",
     status: "Active",
   });
 
-  const [employeeData, setEmployeeData] = useState(
-    Array.from({ length: 25 }).map((_, i) => ({
-      id: `EMP-${String(i + 1).padStart(3, "0")}`,
-      name: `Test Employee ${i + 1}`,
-      email: `employee${i + 1}@example.com`,
-      role: i % 3 === 0 ? "Manager" : "Employee",
-      employeeType: i % 2 === 0 ? "FOOD_SERVICE" : "BEAUTY_SPA",
-      hireDate: `202${i % 4}-0${(i % 9) + 1}-15`,
-      status: i % 2 === 0 ? "Active" : "Inactive",
-    }))
-  );
+  // Map backend user data to frontend format
+  const mapUserToEmployee = (user) => ({
+    id: user.id,
+    name: user.fullName,
+    email: user.email,
+    role: user.role === "MANAGER" ? "Manager" : "Employee",
+    backendRole: user.role,
+    employeeType: user.employeeType || "",
+    hireDate: user.createdAt ? new Date(user.createdAt).toISOString().split("T")[0] : "N/A",
+    status: user.status === "ACTIVE" ? "Active" : "Inactive",
+    backendStatus: user.status,
+  });
 
-  const navItems = [
-    { label: "Employee", path: "/admin/employee-management" },
-    { label: "Business", path: "/admin/business-management" },
-    { label: "Order", path: "/admin/order-management" },
-    { label: "Catalogue", path: "/admin/catalogue-management" },
-  ];
+  // Fetch employees on mount
+  useEffect(() => {
+    const loadEmployees = async () => {
+      if (!user?.merchantId) return;
+
+      try {
+        setLoading(true);
+        setError(null);
+        const data = await fetchUsersByMerchant(user.merchantId);
+        setEmployeeData(data.map(mapUserToEmployee));
+      } catch (err) {
+        console.error("Failed to fetch employees:", err);
+        setError(err.response?.data?.message || err.message || "Failed to load employees");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadEmployees();
+  }, [user?.merchantId]);
 
   // Handlers
   const handleView = (employee) => {
@@ -87,7 +108,8 @@ export default function EmployeeManagement() {
     setFormData({
       name: employee.name,
       email: employee.email,
-      role: employee.role,
+      password: "",
+      role: employee.backendRole || "EMPLOYEE",
       employeeType: employee.employeeType || "",
       status: employee.status,
     });
@@ -95,7 +117,7 @@ export default function EmployeeManagement() {
   };
 
   const handleAdd = () => {
-    setFormData({ name: "", email: "", role: "Employee", employeeType: "", status: "Active" });
+    setFormData({ name: "", email: "", password: "", role: "EMPLOYEE", employeeType: "", status: "Active" });
     setAddDialogOpen(true);
   };
 
@@ -109,40 +131,112 @@ export default function EmployeeManagement() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSaveAdd = () => {
-    const newId = employeeData.length + 1;
-    const newEmployee = {
-      id: `EMP-${String(newId).padStart(3, "0")}`,
-      ...formData,
-      hireDate: new Date().toISOString().split("T")[0],
-    };
-    setEmployeeData((prev) => [newEmployee, ...prev]);
-    setAddDialogOpen(false);
-    setSnackbar({ open: true, message: "Employee added successfully!", severity: "success" });
+  const handleSaveAdd = async () => {
+    if (!user?.merchantId) return;
+
+    setSaving(true);
+    try {
+      const userData = {
+        merchantId: user.merchantId,
+        fullName: formData.name,
+        email: formData.email,
+        password: formData.password,
+        role: formData.role,
+        employeeType: formData.employeeType || null,
+      };
+      const newUser = await createUser(userData);
+      setEmployeeData((prev) => [mapUserToEmployee(newUser), ...prev]);
+      setAddDialogOpen(false);
+      setSnackbar({ open: true, message: "Employee added successfully!", severity: "success" });
+    } catch (err) {
+      console.error("Failed to create employee:", err);
+      setSnackbar({
+        open: true,
+        message: err.response?.data?.message || "Failed to add employee",
+        severity: "error"
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleSaveEdit = () => {
-    setEmployeeData((prev) =>
-      prev.map((e) =>
-        e.id === selectedEmployee.id ? { ...e, ...formData } : e
-      )
-    );
-    setEditDialogOpen(false);
-    setSnackbar({ open: true, message: "Employee updated successfully!", severity: "success" });
+  const handleSaveEdit = async () => {
+    if (!selectedEmployee) return;
+
+    setSaving(true);
+    try {
+      const userData = {
+        fullName: formData.name,
+        email: formData.email,
+        employeeType: formData.employeeType || null,
+      };
+      const updatedUser = await updateUser(selectedEmployee.id, userData);
+      setEmployeeData((prev) =>
+        prev.map((e) =>
+          e.id === selectedEmployee.id ? mapUserToEmployee(updatedUser) : e
+        )
+      );
+      setEditDialogOpen(false);
+      setSnackbar({ open: true, message: "Employee updated successfully!", severity: "success" });
+    } catch (err) {
+      console.error("Failed to update employee:", err);
+      setSnackbar({
+        open: true,
+        message: err.response?.data?.message || "Failed to update employee",
+        severity: "error"
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleConfirmDelete = () => {
-    setEmployeeData((prev) => prev.filter((e) => e.id !== selectedEmployee.id));
-    setDeleteDialogOpen(false);
-    setSnackbar({ open: true, message: "Employee deleted successfully!", severity: "success" });
+  const handleConfirmDelete = async () => {
+    if (!selectedEmployee) return;
+
+    setSaving(true);
+    try {
+      await deleteUser(selectedEmployee.id);
+      setEmployeeData((prev) => prev.filter((e) => e.id !== selectedEmployee.id));
+      setDeleteDialogOpen(false);
+      setSnackbar({ open: true, message: "Employee deleted successfully!", severity: "success" });
+    } catch (err) {
+      console.error("Failed to delete employee:", err);
+      setSnackbar({
+        open: true,
+        message: err.response?.data?.message || "Failed to delete employee",
+        severity: "error"
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const filteredEmployees = employeeData.filter(
     (emp) =>
-      emp.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      emp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      emp.email.toLowerCase().includes(searchTerm.toLowerCase())
+      (emp.id?.toString() || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (emp.name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (emp.email || "").toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  // Loading state
+  if (loading) {
+    return (
+      <AdminLayout>
+        <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: 400 }}>
+          <CircularProgress />
+        </Box>
+      </AdminLayout>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <AdminLayout>
+        <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>
+      </AdminLayout>
+    );
+  }
 
   const getRoleStyle = () => ({
     display: "inline-block",
@@ -167,49 +261,8 @@ export default function EmployeeManagement() {
   });
 
   return (
-    <Box sx={{ flexGrow: 1, bgcolor: "#fafafa", minHeight: "100vh" }}>
-      {/* Top App Bar */}
-      <AppBar
-        position="static"
-        color="default"
-        elevation={0}
-        sx={{ borderBottom: 1, borderColor: "divider", px: 10 }}
-      >
-        <Toolbar sx={{ display: "flex", justifyContent: "space-between" }}>
-          <Typography
-            variant="h6"
-            sx={{ fontWeight: "bold", cursor: "pointer" }}
-            onClick={() => navigate("/")}
-          >
-            LOGO
-          </Typography>
-
-          <Box sx={{ display: "flex", gap: 4 }}>
-            {navItems.map((item) => (
-              <Typography
-                key={item.label}
-                variant="body1"
-                sx={{
-                  cursor: "pointer",
-                  "&:hover": { color: "primary.main" },
-                  fontWeight: 500,
-                  textDecoration:
-                    window.location.pathname === item.path ? "underline" : "none",
-                }}
-                onClick={() => navigate(item.path)}
-              >
-                {item.label}
-              </Typography>
-            ))}
-          </Box>
-
-          <AvatarWithMenu />
-        </Toolbar>
-      </AppBar>
-
-      {/* Page Content */}
-      <Box sx={{ px: 10, mt: 6 }}>
-        <Box
+    <AdminLayout>
+      <Box
           sx={{
             display: "flex",
             justifyContent: "space-between",
@@ -263,9 +316,17 @@ export default function EmployeeManagement() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {filteredEmployees.map((emp) => (
+              {filteredEmployees.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
+                    <Typography color="text.secondary">No employees found</Typography>
+                  </TableCell>
+                </TableRow>
+              ) : filteredEmployees.map((emp) => (
                 <TableRow key={emp.id} hover>
-                  <TableCell>{emp.id}</TableCell>
+                  <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
+                    {emp.id?.substring(0, 8)}...
+                  </TableCell>
                   <TableCell>{emp.name}</TableCell>
                   <TableCell>{emp.email}</TableCell>
                   <TableCell>
@@ -300,7 +361,6 @@ export default function EmployeeManagement() {
             </TableBody>
           </Table>
         </TableContainer>
-      </Box>
 
       {/* View Dialog */}
       <Dialog open={viewDialogOpen} onClose={() => setViewDialogOpen(false)} maxWidth="sm" fullWidth>
@@ -348,6 +408,15 @@ export default function EmployeeManagement() {
               fullWidth
               required
             />
+            <TextField
+              label="Password"
+              name="password"
+              type="password"
+              value={formData.password}
+              onChange={handleFormChange}
+              fullWidth
+              required
+            />
             <FormControl fullWidth>
               <InputLabel>Role</InputLabel>
               <Select
@@ -356,8 +425,8 @@ export default function EmployeeManagement() {
                 label="Role"
                 onChange={handleFormChange}
               >
-                <MenuItem value="Employee">Employee</MenuItem>
-                <MenuItem value="Manager">Manager</MenuItem>
+                <MenuItem value="EMPLOYEE">Employee</MenuItem>
+                <MenuItem value="MANAGER">Manager</MenuItem>
               </Select>
             </FormControl>
             <FormControl fullWidth>
@@ -383,24 +452,16 @@ export default function EmployeeManagement() {
                 </MenuItem>
               </Select>
             </FormControl>
-            <FormControl fullWidth>
-              <InputLabel>Status</InputLabel>
-              <Select
-                name="status"
-                value={formData.status}
-                label="Status"
-                onChange={handleFormChange}
-              >
-                <MenuItem value="Active">Active</MenuItem>
-                <MenuItem value="Inactive">Inactive</MenuItem>
-              </Select>
-            </FormControl>
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setAddDialogOpen(false)}>Cancel</Button>
-          <Button onClick={handleSaveAdd} variant="contained" disabled={!formData.name || !formData.email}>
-            Add Employee
+          <Button onClick={() => setAddDialogOpen(false)} disabled={saving}>Cancel</Button>
+          <Button
+            onClick={handleSaveAdd}
+            variant="contained"
+            disabled={!formData.name || !formData.email || !formData.password || saving}
+          >
+            {saving ? "Adding..." : "Add Employee"}
           </Button>
         </DialogActions>
       </Dialog>
@@ -428,18 +489,6 @@ export default function EmployeeManagement() {
               required
             />
             <FormControl fullWidth>
-              <InputLabel>Role</InputLabel>
-              <Select
-                name="role"
-                value={formData.role}
-                label="Role"
-                onChange={handleFormChange}
-              >
-                <MenuItem value="Employee">Employee</MenuItem>
-                <MenuItem value="Manager">Manager</MenuItem>
-              </Select>
-            </FormControl>
-            <FormControl fullWidth>
               <InputLabel>Employee Type</InputLabel>
               <Select
                 name="employeeType"
@@ -462,24 +511,16 @@ export default function EmployeeManagement() {
                 </MenuItem>
               </Select>
             </FormControl>
-            <FormControl fullWidth>
-              <InputLabel>Status</InputLabel>
-              <Select
-                name="status"
-                value={formData.status}
-                label="Status"
-                onChange={handleFormChange}
-              >
-                <MenuItem value="Active">Active</MenuItem>
-                <MenuItem value="Inactive">Inactive</MenuItem>
-              </Select>
-            </FormControl>
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setEditDialogOpen(false)}>Cancel</Button>
-          <Button onClick={handleSaveEdit} variant="contained" disabled={!formData.name || !formData.email}>
-            Save Changes
+          <Button onClick={() => setEditDialogOpen(false)} disabled={saving}>Cancel</Button>
+          <Button
+            onClick={handleSaveEdit}
+            variant="contained"
+            disabled={!formData.name || !formData.email || saving}
+          >
+            {saving ? "Saving..." : "Save Changes"}
           </Button>
         </DialogActions>
       </Dialog>
@@ -493,9 +534,9 @@ export default function EmployeeManagement() {
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
-          <Button onClick={handleConfirmDelete} color="error" variant="contained">
-            Delete
+          <Button onClick={() => setDeleteDialogOpen(false)} disabled={saving}>Cancel</Button>
+          <Button onClick={handleConfirmDelete} color="error" variant="contained" disabled={saving}>
+            {saving ? "Deleting..." : "Delete"}
           </Button>
         </DialogActions>
       </Dialog>
@@ -511,6 +552,6 @@ export default function EmployeeManagement() {
           {snackbar.message}
         </Alert>
       </Snackbar>
-    </Box>
+    </AdminLayout>
   );
 }

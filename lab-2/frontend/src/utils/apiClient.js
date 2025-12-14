@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const apiClient = axios.create({
-    baseURL: 'http://localhost:8080/api',
+    baseURL: '/api',
     headers: {
         'Content-Type': 'application/json',
     },
@@ -44,7 +44,7 @@ apiClient.interceptors.response.use(
                     const { refreshToken } = JSON.parse(authData);
                     if (refreshToken) {
                         // Try to refresh the token
-                        const response = await axios.post('/api/auth/refresh', {
+                        const response = await axios.post(`${apiClient.defaults.baseURL}/auth/refresh`, {
                             refreshToken,
                         });
 

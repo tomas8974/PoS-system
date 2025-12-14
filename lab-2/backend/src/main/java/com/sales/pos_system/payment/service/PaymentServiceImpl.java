@@ -1,5 +1,6 @@
 package com.sales.pos_system.payment.service;
 
+import com.sales.pos_system.audit.service.AuditService;
 import com.sales.pos_system.common.enums.PaymentMethod;
 import com.sales.pos_system.common.enums.PaymentStatus;
 import com.sales.pos_system.common.enums.PaymentTransactionStatus;
@@ -38,6 +39,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     private final OrderPaymentRepository paymentRepository;
     private final OrderRepository orderRepository;
+    private final AuditService auditService;
 
     @Value("${stripe.webhook.secret}")
     private String stripeWebhookSecret;
@@ -155,6 +157,64 @@ public class PaymentServiceImpl implements PaymentService {
 
         log.info("Successfully recorded gift card payment of {} cents for order {}", request.getAmountCents(), orderId);
 
+        // Audit log: gift card payment captured
+        auditService.logAction(
+                order.getCreatedBy().getId(),
+                "payment.captured",
+                "OrderPayment",
+                savedPayment.getId(),
+                null,
+                buildPaymentAuditData(savedPayment)
+        );
+
+        return mapToPaymentResponse(savedPayment);
+    }
+
+    /**
+     * Records a cash payment for an order.
+     * Cash payments are immediately recorded as CAPTURED.
+     *
+     * @param orderId the order ID
+     * @param request contains the cash amount in cents
+     * @return PaymentResponse with payment details
+     */
+    @Override
+    public PaymentResponse recordCashPayment(UUID orderId, CashPaymentRequest request) {
+        log.info("Recording cash payment for order: {}, amount: {} cents", orderId, request.getAmountCents());
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> {
+                    log.warn("Order not found for cash payment: {}", orderId);
+                    return new ResourceNotFoundException("Order", orderId);
+                });
+
+        OrderPayment payment = OrderPayment.builder()
+                .order(order)
+                .paymentMethod(PaymentMethod.CASH)
+                .amountCents(request.getAmountCents())
+                .status(PaymentTransactionStatus.CAPTURED)
+                .build();
+
+        log.info("Saving cash payment to database");
+        OrderPayment savedPayment = paymentRepository.save(payment);
+        order.getPayments().add(savedPayment);
+
+        log.info("Updating order payment status");
+        updateOrderPaymentStatus(order);
+        orderRepository.save(order);
+
+        log.info("Successfully recorded cash payment of {} cents for order {}", request.getAmountCents(), orderId);
+
+        // Audit log: cash payment captured
+        auditService.logAction(
+                order.getCreatedBy().getId(),
+                "payment.captured",
+                "OrderPayment",
+                savedPayment.getId(),
+                null,
+                buildPaymentAuditData(savedPayment)
+        );
+
         return mapToPaymentResponse(savedPayment);
     }
 
@@ -247,8 +307,18 @@ public class PaymentServiceImpl implements PaymentService {
             updateOrderPaymentStatus(order);
             orderRepository.save(order);
 
-            log.info("Successfully processed card payment via intent {} for order {}", 
+            log.info("Successfully processed card payment via intent {} for order {}",
                     paymentIntent.getId(), parsedOrderId);
+
+            // Audit log: card payment captured
+            auditService.logAction(
+                    order.getCreatedBy().getId(),
+                    "payment.captured",
+                    "OrderPayment",
+                    savedPayment.getId(),
+                    null,
+                    buildPaymentAuditData(savedPayment)
+            );
 
         } catch (IllegalArgumentException e) {
             log.error("Invalid orderId format in PaymentIntent metadata: {}", orderId, e);
@@ -332,6 +402,19 @@ public class PaymentServiceImpl implements PaymentService {
                 .status(payment.getStatus())
                 .createdAt(payment.getCreatedAt())
                 .build();
+    }
+
+    private Map<String, Object> buildPaymentAuditData(OrderPayment payment) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("paymentId", payment.getId().toString());
+        data.put("orderId", payment.getOrder().getId().toString());
+        data.put("paymentMethod", payment.getPaymentMethod().toString());
+        data.put("amountCents", payment.getAmountCents());
+        data.put("status", payment.getStatus().toString());
+        if (payment.getGatewayRefId() != null) {
+            data.put("gatewayRefId", payment.getGatewayRefId());
+        }
+        return data;
     }
 
     // ======================== CUSTOM EXCEPTIONS MOVED TO COMMON FOLDER ========================

@@ -1,5 +1,6 @@
 package com.sales.pos_system.user.service;
 
+import com.sales.pos_system.audit.service.AuditService;
 import com.sales.pos_system.common.enums.UserStatus;
 import com.sales.pos_system.common.exception.BusinessException;
 import com.sales.pos_system.common.exception.ResourceNotFoundException;
@@ -14,7 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -25,6 +28,7 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final MerchantRepository merchantRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AuditService auditService;
 
     @Override
     public User createUser(UserCreateRequest request) {
@@ -46,6 +50,17 @@ public class UserServiceImpl implements UserService {
                 .build();
 
         var savedUser = userRepository.save(user);
+
+        // Audit log: user created
+        auditService.logAction(
+                null, // No actor for system registration
+                "user.created",
+                "User",
+                savedUser.getId(),
+                null,
+                buildUserAuditData(savedUser)
+        );
+
         return savedUser;
     }
 
@@ -77,6 +92,8 @@ public class UserServiceImpl implements UserService {
         var user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User", id));
 
+        Map<String, Object> dataBefore = buildUserAuditData(user);
+
         if (StringUtils.hasText(request.getFullName())) {
             user.setFullName(request.getFullName());
         }
@@ -93,6 +110,17 @@ public class UserServiceImpl implements UserService {
         }
 
         var updatedUser = userRepository.save(user);
+
+        // Audit log: user updated
+        auditService.logAction(
+                null, // Actor would typically come from security context
+                "user.updated",
+                "User",
+                updatedUser.getId(),
+                dataBefore,
+                buildUserAuditData(updatedUser)
+        );
+
         return updatedUser;
     }
 
@@ -101,7 +129,33 @@ public class UserServiceImpl implements UserService {
         var user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User", id));
 
+        Map<String, Object> dataBefore = buildUserAuditData(user);
+
         user.setStatus(UserStatus.TERMINATED);
-        userRepository.save(user);
+        var savedUser = userRepository.save(user);
+
+        // Audit log: user deleted (soft delete)
+        auditService.logAction(
+                null, // Actor would typically come from security context
+                "user.deleted",
+                "User",
+                savedUser.getId(),
+                dataBefore,
+                buildUserAuditData(savedUser)
+        );
+    }
+
+    private Map<String, Object> buildUserAuditData(User user) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("userId", user.getId().toString());
+        data.put("email", user.getEmail());
+        data.put("fullName", user.getFullName());
+        data.put("role", user.getRole().toString());
+        data.put("status", user.getStatus().toString());
+        if (user.getEmployeeType() != null) {
+            data.put("employeeType", user.getEmployeeType().toString());
+        }
+        data.put("merchantId", user.getMerchant().getId().toString());
+        return data;
     }
 }

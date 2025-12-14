@@ -1,0 +1,17 @@
+# Environment files with secrets
+.env
+.env.local
+.env.*.local
+
+# Claude
+.claude
+CLAUDE.md
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db

@@ -9,24 +9,43 @@ CPS (Centralized Point of Sales) - A POS and Booking Management system for cater
 ## Tech Stack
 
 - **Frontend**: React 19 + Vite 7, Material-UI 7, React Router 7, Redux Toolkit, Zustand, React Hook Form, Axios
-- **Backend**: Spring Boot 3.5.7, Java 21, Maven, PostgreSQL/H2, Spring Security, JWT, Stripe SDK
+- **Backend**: Spring Boot 3.5.7, Java 21, Maven, PostgreSQL (Supabase), Spring Security, JWT, Stripe SDK, Twilio SDK
+- **Database**: Supabase PostgreSQL (Session Pooler)
+- **Migrations**: Supabase CLI
 
 ## Build & Run Commands
+
+### Database Migrations (Supabase CLI)
+```bash
+# Link project (one-time)
+supabase link --project-ref <project-ref>
+
+# Create new migration
+supabase migration new <migration_name>
+
+# Push migrations to database
+supabase db push
+```
+
+### Docker (Production)
+```bash
+docker compose up --build     # Build and start all services
+docker compose down           # Stop services
+docker compose logs -f        # View logs
+```
 
 ### Frontend (from `/frontend`)
 ```bash
 npm run dev      # Start dev server on port 3000
 npm run build    # Production build
 npm run lint     # ESLint check
-npm run preview  # Preview production build
 ```
 
 ### Backend (from `/backend`)
 ```bash
-./mvnw spring-boot:run                    # Start on port 8080 (H2 dev mode)
-./mvnw spring-boot:run -Dspring.profiles.active=prod  # Start with PostgreSQL
-./mvnw clean install                      # Build with tests
-./mvnw test                               # Run tests only
+./mvnw spring-boot:run        # Start on port 8080 (requires .env sourced)
+./mvnw clean install          # Build with tests
+./mvnw test                   # Run tests only
 ```
 
 ## Architecture
@@ -38,6 +57,8 @@ npm run preview  # Preview production build
 - `src/components/layout/` - Navigation and layout
 - `src/routes/AppRouter.jsx` - Route definitions with role-based protection
 - `src/context/AuthContext.jsx` - Authentication state management
+- `src/api/` - API client files (authApi, userApi, catalogApi, orderApi, paymentApi, merchantApi)
+- `src/utils/apiClient.js` - Axios client with JWT interceptors
 
 ### Backend Structure
 Each domain follows: `entity/`, `repository/`, `service/`, `controller/`, `dto/`
@@ -51,15 +72,48 @@ Each domain follows: `entity/`, `repository/`, `service/`, `controller/`, `dto/`
 - `reservation/` - Appointments/bookings for beauty services
 - `inventory/` - StockItem tracking (optional, feature-gated by merchant plan)
 - `audit/` - ActionLog for audit trail
+- `sms/` - Twilio SMS integration (feature-gated by merchant plan)
 - `common/` - BaseEntity, enums, exceptions
-- `config/` - Security, CORS configuration
+- `config/` - Security, CORS, JWT, Stripe, Twilio configuration
 
 ### Database
-- **Development**: H2 in-memory (default profile `dev`), accessible at `/h2-console`
-- **Production**: PostgreSQL (profile `prod`)
+- **Supabase PostgreSQL** via Session Pooler (IPv4 compatible)
+- Migrations managed via Supabase CLI (`supabase/migrations/`)
+- `ddl-auto=validate` - Hibernate validates schema, does not modify
 
 ### API Integration
-Frontend proxies `/api/*` to `http://localhost:8080`. API spec in `/implementation-documents/APIs.yaml`.
+- Frontend uses relative `/api` paths
+- nginx proxies `/api/*` to backend on port 8080
+- Both containers use `network_mode: host`
+
+## Environment Variables
+
+Required in `.env` at project root:
+```bash
+# Database (Supabase Session Pooler)
+DB_HOST=aws-0-region.pooler.supabase.com
+DB_PORT=5432
+DB_DATABASE=postgres
+DB_USER=postgres.<project-ref>
+DB_PASSWORD=<password>
+
+# Stripe
+STRIPE_API_KEY=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+VITE_STRIPE_PUBLIC_KEY=pk_test_...
+
+# Security
+JWT_SECRET=<32+ char secret>
+
+# Twilio SMS
+TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+TWILIO_AUTH_TOKEN=<auth_token>
+TWILIO_PHONE_NUMBER=+1xxxxxxxxxx
+PERSONAL_PHONE_NUMBER=+xxxxxxxxxxx  # For testing SMS
+
+# Frontend
+VITE_API_URL=http://localhost:8080/api
+```
 
 ## Key Design Patterns
 
@@ -68,445 +122,384 @@ Frontend proxies `/api/*` to `http://localhost:8080`. API spec in `/implementati
 - **Two-Phase Inventory**: Reserve on order creation, commit on close, release on cancel
 - **Feature Gating**: Features enabled based on merchant subscription plan
 
-## Documentation
-
-Detailed documentation is available in the `/docs` folder:
-- `BACKEND.md` - Backend architecture, modules, and implementation status
-- `FRONTEND.md` - Frontend architecture, pages, and component patterns
-- `API.md` - API endpoint documentation with request/response examples
-Update the files as frequently as needed.
 ---
 
 ## Current Implementation Status
 
-### What's Working
+### Backend Services - Fully Implemented
+
+| Service | Status | Details |
+|---------|--------|---------|
+| UserServiceImpl | Complete | `createUser()`, `getUserById()`, `getUserByEmail()`, `getUsersByMerchant()`, `updateUser()`, `deleteUser()` (soft delete) |
+| OrderServiceImpl | Complete | Full order lifecycle: `createOrder()`, `addLineToOrder()`, `removeLineFromOrder()`, `updateOrderStatus()`, `closeOrder()`, `cancelOrder()`, inventory integration |
+| PaymentServiceImpl | Complete | Stripe integration: `createPaymentIntent()`, `processWebhook()`, `recordGiftCardPayment()`, idempotent webhook handling |
+| CatalogServiceImpl | Complete | Full CRUD for products/services: `createProduct()`, `updateProduct()`, `deleteProduct()`, `createService()`, `updateService()`, `deleteService()`, `resolveItems()` |
+| MerchantServiceImpl | Complete | `createMerchant()` with owner user creation, `updateMerchant()`, `deleteMerchant()`, `isInventoryEnabled()`, `isSmsEnabled()` |
+| InventoryServiceImpl | 90% Complete | `reserveStock()`, `commitReservation()`, `releaseReservation()`, `restockItem()`, `hasAvailableStock()`. Missing: `updateStock()` |
+| AuditServiceImpl | Basic | `logAction()` creates ActionLog records, `getLogById()` |
+| TwilioSmsServiceImpl | Complete | `sendSms()`, `sendReservationConfirmation()`, `sendReservationCancellation()`, `sendOrderCompletionNotification()`, `sendOrderCancellationNotification()`. Feature-gated by merchant plan (BASIC/PRO) |
+
+### Backend Services - Partially Implemented
+
+| Service | Status | Details |
+|---------|--------|---------|
+| ReservationServiceImpl | Complete | `createReservation()`, `getReservationById()`, `getReservationsByMerchant()`, `getReservationsByEmployee()`, `updateReservationStatus()`, `cancelReservation()`, `generateOrderFromReservation()`, `isEmployeeAvailable()`. Includes SMS notifications and audit logging. |
+| PricingServiceImpl | Not Started | All 7 methods throw `UnsupportedOperationException`: `computeTotals()`, `createTaxRate()`, `getTaxRateById()`, `getActiveTaxRates()`, `createDiscount()`, `validateDiscountCode()`, `applyDiscount()` |
+
+### Security & Authentication - Complete
 
 | Component | Status | Details |
 |-----------|--------|---------|
-| Backend Scaffolding | Complete | All 11 domains have entities, controllers, repositories |
-| Database Entities | Complete | 14 JPA entities mapped, H2/PostgreSQL configured |
-| Authentication Login | Working | `AuthServiceImpl` with BCrypt password encoding |
-| Global Exception Handler | Working | `GlobalExceptionHandler` returns standardized errors |
-| User Service (Read) | Working | `getUserById()`, `getUsersByMerchant()` |
-| Merchant Service (Read) | Working | `getMerchantById()`, `getAllMerchants()`, feature gating |
-| Inventory Service | Mostly Working | 7/8 methods implemented (reserve, commit, release, restock) |
-| Audit Service | Partially Working | `logAction()` creates ActionLog records |
-| Reservation Service (Read) | Working | Queries + `isEmployeeAvailable()` |
-| Frontend Login | Working | SignIn page wired to API |
-| Frontend Routes | Working | Role-based routing with `ProtectedRoute` |
-| Frontend Admin Pages | Working | All 4 admin pages have functional View/Add/Edit/Delete modals |
-| Frontend API Files | Partial | `authApi.js`, `merchantApi.js`, `userApi.js`, `catalogApi.js`, `orderApi.js` |
-| Employee Type System | Working | Backend enum + User entity field + DTOs + Frontend components |
-| Employee Dashboard | Enhanced | Type-specific UI (colors, icons, terminology) for Food Service vs Beauty Spa |
+| JwtTokenProvider | Complete | `generateAccessToken()`, `generateRefreshToken()`, `validateToken()`, claims extraction |
+| JwtAuthenticationFilter | Complete | Extends `OncePerRequestFilter`, extracts Bearer token, sets SecurityContext |
+| SecurityConfig | Complete | CSRF disabled, CORS enabled, stateless sessions, public endpoints configured, JWT filter wired |
+| Role-Based Access | Complete | `@PreAuthorize` annotations on controllers (OWNER, MANAGER, EMPLOYEE roles) |
 
-### What's NOT Working / Scaffolded Only
+**Public Endpoints**: `/api/auth/**`, `/api/payments/webhook`, `/api/merchants/public/**`, `POST /api/merchants`, `/api/sms/test`
 
-| Component | Status | Notes |
-|-----------|--------|-------|
-| JWT Authentication Filter | Not Started | `SecurityConfig` allows all requests |
-| User Service (Write) | TODO | `createUser()`, `updateUser()`, `deleteUser()` |
-| Merchant Service (Write) | TODO | `createMerchant()`, `updateMerchant()`, `deleteMerchant()` |
-| Catalog Service | All TODO | All 8 methods throw `UnsupportedOperationException` |
-| Order Service | All TODO | All 8 methods throw `UnsupportedOperationException` |
-| Payment Service | All TODO | All 6 methods throw `UnsupportedOperationException` |
-| Pricing Service | All TODO | All 7 methods throw `UnsupportedOperationException` |
-| Reservation Service (Write) | TODO | `createReservation()`, `updateStatus()`, `generateOrder()` |
-| Frontend API Files | Partial | Missing `paymentApi.js`, `reservationApi.js`, `pricingApi.js`, `inventoryApi.js` |
-| Frontend Employee/User Pages | UI Only | Employee and User pages still use hardcoded test data |
-| Admin Pages Backend Integration | Pending | Admin pages use local state, need to wire to backend APIs |
+### Frontend - Complete
+
+| Component | Status | Details |
+|-----------|--------|---------|
+| AuthContext | Complete | JWT storage, `login()`, `logout()`, `isAuthenticated()`, `getAccessToken()`, role mapping |
+| API Client (axios) | Complete | Request interceptor adds `Authorization: Bearer <token>`, response interceptor handles 401 with token refresh |
+| authApi.js | Complete | `loginUser()`, `refreshToken()`, `registerUser()`, role mapping |
+| catalogApi.js | Complete | Full CRUD for products, services, variations |
+| orderApi.js | Complete | Full order lifecycle operations |
+| userApi.js | Complete | Employee CRUD operations |
+| merchantApi.js | Complete | Merchant CRUD operations |
+| paymentApi.js | Complete | `createPaymentIntent(orderId, amountCents, method)`, `recordGiftCardPayment()`, `getPaymentById()` |
+
+### Frontend - Missing API Files
+
+| File | Status |
+|------|--------|
+| reservationApi.js | Not Created |
+| inventoryApi.js | Not Created |
+| pricingApi.js | Not Created |
+
+### Frontend Pages - UI Complete, Not Wired to APIs
+
+| Page | UI Status | API Integration |
+|------|-----------|-----------------|
+| SignIn.jsx | Complete | Wired to `authApi.loginUser()` |
+| Register.jsx | Complete | Wired to `authApi.registerUser()` |
+| Admin/EmployeeManagement.jsx | Complete | Uses hardcoded mock data |
+| Admin/CatalogueManagement.jsx | Complete | Uses hardcoded mock data |
+| Admin/OrderManagement.jsx | Complete | Uses hardcoded mock data |
+| Admin/BusinessManagement.jsx | Complete | Uses hardcoded mock data |
+| Employee/Dashboard.jsx | Complete | Uses sample data (type-specific UI working) |
+| Employee/OrderManagement.jsx | Complete | Uses hardcoded data |
+| Employee/PaymentFlow.jsx | Complete | Wired to `paymentApi.js` - Full checkout with order summary, Stripe card payments |
+| User/Booking.jsx | Complete | Uses hardcoded data |
+| User/Payment.jsx | Complete | Not wired |
 
 ### Infrastructure Checklist
 
 - [x] Spring Boot 3.5.7 + Java 21 configured
-- [x] H2 (dev) / PostgreSQL (prod) database profiles
-- [x] React 19 + Vite 7 frontend scaffold
+- [x] Supabase PostgreSQL (Session Pooler)
+- [x] Supabase CLI migrations
+- [x] React 19 + Vite 7 frontend
 - [x] Axios client with `/api` proxy
 - [x] Material-UI 7 component library
-- [x] Stripe SDK dependency in `pom.xml`
-- [x] JWT (jjwt) dependency in `pom.xml`
-- [x] Test users auto-created (`DataInitializer`)
-- [x] Global exception handler (`GlobalExceptionHandler`)
-- [x] Frontend admin page modals (View/Add/Edit/Delete)
-- [x] Frontend API files for core modules (user, catalog, order)
-- [x] Employee type distinction (FOOD_SERVICE, BEAUTY_SPA)
-- [x] EmployeeTypeChip component with icons
-- [x] Type-specific Employee Dashboard UI
-- [ ] JWT authentication filter implementation
-- [ ] `@PreAuthorize` annotations on controllers
-- [ ] Audit logging interceptor
+- [x] Stripe SDK in `pom.xml`
+- [x] Twilio SDK in `pom.xml`
+- [x] JWT authentication complete
+- [x] `@PreAuthorize` annotations on controllers
+- [x] Axios interceptors for JWT auth + token refresh
+- [x] Docker Compose with `network_mode: host`
+- [x] nginx reverse proxy for frontend
 - [ ] Wire admin pages to backend APIs
+- [ ] Wire employee/user pages to backend APIs
+- [ ] Implement PricingService
+- [ ] Implement ReservationService write operations
+- [ ] Unit and integration tests
 
 ---
 
 ## Remaining Development Phases
 
-### Phase 1: Core Authentication & Security (HIGH PRIORITY)
-**Dependencies:** None
-**Estimated Effort:** Backend-heavy
+### Phase 1: Wire Frontend to Backend APIs (HIGH PRIORITY)
+**Dependencies:** None - Backend is ready
 
-#### Backend Tasks
-1. **JWT Authentication Filter**
-   - Create `JwtAuthenticationFilter` extending `OncePerRequestFilter`
-   - Wire into `SecurityConfig` filter chain before `UsernamePasswordAuthenticationFilter`
-   - Generate JWT on successful login in `AuthServiceImpl`
-   - Add `/api/auth/refresh` endpoint for token refresh
+The backend services are complete but admin pages use hardcoded mock data.
 
-2. **UserService Write Operations**
-   - `createUser()` - hash password with BCrypt, validate merchant exists, assign role
-   - `updateUser()` - partial update support, cannot change own role
-   - `deleteUser()` - soft delete by setting `status=TERMINATED`
-
-3. **Role-Based Access Control**
-   - Add `@PreAuthorize` annotations to all controllers
-   - OWNER: full access to merchant resources
-   - MANAGER: manage employees, orders, catalog
-   - EMPLOYEE: create/manage orders, view catalog
-
-#### Frontend Tasks
-1. Update `authApi.js` to store JWT token in localStorage
-2. Create Axios interceptor to attach `Authorization: Bearer <token>` header
-3. Handle 401 responses globally (redirect to login)
-4. Wire Registration page to `POST /api/users`
-5. ~~Create `userApi.js` for employee CRUD~~ **DONE**
-6. ~~Implement Employee Management UI~~ **DONE** - View/Add/Edit/Delete modals
-7. Wire `/admin/employee-management` to backend API (replace local state)
-
-#### Files to Modify
-```
-backend/src/main/java/.../config/SecurityConfig.java
-backend/src/main/java/.../auth/service/impl/AuthServiceImpl.java
-backend/src/main/java/.../user/service/UserServiceImpl.java
-frontend/src/pages/admin/EmployeeManagement.jsx (wire to API)
-frontend/src/context/AuthContext.jsx
-```
+#### Tasks
+1. **Admin/EmployeeManagement.jsx** - Wire to `userApi.js`
+2. **Admin/CatalogueManagement.jsx** - Wire to `catalogApi.js`
+3. **Admin/OrderManagement.jsx** - Wire to `orderApi.js`
+4. **Admin/BusinessManagement.jsx** - Wire to `merchantApi.js`
+5. **Employee/Dashboard.jsx** - Fetch from API
+6. ~~**Employee/PaymentFlow.jsx** - Integrate with `paymentApi.js`~~ DONE
 
 ---
 
-### Phase 2: Catalog Management (HIGH PRIORITY)
-**Dependencies:** None (can run parallel with Phase 1)
-**Estimated Effort:** Backend + Frontend
+### Phase 2: Pricing Service Implementation (MEDIUM PRIORITY)
+
+All 7 methods currently throw `UnsupportedOperationException`.
 
 #### Backend Tasks
-1. **CatalogService Implementation**
-   - `createProduct()` - validate merchant, set default tax rate
-   - `getProductById()` / `getProductsByMerchant()`
-   - `updateProduct()` - partial updates only
-   - `deleteProduct()` - soft delete or check for order references
-   - `createProductVariation()` - size/color with price modifiers
-   - Mirror all operations for `Service` entity
-
-2. **PricingService - Tax Rate Management**
-   - `createTaxRate()` - set `effective_from`, leave `effective_to` null
-   - `updateTaxRate()` - close current (set `effective_to`), create new version
-   - `getCurrentTaxRate(merchantId)` - query by current timestamp
-
-#### Frontend Tasks
-1. ~~Create `catalogApi.js`~~ **DONE** - Full CRUD for products, services, variations
-2. ~~Implement Add Product / Add Service forms~~ **DONE** - Modal dialogs with validation
-3. ~~Display product variations with price modifiers~~ **DONE** - View dialog shows variations with Chips
-4. Wire `/admin/catalogue-management` page to backend API (replace local state)
-
-#### Files to Modify
-```
-backend/src/main/java/.../catalog/service/CatalogServiceImpl.java
-backend/src/main/java/.../pricing/service/PricingServiceImpl.java
-frontend/src/pages/admin/CatalogueManagement.jsx (wire to API)
-```
+1. `createTaxRate()` - set `effective_from`, leave `effective_to` null
+2. `updateTaxRate()` - close current, create new version
+3. `getTaxRateById()` / `getActiveTaxRates()` - query methods
+4. `computeTotals(orderLines)` - calculate subtotal, tax, service charge, total
+5. `createDiscount()` / `validateDiscountCode()` / `applyDiscount()` - discount management
 
 ---
 
-### Phase 3: Merchant Management (MEDIUM PRIORITY)
-**Dependencies:** None (can run parallel with Phase 1, 2)
-**Estimated Effort:** Backend + Frontend
+### Phase 3: Reservation Service Write Operations (MEDIUM PRIORITY)
 
 #### Backend Tasks
-1. **MerchantService Write Operations**
-   - `createMerchant()` - assign owner user, set default plan (FREE)
-   - `updateMerchant()` - update plan, contact info
-   - `deleteMerchant()` - cascade delete considerations (soft delete recommended)
-
-2. **Feature Gating** (Already partially implemented)
-   - Extend `isFeatureEnabled(merchantId, feature)` for all features
-   - Feature flags: `INVENTORY`, `SMS_NOTIFICATIONS`, `ADVANCED_REPORTS`, `MULTI_LOCATION`
-   - Plan hierarchy: FREE < BASIC < PRO
-
-#### Frontend Tasks
-1. ~~Extend `merchantApi.js` with create/update/delete~~ **DONE** - Already exists
-2. ~~Implement Add/Edit/Delete Business forms~~ **DONE** - Modal dialogs with plan selection
-3. ~~Display plan badges~~ **DONE** - Pro/Basic/Free with color coding
-4. Wire `/admin/business-management` page to backend API (replace local state)
-5. Show feature availability per plan
-
-#### Files to Modify
-```
-backend/src/main/java/.../merchant/service/MerchantServiceImpl.java
-frontend/src/pages/admin/BusinessManagement.jsx (wire to API)
-```
-
----
-
-### Phase 4: Order Lifecycle Management (HIGH PRIORITY)
-**Dependencies:** Phase 2 (Catalog must be implemented)
-**Estimated Effort:** Backend-heavy, complex business logic
-
-#### Backend Tasks
-1. **OrderService Implementation**
-   - `createOrder()` - create OPEN order, assign createdBy employee
-   - `addOrderLine()`:
-     - Lookup product/service from CatalogService
-     - Snapshot `unit_price_cents` at time of add
-     - Reference current `tax_rate_id` (immutable)
-     - Call InventoryService.reserveStock() if PRO
-   - `removeOrderLine()` - recalculate totals, release stock
-   - `updateOrderStatus()` - state machine validation:
-     - OPEN → CLOSED (only if payment_status=PAID)
-     - OPEN → CANCELLED (release all reservations)
-   - `closeOrder()` - validate payments, set `closed_at`, commit inventory
-   - `cancelOrder()` - release inventory, set status
-
-2. **PricingService - Calculations**
-   - `computeTotals(orderLines)` → { subtotal, tax, serviceCharge, total }
-   - Tax calculation per line using referenced tax rate version
-
-3. **Order from Reservation**
-   - `createOrderFromReservation(reservationId)` - pre-populate with service line
-
-#### Frontend Tasks
-1. ~~Create `orderApi.js` with full CRUD~~ **DONE** - Full lifecycle operations
-2. ~~Implement `/admin/order-management` UI~~ **DONE** - View/Create/Edit/Complete/Cancel modals
-3. Wire `/admin/order-management` page to backend API (replace local state)
-4. Wire `/employee/order-management` - active order detail
-5. Wire `/employee/dashboard` - today's orders list
-6. Implement "Add to Order" flow from catalog selection
-
-#### Files to Modify
-```
-backend/src/main/java/.../order/service/OrderServiceImpl.java
-backend/src/main/java/.../pricing/service/PricingServiceImpl.java
-frontend/src/pages/admin/OrderManagement.jsx (wire to API)
-frontend/src/pages/employee/OrderManagement.jsx
-frontend/src/pages/employee/Dashboard.jsx
-```
-
----
-
-### Phase 5: Payment Processing (HIGH PRIORITY)
-**Dependencies:** Phase 4 (Orders must exist)
-**Estimated Effort:** Backend + Stripe integration
-
-#### Backend Tasks
-1. **Cash Payment**
-   - `recordCashPayment(orderId, amountCents)` - create OrderPayment with method=CASH
-   - Update order.payment_status based on total paid vs total due
-
-2. **Card Payment (Stripe)**
-   - `createPaymentIntent(orderId, amountCents)`:
-     - Call Stripe API to create PaymentIntent
-     - Return `client_secret` to frontend
-   - `handleStripeWebhook(payload, signature)`:
-     - Verify webhook signature
-     - Process `payment_intent.succeeded` event
-     - Create OrderPayment record with `gateway_ref_id`
-     - Idempotent handling (check for duplicate events)
-
-3. **Gift Card Payment** (Optional)
-   - `validateGiftCard(code)` - check balance
-   - `redeemGiftCard(orderId, code, amountCents)` - deduct balance
-
-4. **Split Payments**
-   - Allow multiple OrderPayment records per Order
-   - Track: UNPAID → PARTIALLY_PAID → PAID
-   - Auto-close order when sum(payments) >= order.total
-
-5. **Refunds**
-   - `createRefund(orderId, paymentId, amountCents, reason)`
-   - If method=CARD, call Stripe Refund API
-   - Create Refund record
-
-#### Frontend Tasks
-1. Create `paymentApi.js`
-2. Integrate Stripe.js SDK for card tokenization
-3. Wire `/employee/payment-flow`:
-   - Payment method selection (Card/Cash/Gift Card)
-   - Split payment UI
-   - Receipt generation
-4. Wire `/user/payment` for reservation pre-payment
-
-#### Files to Modify
-```
-backend/src/main/java/.../payment/service/PaymentServiceImpl.java
-backend/src/main/java/.../payment/controller/PaymentController.java
-frontend/src/api/paymentApi.js (new)
-frontend/src/pages/employee/PaymentFlow.jsx
-frontend/src/pages/user/Payment.jsx
-```
-
----
-
-### Phase 6: Reservation & Booking (MEDIUM PRIORITY)
-**Dependencies:** Phase 2 (Services must exist)
-**Estimated Effort:** Backend + Frontend
-
-#### Backend Tasks
-1. **ReservationService Write Operations**
-   - `createReservation()`:
-     - Validate service exists
-     - Validate employee belongs to merchant
-     - Check `isEmployeeAvailable()` (already implemented)
-     - Store customer_contact JSON
-     - Set status=BOOKED
-   - `updateReservationStatus()`:
-     - BOOKED → CONFIRMED → IN_PROGRESS → COMPLETED
-     - BOOKED/CONFIRMED → CANCELLED
-   - `cancelReservation()` - set status, send notification (if SMS enabled)
-   - `generateOrderFromReservation(reservationId)`:
-     - Create new Order
-     - Add OrderLine with service details
-     - Link reservation to order
+1. `createReservation()` - validate service, employee, availability
+2. `updateReservationStatus()` - state machine: BOOKED → CONFIRMED → IN_PROGRESS → COMPLETED
+3. `cancelReservation()` - set status
+4. `generateOrderFromReservation()` - create Order with service line
 
 #### Frontend Tasks
 1. Create `reservationApi.js`
-2. Wire `/user/booking`:
-   - Service selection
-   - Employee selection (or "any available")
-   - Date/time picker with availability checking
-   - Customer contact form
-3. Wire `/employee/dashboard` with appointment list
-4. Implement "Start Service" → "Complete" → "Generate Order" workflow
-
-#### Files to Modify
-```
-backend/src/main/java/.../reservation/service/ReservationServiceImpl.java
-frontend/src/api/reservationApi.js (new)
-frontend/src/pages/user/Booking.jsx
-frontend/src/pages/employee/Dashboard.jsx
-```
+2. Wire `/user/booking` page
+3. Wire `/employee/dashboard` appointments section
 
 ---
 
-### Phase 7: Inventory Management (LOW PRIORITY - PRO Feature)
-**Dependencies:** Phase 3 (Feature gating), Phase 4 (Orders)
-**Estimated Effort:** Mostly complete, minor additions
+### Phase 4: Inventory Management (LOW PRIORITY - PRO Feature)
 
-#### Backend Tasks (Mostly Done)
-1. **Already Implemented:**
-   - `reserveStock()` ✓
-   - `commitReservation()` ✓
-   - `releaseReservation()` ✓
-   - `restockItem()` ✓
-   - `hasAvailableStock()` ✓
-
-2. **Remaining:**
-   - `updateStock()` - manual stock adjustment
-   - `createStockItem()` - initial stock for new products
-   - Feature gate enforcement in OrderService
+#### Backend Tasks
+1. Implement missing `updateStock()` method
 
 #### Frontend Tasks
 1. Create `inventoryApi.js`
 2. Add inventory section to Catalog Management (PRO merchants only)
-3. Show stock levels and low-stock warnings on product cards
-4. Add restock form
-
-#### Files to Modify
-```
-backend/src/main/java/.../inventory/service/InventoryServiceImpl.java
-frontend/src/api/inventoryApi.js (new)
-frontend/src/pages/admin/CatalogueManagement.jsx
-```
 
 ---
 
-### Phase 8: Audit & Logging (LOW PRIORITY)
-**Dependencies:** Integrated incrementally across all phases
-**Estimated Effort:** Cross-cutting
+### Phase 5: Testing & Quality (ONGOING)
 
 #### Backend Tasks
-1. **Extend AuditService** (Partially implemented)
-   - Add audit calls to all service write operations:
-     - `order.created`, `order.closed`, `order.cancelled`
-     - `payment.captured`, `payment.refunded`
-     - `user.created`, `user.updated`, `user.terminated`
-     - `product.created`, `product.updated`
-   - Store `data_before` and `data_after` JSON
-
-2. **Query Methods**
-   - `getLogsByTarget(targetType, targetId)` - entity history
-   - `getLogsByActor(userId, dateRange)` - user activity
-
-3. **AOP Interceptor (Optional Enhancement)**
-   - Create `@Audited` annotation
-   - Auto-log service method calls
+1. Unit tests with `@MockBean` repositories
+2. Integration tests with `@SpringBootTest`
 
 #### Frontend Tasks
-1. Create `auditApi.js`
-2. Add audit log viewer in Admin panel (optional)
+1. Form validation with React Hook Form + Yup/Zod
+2. Error toasts for API failures
+3. Loading states
 
 ---
 
-### Phase 9: Testing & Quality (ONGOING)
-**Dependencies:** All phases
-**Estimated Effort:** Continuous
-
-#### Backend Tasks
-1. **Unit Tests**
-   - Service layer tests with `@MockBean` repositories
-   - Use `@ExtendWith(MockitoExtension.class)`
-
-2. **Integration Tests**
-   - Controller tests with `@WebMvcTest`
-   - Full flow tests with `@SpringBootTest` + H2
-
-3. **Test Coverage Goals**
-   - Services: 80%+
-   - Controllers: 70%+
-   - Critical paths: 100% (order lifecycle, payments)
-
-#### Frontend Tasks
-1. Add form validation with React Hook Form + Yup/Zod
-2. Implement error toasts/alerts for API failures
-3. Add loading states to all data-fetching components
-4. Add empty states for lists
-
----
-
-## Phase Prioritization Summary
+## Phase Prioritization
 
 ```
-MUST HAVE (MVP):
-├── Phase 1: Authentication & Security ████████████
-├── Phase 2: Catalog Management       ████████████
-├── Phase 4: Order Lifecycle          ████████████
-└── Phase 5: Payment Processing       ████████████
+CRITICAL (MVP):
+└── Phase 1: Wire Frontend to Backend ████████████████
 
-SHOULD HAVE:
-├── Phase 3: Merchant Management      ████████
-└── Phase 6: Reservations & Booking   ████████
+IMPORTANT:
+├── Phase 2: Pricing Service          ████████████
+└── Phase 3: Reservation Write Ops    ████████████
 
 NICE TO HAVE:
-├── Phase 7: Inventory (PRO)          ████
-└── Phase 8: Audit Logging            ████
+└── Phase 4: Inventory (PRO)          ████
 
 CONTINUOUS:
-└── Phase 9: Testing & Quality        ████████████████████████
+└── Phase 5: Testing & Quality        ████████████████████████
 ```
 
 ## Quick Wins
 
-1. ~~**Create frontend API files** - `catalogApi.js`, `orderApi.js`, etc. (unlocks frontend integration)~~ **DONE**
-2. **Wire JWT filter** - Secures all API endpoints
-3. **Implement UserService CRUD** - Enables employee management
-4. **Connect Admin pages to APIs** - Replace local state with API calls (API files ready)
-5. **Implement backend services** - CatalogService, OrderService to enable full integration
+1. **Wire Admin pages to APIs** - Backend is ready, replace mock data with API calls
+2. **Create reservationApi.js** - Unlocks booking functionality
+3. **Implement PricingService** - Enables tax/discount calculations
+4. **Add tests** - No tests currently exist
 
-## Test Credentials (DataInitializer)
-
-| Email | Password | Role | Employee Type | Access |
-|-------|----------|------|---------------|--------|
-| admin | 123 | OWNER | - | Full admin access |
-| employee | 123 | EMPLOYEE | FOOD_SERVICE | Employee dashboard (Restaurant) |
-| stylist | 123 | EMPLOYEE | BEAUTY_SPA | Employee dashboard (Salon) |
-| user | 123 | USER | - | Customer interface |
-
-### Employee Types
+## Employee Types
 - **FOOD_SERVICE** - Restaurant, catering, food service workers (orange theme)
 - **BEAUTY_SPA** - Salon, spa, wellness service workers (pink theme)
+
+---
+
+## Frontend Layout System (Implemented)
+
+### Shared Layout Components
+Located in `src/components/layout/`:
+
+| Component | Purpose | Used By |
+|-----------|---------|---------|
+| `AdminLayout.jsx` | AppBar with navigation tabs (Employee, Business, Order, Catalogue), consistent styling | All admin pages |
+| `EmployeeLayout.jsx` | Floating sidebar + AppBar with employee type chip, dynamic theming based on employee type | All employee pages |
+| `UserLayout.jsx` | Search bar, cart icon, profile avatar in AppBar | User pages (available but not yet wired) |
+
+### Employee Type Theming
+The `EmployeeLayout` component automatically applies type-specific colors:
+- **FOOD_SERVICE**: Orange theme (`#ff9800` / `#fff3e0`)
+- **BEAUTY_SPA**: Pink theme (`#e91e63` / `#fce4ec`)
+
+### Layout Wiring Status
+| Page Type | Layout Status |
+|-----------|---------------|
+| Admin pages | Fully wired to `AdminLayout` |
+| Employee pages | Fully wired to `EmployeeLayout` |
+| User pages | `UserLayout` created, pages not yet refactored |
+
+---
+
+## H2 Console Decision
+
+**Decision: REMOVED** (Dec 2025)
+
+H2 in-memory database was only configured for development profile (`application-dev.properties`). Since the project uses Supabase PostgreSQL exclusively and no local development environment is needed:
+
+- Removed `/h2-console/**` permitAll from `SecurityConfig.java`
+- Removed frame options configuration (was only for H2 console)
+- Deleted `application-dev.properties` build artifact
+- H2 dependency was never in `pom.xml`
+
+All data persists directly to Supabase PostgreSQL.
+
+---
+
+## Stripe Implementation Notes
+
+### Current Status: Functional with Known Limitations
+
+**Working Features:**
+- `createPaymentIntent()` - Creates Stripe PaymentIntent with metadata
+- `processWebhook()` - Handles webhook events with idempotency
+- `handlePaymentIntentSucceeded()` - Records successful payments
+- EUR currency hardcoded
+
+**Known Issues to Address:**
+
+| Issue | File | Line | Severity |
+|-------|------|------|----------|
+| Gift card validation not implemented | `PaymentServiceImpl.java` | 138 | MEDIUM |
+| Payment exceptions not in GlobalExceptionHandler | `GlobalExceptionHandler.java` | - | LOW |
+| Webhook errors silently logged | `PaymentServiceImpl.java` | 112-115 | MEDIUM |
+| Currency hardcoded to EUR | `PaymentServiceImpl.java` | 238, 299 | LOW |
+
+**Gift Card TODO:**
+```java
+// PaymentServiceImpl.java:138
+// TODO: Integrate with GiftCardService for validation and balance deduction
+```
+Currently records any gift card payment as CAPTURED without validating the card code or balance.
+
+**Recommended Fixes:**
+1. Add `PaymentProcessingException` handler to `GlobalExceptionHandler`
+2. Add `PaymentWebhookException` handler to `GlobalExceptionHandler`
+3. Implement `GiftCardService` for gift card validation
+4. Consider multi-currency support if needed
+
+---
+
+## Employee Checkout Flow (Implemented)
+
+### Overview
+Employees can process customer card payments via Stripe from the checkout page.
+
+### Flow
+```
+Employee Dashboard → View Order → OrderManagement → "Go to Payment" → PaymentFlow (Checkout)
+                                                                            ↓
+                                                              Order Summary (items, qty, prices)
+                                                              Subtotal / Tax (8%) / Total
+                                                              Stripe Card Form
+                                                              [Pay €X.XX] [Cancel]
+                                                                            ↓
+                                                              Success → Redirect to Dashboard
+```
+
+### Files Involved
+| File | Purpose |
+|------|---------|
+| `src/pages/employee/PaymentFlow.jsx` | Checkout page with order summary and Stripe form |
+| `src/components/forms/StripePaymentForm.jsx` | Stripe CardElement form, handles payment confirmation |
+| `src/api/paymentApi.js` | `createPaymentIntent(orderId, amountCents, method)` API call |
+| `src/config/stripe.js` | Loads `VITE_STRIPE_PUBLIC_KEY` for Stripe.js |
+
+### Data Format Support
+The checkout handles both mock data format and backend API format:
+
+| Field | Mock Format | Backend Format |
+|-------|-------------|----------------|
+| Items array | `order.items` | `order.lines` |
+| Item name | `item.name` | `item.itemName` |
+| Quantity | `item.qty` | `item.quantity` |
+| Unit price | `item.price` (EUR) | `item.unitPriceCents` |
+| Line total | calculated | `item.lineTotalCents` |
+
+### Tax Calculation
+- Tax rate: 8% (hardcoded in frontend)
+- Calculated as: `taxCents = Math.round(subtotalCents * 0.08)`
+- When `PricingService` is implemented, consider fetching tax rates from backend
+
+---
+
+## Twilio SMS Implementation (Dec 2025)
+
+### Overview
+SMS notifications for reservation confirmations and order notifications, feature-gated by merchant subscription plan.
+
+### Module Structure
+```
+sms/
+├── config/TwilioConfiguration.java    # Initializes Twilio SDK on startup
+├── controller/SmsTestController.java  # Test endpoint: POST /api/sms/test
+├── dto/
+│   ├── SmsRequest.java                # toPhoneNumber, message
+│   └── SmsResponse.java               # messageId, status, success, errorMessage
+├── exception/SmsDeliveryException.java
+├── service/
+│   ├── SmsService.java                # Interface (provider-agnostic)
+│   └── TwilioSmsServiceImpl.java      # Twilio implementation
+└── template/SmsTemplates.java         # Message templates
+```
+
+### Feature Gating
+- SMS enabled for **BASIC** and **PRO** merchant plans only
+- FREE plan merchants have SMS calls silently skipped
+- Uses `MerchantService.isSmsEnabled(merchantId)` for checking
+
+### Available Methods
+| Method | Purpose |
+|--------|---------|
+| `sendSms(SmsRequest)` | Low-level SMS send |
+| `sendReservationConfirmation(...)` | Reservation booked notification |
+| `sendReservationCancellation(...)` | Reservation cancelled notification |
+| `sendOrderCompletionNotification(...)` | Order completed notification |
+| `sendOrderCancellationNotification(...)` | Order cancelled notification |
+
+### Test Endpoint
+```bash
+# Uses PERSONAL_PHONE_NUMBER from .env
+curl -X POST "http://localhost:8080/api/sms/test"
+
+# With custom message
+curl -X POST "http://localhost:8080/api/sms/test?message=Hello%20World"
+
+# To specific phone
+curl -X POST "http://localhost:8080/api/sms/test?phone=+1234567890"
+```
+
+### Integration Points (Future)
+When reservation write operations are implemented:
+1. Inject `SmsService` into `ReservationServiceImpl`
+2. Call `sendReservationConfirmation()` after `createReservation()`
+3. Call `sendReservationCancellation()` after `cancelReservation()`
+4. Extract phone from `customerContact.get("phone")`
+
+### Environment Variables
+```bash
+TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+TWILIO_AUTH_TOKEN=<auth_token>
+TWILIO_PHONE_NUMBER=+1xxxxxxxxxx      # Twilio sender number
+PERSONAL_PHONE_NUMBER=+xxxxxxxxxxx    # For test endpoint
+```
+
+### Docker Compose
+Twilio variables must be passed to the backend container in `docker-compose.yml`:
+```yaml
+environment:
+  - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+  - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+  - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+  - PERSONAL_PHONE_NUMBER=${PERSONAL_PHONE_NUMBER}
+```

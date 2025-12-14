@@ -14,7 +14,7 @@ public interface OrderService {
 
     List<Order> getOrdersByMerchant(UUID merchantId);
 
-    Order addLineToOrder(UUID orderId, OrderLineCreateRequest request);
+    Order addLineToOrder(UUID orderId, UUID merchantId, OrderLineCreateRequest request);
 
     Order removeLineFromOrder(UUID orderId, UUID lineId);
 

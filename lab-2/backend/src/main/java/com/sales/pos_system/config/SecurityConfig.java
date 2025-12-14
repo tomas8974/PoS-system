@@ -33,15 +33,12 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth ->
                 auth
-                    .requestMatchers("/h2-console/**").permitAll()
                     .requestMatchers("/api/auth/**").permitAll()
                     .requestMatchers("/api/payments/webhook").permitAll()
                     .requestMatchers("/api/merchants/public/**").permitAll()
                     .requestMatchers(HttpMethod.POST,"/api/merchants").permitAll()
-                        .anyRequest().authenticated()
-            )
-            .headers(headers ->
-                headers.frameOptions(frame -> frame.sameOrigin())
+                    .requestMatchers("/api/sms/test").permitAll() // SMS test endpoint
+                    .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
