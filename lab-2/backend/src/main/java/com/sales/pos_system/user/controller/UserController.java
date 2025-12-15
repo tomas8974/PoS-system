@@ -7,6 +7,11 @@ import com.sales.pos_system.user.entity.User;
 import com.sales.pos_system.user.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -41,6 +46,22 @@ public class UserController {
         List<UserResponse> responses = users.stream()
             .map(this::mapToResponse)
             .toList();
+        return ResponseEntity.ok(responses);
+    }
+
+    @GetMapping("/paged")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    public ResponseEntity<Page<UserResponse>> findAllUsersByMerchant(
+        @RequestParam UUID merchantId,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size,
+        @RequestParam(defaultValue = "fullName") String sortBy,
+        @RequestParam(defaultValue = "true") boolean ascending
+    ) {
+        Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<User> users = userService.findAllUsersByMerchant(merchantId, pageable);
+        Page<UserResponse> responses = users.map(this::mapToResponse);
         return ResponseEntity.ok(responses);
     }
 

@@ -10,6 +10,9 @@ import com.sales.pos_system.order.entity.OrderLine;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -121,6 +124,12 @@ public class PricingServiceImpl implements PricingService {
         List<TaxRate> taxRates = taxRateRepository.findActiveTaxRates(merchantId, LocalDateTime.now());
         log.info("Found {} active tax rates for merchant: {}", taxRates.size(), merchantId);
         return taxRates;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<TaxRate> findAllActiveTaxRates(UUID merchantId, Pageable pageable) {
+        return taxRateRepository.findAllActiveTaxRates(merchantId, LocalDateTime.now(), pageable);
     }
 
     @Override
