@@ -53,7 +53,7 @@ public class MerchantController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('OWNER')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteMerchant(@PathVariable UUID id) {
         merchantService.deleteMerchant(id);
         return ResponseEntity.noContent().build();
