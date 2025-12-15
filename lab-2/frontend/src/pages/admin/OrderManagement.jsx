@@ -33,6 +33,7 @@ import PaymentIcon from "@mui/icons-material/Payment";
 import AdminLayout from "../../components/layout/AdminLayout";
 import { useAuth } from "../../context/AuthContext";
 import { fetchOrders, closeOrder, cancelOrder } from "../../api/orderApi";
+import { formatApiError } from "../../utils/errorUtils";
 
 export default function OrderManagement() {
   const { user } = useAuth();
@@ -106,7 +107,7 @@ export default function OrderManagement() {
         setOrderData(data.map(mapOrderData));
       } catch (err) {
         console.error("Failed to fetch orders:", err);
-        setError(err.response?.data?.message || err.message || "Failed to load orders");
+        setError(formatApiError(err, "Unable to load orders. Please refresh the page."));
       } finally {
         setLoading(false);
       }
@@ -191,7 +192,7 @@ export default function OrderManagement() {
       console.error("Failed to close order:", err);
       setSnackbar({
         open: true,
-        message: err.response?.data?.message || "Failed to close order",
+        message: formatApiError(err, "Unable to close order. Please try again."),
         severity: "error"
       });
     } finally {
@@ -214,7 +215,7 @@ export default function OrderManagement() {
       console.error("Failed to cancel order:", err);
       setSnackbar({
         open: true,
-        message: err.response?.data?.message || "Failed to cancel order",
+        message: formatApiError(err, "Unable to cancel order. Please try again."),
         severity: "error"
       });
     } finally {

@@ -37,6 +37,7 @@ import {
   updateService,
   deleteService,
 } from "../../api/catalogApi";
+import { formatApiError } from "../../utils/errorUtils";
 
 export default function CatalogueManagement() {
   const { user } = useAuth();
@@ -116,7 +117,7 @@ export default function CatalogueManagement() {
         setProductData(data.map(mapProduct));
       } catch (err) {
         console.error("Failed to fetch products:", err);
-        setError(err.response?.data?.message || "Failed to load products");
+        setError(formatApiError(err, "Unable to load products. Please refresh the page."));
       } finally {
         setLoadingProducts(false);
       }
@@ -130,7 +131,7 @@ export default function CatalogueManagement() {
         setServiceData(data.map(mapService));
       } catch (err) {
         console.error("Failed to fetch services:", err);
-        setError(err.response?.data?.message || "Failed to load services");
+        setError(formatApiError(err, "Unable to load services. Please refresh the page."));
       } finally {
         setLoadingServices(false);
       }
@@ -188,7 +189,7 @@ export default function CatalogueManagement() {
       setSnackbar({ open: true, message: "Product added successfully!", severity: "success" });
     } catch (err) {
       console.error("Failed to create product:", err);
-      setSnackbar({ open: true, message: err.response?.data?.message || "Failed to add product", severity: "error" });
+      setSnackbar({ open: true, message: formatApiError(err, "Unable to add product. Please try again."), severity: "error" });
     } finally {
       setSavingProduct(false);
     }
@@ -210,7 +211,7 @@ export default function CatalogueManagement() {
       setSnackbar({ open: true, message: "Product updated successfully!", severity: "success" });
     } catch (err) {
       console.error("Failed to update product:", err);
-      setSnackbar({ open: true, message: err.response?.data?.message || "Failed to update product", severity: "error" });
+      setSnackbar({ open: true, message: formatApiError(err, "Unable to update product. Please try again."), severity: "error" });
     } finally {
       setSavingProduct(false);
     }
@@ -226,7 +227,7 @@ export default function CatalogueManagement() {
       setSnackbar({ open: true, message: "Product deleted successfully!", severity: "success" });
     } catch (err) {
       console.error("Failed to delete product:", err);
-      setSnackbar({ open: true, message: err.response?.data?.message || "Failed to delete product", severity: "error" });
+      setSnackbar({ open: true, message: formatApiError(err, "Unable to delete product. Please try again."), severity: "error" });
     } finally {
       setSavingProduct(false);
     }
@@ -281,7 +282,7 @@ export default function CatalogueManagement() {
       setSnackbar({ open: true, message: "Service added successfully!", severity: "success" });
     } catch (err) {
       console.error("Failed to create service:", err);
-      setSnackbar({ open: true, message: err.response?.data?.message || "Failed to add service", severity: "error" });
+      setSnackbar({ open: true, message: formatApiError(err, "Unable to add service. Please try again."), severity: "error" });
     } finally {
       setSavingService(false);
     }
@@ -303,7 +304,7 @@ export default function CatalogueManagement() {
       setSnackbar({ open: true, message: "Service updated successfully!", severity: "success" });
     } catch (err) {
       console.error("Failed to update service:", err);
-      setSnackbar({ open: true, message: err.response?.data?.message || "Failed to update service", severity: "error" });
+      setSnackbar({ open: true, message: formatApiError(err, "Unable to update service. Please try again."), severity: "error" });
     } finally {
       setSavingService(false);
     }
@@ -319,7 +320,7 @@ export default function CatalogueManagement() {
       setSnackbar({ open: true, message: "Service deleted successfully!", severity: "success" });
     } catch (err) {
       console.error("Failed to delete service:", err);
-      setSnackbar({ open: true, message: err.response?.data?.message || "Failed to delete service", severity: "error" });
+      setSnackbar({ open: true, message: formatApiError(err, "Unable to delete service. Please try again."), severity: "error" });
     } finally {
       setSavingService(false);
     }

@@ -9,6 +9,7 @@ export default function SignIn() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [validationErrors, setValidationErrors] = useState({});
 
   useEffect(() => {
     const auth = JSON.parse(localStorage.getItem('app_auth'));
@@ -32,6 +33,24 @@ export default function SignIn() {
   }, []);
 
   const handleLogin = async () => {
+    // Client-side validation
+    const errors = {};
+
+    if (!email.trim()) {
+      errors.email = "Username or email is required";
+    }
+
+    if (!password) {
+      errors.password = "Password is required";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setValidationErrors(errors);
+      return;
+    }
+
+    setValidationErrors({});
+
     try {
       const user = await login(email, password);
       // Navigate based on role
@@ -67,12 +86,19 @@ export default function SignIn() {
 
       <TextField
         fullWidth
-        label="Email"
+        label="Username / Email"
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          if (validationErrors.email) {
+            setValidationErrors(prev => ({ ...prev, email: null }));
+          }
+        }}
         onKeyPress={handleKeyPress}
         sx={{ mb: 1 }}
         disabled={loading}
+        error={!!validationErrors.email}
+        helperText={validationErrors.email}
       />
 
       <TextField
@@ -80,10 +106,17 @@ export default function SignIn() {
         type={showPassword ? "text" : "password"}
         label="Password"
         value={password}
-        onChange={(e) => setPassword(e.target.value)}
+        onChange={(e) => {
+          setPassword(e.target.value);
+          if (validationErrors.password) {
+            setValidationErrors(prev => ({ ...prev, password: null }));
+          }
+        }}
         onKeyPress={handleKeyPress}
         sx={{ mb: 0.5 }}
         disabled={loading}
+        error={!!validationErrors.password}
+        helperText={validationErrors.password}
       />
       <FormControlLabel
         control={
