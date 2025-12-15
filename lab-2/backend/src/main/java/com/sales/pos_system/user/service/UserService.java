@@ -7,6 +7,9 @@ import com.sales.pos_system.user.dto.UserUpdateRequest;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 public interface UserService {
 
     User createUser(UserCreateRequest request);
@@ -16,6 +19,8 @@ public interface UserService {
     User getUserByEmail(String email);
 
     List<User> getUsersByMerchant(UUID merchantId);
+
+    Page<User> findAllUsersByMerchant(UUID merchantId, Pageable pageable);
 
     User updateUser(UUID id, UserUpdateRequest request);
 

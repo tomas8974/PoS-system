@@ -65,6 +65,7 @@ public class MerchantServiceImpl implements MerchantService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Page<Merchant> findAllMerchants(Pageable pageable){
         return merchantRepository.findAll(pageable);
     }  

@@ -78,6 +78,7 @@ public class CatalogServiceImpl implements CatalogService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Page<Product> findAllProductsByMerchant(UUID merchantId, Pageable pageable){
         return productRepository.findAllProductsByMerchantId(merchantId, pageable);
     }
@@ -142,6 +143,7 @@ public class CatalogServiceImpl implements CatalogService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Page<Service> findAllServicesByMerchant(UUID merchantId, Pageable pageable){
         return serviceRepository.findAllServicesByMerchantId(merchantId, pageable);
     }

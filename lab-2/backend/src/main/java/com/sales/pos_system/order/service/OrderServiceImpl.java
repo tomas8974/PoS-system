@@ -159,6 +159,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Page<Order> findAllOrdersByMerchant(UUID merchantId, Pageable pageable){
         return orderRepository.findAllOrdersByMerchantId(merchantId, pageable);
     }  
