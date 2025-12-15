@@ -3,6 +3,8 @@ package com.sales.pos_system.order.repository;
 import com.sales.pos_system.common.enums.OrderStatus;
 import com.sales.pos_system.order.entity.Order;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -22,6 +24,15 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
         "lines.taxRate"
     })
     List<Order> findByMerchantId(UUID merchantId);
+
+    @EntityGraph(attributePaths = {
+        "lines",
+        "lines.product",
+        "lines.service",
+        "lines.employee",
+        "lines.taxRate"
+    })
+    Page<Order> findAllOrdersByMerchantId(UUID merchantId, Pageable pageable);
 
     List<Order> findByMerchantIdAndStatus(UUID merchantId, OrderStatus status);
 

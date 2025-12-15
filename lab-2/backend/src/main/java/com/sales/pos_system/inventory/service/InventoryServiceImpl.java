@@ -10,6 +10,9 @@ import com.sales.pos_system.inventory.repository.StockItemRepository;
 import com.sales.pos_system.merchant.repository.MerchantRepository;
 
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -78,6 +81,12 @@ public class InventoryServiceImpl implements InventoryService {
     public List<StockItem> getStockByMerchant(UUID merchantId) {
         return stockItemRepository.findByMerchantId(merchantId).stream()
             .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<StockItem> findAllStockItemsByMerchant(UUID merchantId, Pageable pageable) {
+        return stockItemRepository.findAllStockItemsByMerchantId(merchantId, pageable);
     }
 
     @Override

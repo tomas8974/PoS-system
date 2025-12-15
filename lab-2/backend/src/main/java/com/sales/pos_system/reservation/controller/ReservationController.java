@@ -6,6 +6,11 @@ import com.sales.pos_system.reservation.service.ReservationService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,7 +38,7 @@ public class ReservationController {
     }
 
     @GetMapping("/{id}")
-    //@PreAuthorize("isAuthenticated()")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ReservationResponse> getReservationById(@PathVariable UUID id) {
         return ResponseEntity.ok(mapToResponse(reservationService.getReservationById(id)));
     }
@@ -49,6 +54,22 @@ public class ReservationController {
         return ResponseEntity.ok(responses);
     }
 
+    @GetMapping("/paged")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<Page<ReservationResponse>> findAllReservationsByMerchant(
+        @RequestParam UUID merchantId,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size,
+        @RequestParam(defaultValue = "startTime") String sortBy,
+        @RequestParam(defaultValue = "false") boolean ascending
+    ) {
+        Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<Reservation> reservations = reservationService.findAllReservationsByMerchant(merchantId, pageable);
+        Page<ReservationResponse> responses = reservations.map(this::mapToResponse);
+        return ResponseEntity.ok(responses);
+    }
+
     @GetMapping("/employee/{employeeId}")
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<ReservationResponse>> getReservationsByEmployee(
@@ -59,6 +80,24 @@ public class ReservationController {
         List<ReservationResponse> responses = reservations.stream()
             .map(this::mapToResponse)
             .toList();
+        return ResponseEntity.ok(responses);
+    }
+
+    @GetMapping("/employee/{employeeId}/paged")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<Page<ReservationResponse>> findAllReservationsByEmployee(
+        @PathVariable UUID employeeId,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size,
+        @RequestParam(defaultValue = "startTime") String sortBy,
+        @RequestParam(defaultValue = "false") boolean ascending
+    ) {
+        Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<Reservation> reservations = reservationService.findAllReservationsByEmployee(employeeId, start, end, pageable);
+        Page<ReservationResponse> responses = reservations.map(this::mapToResponse);
         return ResponseEntity.ok(responses);
     }
 

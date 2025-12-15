@@ -10,6 +10,9 @@ import com.sales.pos_system.user.dto.UserUpdateRequest;
 import com.sales.pos_system.user.entity.User;
 import com.sales.pos_system.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -85,6 +88,12 @@ public class UserServiceImpl implements UserService {
     public List<User> getUsersByMerchant(UUID merchantId) {
         return userRepository.findByMerchantId(merchantId).stream()
             .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<User> findAllUsersByMerchant(UUID merchantId, Pageable pageable){
+        return userRepository.findAllUsersByMerchantId(merchantId, pageable);
     }
 
     @Override
