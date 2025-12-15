@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -155,6 +157,11 @@ public class OrderServiceImpl implements OrderService {
         log.info("Found {} orders for merchant: {}", orders.size(), merchantId);
         return orders;
     }
+
+    @Override
+    public Page<Order> findAllOrdersByMerchant(UUID merchantId, Pageable pageable){
+        return orderRepository.findAllOrdersByMerchantId(merchantId, pageable);
+    }  
 
     @Override
     public Order addLineToOrder(UUID orderId, UUID merchantId, OrderLineCreateRequest request) {

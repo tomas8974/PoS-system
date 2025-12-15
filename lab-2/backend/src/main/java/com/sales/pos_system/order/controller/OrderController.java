@@ -1,5 +1,7 @@
 package com.sales.pos_system.order.controller;
 
+import com.sales.pos_system.catalog.dto.ServiceResponse;
+import com.sales.pos_system.catalog.entity.Service;
 import com.sales.pos_system.order.dto.*;
 import com.sales.pos_system.order.entity.*;
 import com.sales.pos_system.order.mapper.OrderMapper;
@@ -10,6 +12,11 @@ import com.sales.pos_system.payment.dto.PaymentIntentResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -55,6 +62,22 @@ public class OrderController {
         List<Order> orders = orderService.getOrdersByMerchant(merchantId);
         List<OrderResponse> responses = orderMapper.toResponseList(orders);
         log.info("Retrieved {} orders for merchant: {}", responses.size(), merchantId);
+        return ResponseEntity.ok(responses);
+    }
+
+    @GetMapping("/paged")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<Page<OrderResponse>> findAllOrdersByMerchant(
+        @RequestParam UUID merchantId,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size,
+        @RequestParam(defaultValue = "createdAt") String sortBy,
+        @RequestParam(defaultValue = "false") boolean ascending
+    ) {
+        Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<Order> orders = orderService.findAllOrdersByMerchant(merchantId, pageable);
+        Page<OrderResponse> responses = orders.map(orderMapper::toResponse);
         return ResponseEntity.ok(responses);
     }
 

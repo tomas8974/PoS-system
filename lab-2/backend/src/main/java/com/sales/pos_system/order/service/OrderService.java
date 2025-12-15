@@ -8,6 +8,9 @@ import com.sales.pos_system.payment.dto.PaymentIntentResponse;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 public interface OrderService {
 
     Order createOrder(UUID merchantId, UUID userId, OrderCreateRequest request);
@@ -15,6 +18,8 @@ public interface OrderService {
     Order getOrderById(UUID id);
 
     List<Order> getOrdersByMerchant(UUID merchantId);
+
+    Page<Order> findAllOrdersByMerchant(UUID merchantId, Pageable pageable);    
 
     Order addLineToOrder(UUID orderId, UUID merchantId, OrderLineCreateRequest request);
 
