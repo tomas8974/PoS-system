@@ -27,10 +27,10 @@ public class InventoryController {
     @PostMapping("/{productId}/{merchantId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<StockItemResponse> createStock(@PathVariable UUID productId,
-            @PathVariable UUID merchantId){
+                                                         @PathVariable UUID merchantId) {
         return ResponseEntity.ok(mapToResponse(inventoryService.createStock(productId, merchantId)));
     }
-    
+
     @GetMapping("/product/{productId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<StockItemResponse> getStockByProductId(@PathVariable UUID productId) {
@@ -42,19 +42,19 @@ public class InventoryController {
     public ResponseEntity<List<StockItemResponse>> getStockByMerchant(@RequestParam UUID merchantId) {
         List<StockItem> stockItems = inventoryService.getStockByMerchant(merchantId);
         List<StockItemResponse> responses = stockItems.stream()
-            .map(this::mapToResponse)
-            .toList();
+                .map(this::mapToResponse)
+                .toList();
         return ResponseEntity.ok(responses);
     }
 
     @GetMapping("/paged")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<Page<StockItemResponse>> findAllStockItemsByMerchant(
-        @RequestParam UUID merchantId,
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "10") int size,
-        @RequestParam(defaultValue = "product.name") String sortBy,
-        @RequestParam(defaultValue = "true") boolean ascending
+            @RequestParam UUID merchantId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "product.name") String sortBy,
+            @RequestParam(defaultValue = "true") boolean ascending
     ) {
         Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
@@ -88,11 +88,11 @@ public class InventoryController {
 
     private StockItemResponse mapToResponse(StockItem stockItem) {
         return StockItemResponse.builder()
-            .id(stockItem.getId())
-            .productId(stockItem.getProduct().getId())
-            .quantityOnHand(stockItem.getQuantityOnHand())
-            .reservedQuantity(stockItem.getReservedQuantity())
-            .availableQuantity(stockItem.getAvailableQuantity())
-            .build();
+                .id(stockItem.getId())
+                .productId(stockItem.getProduct().getId())
+                .quantityOnHand(stockItem.getQuantityOnHand())
+                .reservedQuantity(stockItem.getReservedQuantity())
+                .availableQuantity(stockItem.getAvailableQuantity())
+                .build();
     }
 }

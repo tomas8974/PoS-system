@@ -38,9 +38,9 @@ public class CatalogServiceImpl implements CatalogService {
     public Product createProduct(UUID merchantId, ProductCreateRequest request) {
         Merchant merchant = merchantService.getMerchantById(merchantId);
         TaxRate taxRate = null;
-        if(request.getTaxRateId() != null) {
+        if (request.getTaxRateId() != null) {
             taxRate = taxRateRepository.findById(request.getTaxRateId())
-                .orElseThrow(() -> new ResourceNotFoundException("Tax Rate", request.getTaxRateId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Tax Rate", request.getTaxRateId()));
         }
 
         Product newProduct = Product.builder()
@@ -53,9 +53,9 @@ public class CatalogServiceImpl implements CatalogService {
                 .build();
 
         var savedProduct = productRepository.save(newProduct);
-        
+
         // creates stock for the product, quantity set to 0
-        if (merchant.isInventoryEnabled()){
+        if (merchant.isInventoryEnabled()) {
             inventoryService.createStock(savedProduct.getId(), merchant.getId());
         }
 
@@ -79,7 +79,7 @@ public class CatalogServiceImpl implements CatalogService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<Product> findAllProductsByMerchant(UUID merchantId, Pageable pageable){
+    public Page<Product> findAllProductsByMerchant(UUID merchantId, Pageable pageable) {
         return productRepository.findAllProductsByMerchantId(merchantId, pageable);
     }
 
@@ -98,7 +98,7 @@ public class CatalogServiceImpl implements CatalogService {
     public void deleteProduct(UUID id) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", id));
-        if (merchantService.isInventoryEnabled(product.getMerchant().getId())){
+        if (merchantService.isInventoryEnabled(product.getMerchant().getId())) {
             inventoryService.deleteStockItem(id);
         }
         productRepository.delete(product);
@@ -108,7 +108,7 @@ public class CatalogServiceImpl implements CatalogService {
     public Service createService(UUID merchantId, ServiceCreateRequest request) {
         Merchant merchant = merchantService.getMerchantById(merchantId);
         TaxRate taxRate = null;
-        if(request.getTaxRateId() != null) {
+        if (request.getTaxRateId() != null) {
             taxRate = taxRateRepository.findById(request.getTaxRateId())
                     .orElseThrow(() -> new ResourceNotFoundException("Tax Rate", request.getTaxRateId()));
         }
@@ -144,7 +144,7 @@ public class CatalogServiceImpl implements CatalogService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<Service> findAllServicesByMerchant(UUID merchantId, Pageable pageable){
+    public Page<Service> findAllServicesByMerchant(UUID merchantId, Pageable pageable) {
         return serviceRepository.findAllServicesByMerchantId(merchantId, pageable);
     }
 
@@ -178,13 +178,12 @@ public class CatalogServiceImpl implements CatalogService {
             String name = "";
             BigDecimal price = BigDecimal.ZERO;
             UUID taxRateId = null;
-            if(service != null) {
+            if (service != null) {
                 type = CatalogItemType.SERVICE;
                 name = service.getName();
                 price = service.getBasePrice();
                 taxRateId = service.getTaxRate() != null ? service.getTaxRate().getId() : null;
-            }
-            else if (product != null) {
+            } else if (product != null) {
                 type = CatalogItemType.PRODUCT;
                 name = product.getName();
                 price = product.getBasePrice();

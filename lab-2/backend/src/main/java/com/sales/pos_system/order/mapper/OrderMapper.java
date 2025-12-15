@@ -37,7 +37,7 @@ public class OrderMapper {
                 .closedAt(order.getClosedAt())
                 .build();
     }
-    
+
     public List<OrderResponse> toResponseList(List<Order> orders) {
         return orders.stream()
                 .map(this::toResponse)

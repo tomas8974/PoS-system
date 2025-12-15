@@ -38,7 +38,7 @@ public class OrderController {
             @RequestParam UUID merchantId,
             @RequestParam UUID userId,
             @Valid @RequestBody OrderCreateRequest request) {
-        log.info("POST /api/orders - Creating order for merchant: {}, user: {}, items: {}", 
+        log.info("POST /api/orders - Creating order for merchant: {}, user: {}, items: {}",
                 merchantId, userId, request.getItems() != null ? request.getItems().size() : 0);
         OrderResponse response = orderMapper.toResponse(orderService.createOrder(merchantId, userId, request));
         log.info("Order created successfully with ID: {}", response.getId());
@@ -53,6 +53,7 @@ public class OrderController {
         log.debug("Retrieved order with status: {}, paymentStatus: {}", response.getStatus(), response.getPaymentStatus());
         return ResponseEntity.ok(response);
     }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<OrderResponse>> getOrdersByMerchant(@RequestParam UUID merchantId) {
@@ -66,11 +67,11 @@ public class OrderController {
     @GetMapping("/paged")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<Page<OrderResponse>> findAllOrdersByMerchant(
-        @RequestParam UUID merchantId,
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "10") int size,
-        @RequestParam(defaultValue = "createdAt") String sortBy,
-        @RequestParam(defaultValue = "false") boolean ascending
+            @RequestParam UUID merchantId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "false") boolean ascending
     ) {
         Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
@@ -85,7 +86,7 @@ public class OrderController {
             @PathVariable UUID orderId,
             @PathVariable UUID merchantId,
             @Valid @RequestBody OrderLineCreateRequest request) {
-        log.info("POST /api/orders/{}/{}/lines - Adding line to order, productId: {}, serviceId: {}, qty: {}", 
+        log.info("POST /api/orders/{}/{}/lines - Adding line to order, productId: {}, serviceId: {}, qty: {}",
                 merchantId, orderId, request.getProductId(), request.getServiceId(), request.getQuantity());
         OrderResponse response = orderMapper.toResponse(orderService.addLineToOrder(orderId, merchantId, request));
         log.info("Line added to order: {}, new line count: {}", orderId, response.getLines().size());
@@ -108,7 +109,7 @@ public class OrderController {
     public ResponseEntity<OrderResponse> updateOrder(
             @PathVariable UUID id,
             @Valid @RequestBody OrderUpdateRequest request) {
-        log.info("PATCH /api/orders/{} - Updating order with {} items", id, 
+        log.info("PATCH /api/orders/{} - Updating order with {} items", id,
                 request.getItems() != null ? request.getItems().size() : 0);
         OrderResponse response = orderMapper.toResponse(orderService.updateOrder(id, request));
         log.info("Order {} updated successfully", id);

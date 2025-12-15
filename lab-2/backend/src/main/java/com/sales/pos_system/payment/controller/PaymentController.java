@@ -23,15 +23,15 @@ public class PaymentController {
     @PostMapping("/initiate")
     @PreAuthorize("hasAnyRole('ADMIN')")
     public ResponseEntity<PaymentIntentResponse> createPaymentIntent(
-            @Valid 
-            @RequestBody 
+            @Valid
+            @RequestBody
             PaymentIntentRequest request) {
 
-        log.info("POST /api/payments/initiate - Creating payment intent for order: {}, amount: {} cents, method: {}", 
+        log.info("POST /api/payments/initiate - Creating payment intent for order: {}, amount: {} cents, method: {}",
                 request.getOrderId(), request.getAmountCents(), request.getMethod());
 
         PaymentIntentResponse response = paymentService.createPaymentIntent(request);
-        log.info("Payment intent created successfully for order: {}, intentId: {}", 
+        log.info("Payment intent created successfully for order: {}, intentId: {}",
                 request.getOrderId(), response.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -40,10 +40,10 @@ public class PaymentController {
     @PreAuthorize("hasAnyRole('ADMIN')")
     public ResponseEntity<PaymentResponse> recordGiftCardPayment(
             @PathVariable UUID orderId,
-            @Valid 
+            @Valid
             @RequestBody GiftCardPaymentRequest request) {
 
-        log.info("POST /api/payments/gift-card/{} - Recording gift card payment, amount: {} cents", 
+        log.info("POST /api/payments/gift-card/{} - Recording gift card payment, amount: {} cents",
                 orderId, request.getAmountCents());
         PaymentResponse response = paymentService.recordGiftCardPayment(orderId, request);
         log.info("Gift card payment recorded for order: {}, paymentId: {}", orderId, response.getId());
@@ -54,7 +54,7 @@ public class PaymentController {
     public ResponseEntity<Void> handleWebhook(
             @RequestBody String payload,
             @RequestHeader("Stripe-Signature") String signature) {
-        log.info("POST /api/payments/webhook - Received Stripe webhook, payload size: {} bytes", 
+        log.info("POST /api/payments/webhook - Received Stripe webhook, payload size: {} bytes",
                 payload != null ? payload.length() : 0);
         paymentService.processWebhook(payload, signature);
         log.info("Stripe webhook processed successfully");
@@ -66,7 +66,7 @@ public class PaymentController {
     public ResponseEntity<PaymentResponse> getPaymentById(@PathVariable UUID id) {
         log.info("GET /api/payments/{} - Retrieving payment details", id);
         PaymentResponse response = paymentService.getPaymentById(id);
-        log.debug("Retrieved payment: {}, status: {}, amount: {} cents", 
+        log.debug("Retrieved payment: {}, status: {}, amount: {} cents",
                 id, response.getStatus(), response.getAmountCents());
         return ResponseEntity.ok(response);
     }
@@ -76,7 +76,7 @@ public class PaymentController {
     public ResponseEntity<PaymentResponse> recordCashPayment(
             @PathVariable UUID orderId,
             @Valid @RequestBody CashPaymentRequest request) {
-        log.info("POST /api/payments/cash/{} - Recording cash payment, amount: {} cents", 
+        log.info("POST /api/payments/cash/{} - Recording cash payment, amount: {} cents",
                 orderId, request.getAmountCents());
         PaymentResponse response = paymentService.recordCashPayment(orderId, request);
         log.info("Cash payment recorded for order: {}, paymentId: {}", orderId, response.getId());

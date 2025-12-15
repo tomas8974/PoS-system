@@ -17,20 +17,20 @@ import java.util.UUID;
 public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     @EntityGraph(attributePaths = {
-        "lines",
-        "lines.product",
-        "lines.service",
-        "lines.employee",
-        "lines.taxRate"
+            "lines",
+            "lines.product",
+            "lines.service",
+            "lines.employee",
+            "lines.taxRate"
     })
     List<Order> findByMerchantId(UUID merchantId);
 
     @EntityGraph(attributePaths = {
-        "lines",
-        "lines.product",
-        "lines.service",
-        "lines.employee",
-        "lines.taxRate"
+            "lines",
+            "lines.product",
+            "lines.service",
+            "lines.employee",
+            "lines.taxRate"
     })
     Page<Order> findAllOrdersByMerchantId(UUID merchantId, Pageable pageable);
 
@@ -41,11 +41,11 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     List<Order> findByCreatedById(UUID userId);
 
     @EntityGraph(attributePaths = {
-        "lines",
-        "lines.product",
-        "lines.service",
-        "lines.employee",
-        "lines.taxRate"
+            "lines",
+            "lines.product",
+            "lines.service",
+            "lines.employee",
+            "lines.taxRate"
     })
     Optional<Order> findDetailedById(UUID id);
 }

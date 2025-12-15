@@ -31,7 +31,7 @@ public class PricingController {
     public ResponseEntity<PricingResponse> computeTotals(
             @RequestParam UUID merchantId,
             @Valid @RequestBody List<OrderLine> items) {
-        log.info("POST /api/pricing/compute - Computing totals for merchant: {} with {} items", 
+        log.info("POST /api/pricing/compute - Computing totals for merchant: {} with {} items",
                 merchantId, items != null ? items.size() : 0);
         PricingResponse response = pricingService.computeTotals(merchantId, items);
         log.debug("Computed totals response: {}", response);
@@ -43,7 +43,7 @@ public class PricingController {
     public ResponseEntity<TaxRateResponse> createTaxRate(
             @RequestParam UUID merchantId,
             @Valid @RequestBody TaxRateCreateRequest request) {
-        log.info("POST /api/pricing/tax-rates - Creating tax rate for merchant: {}, name: {}", 
+        log.info("POST /api/pricing/tax-rates - Creating tax rate for merchant: {}, name: {}",
                 merchantId, request.getName());
         TaxRateResponse response = mapToTaxRateResponse(pricingService.createTaxRate(merchantId, request));
         log.info("Tax rate created successfully with ID: {}", response.getId());
@@ -64,8 +64,8 @@ public class PricingController {
         List<TaxRate> taxRates = pricingService.getActiveTaxRates(merchantId);
         log.info("Found {} active tax rates", taxRates.size());
         List<TaxRateResponse> taxRateResponses = taxRates.stream()
-            .map(this::mapToTaxRateResponse)
-            .toList();
+                .map(this::mapToTaxRateResponse)
+                .toList();
         return ResponseEntity.ok(taxRateResponses);
     }
 
@@ -75,18 +75,18 @@ public class PricingController {
         List<TaxRate> taxRates = pricingService.getAllTaxRates();
         log.info("Found {} total tax rates in database", taxRates.size());
         List<TaxRateResponse> responses = taxRates.stream()
-            .map(this::mapToTaxRateResponse)
-            .toList();
+                .map(this::mapToTaxRateResponse)
+                .toList();
         return ResponseEntity.ok(responses);
     }
 
     @GetMapping("/tax-rates/paged")
     public ResponseEntity<Page<TaxRateResponse>> findAllActiveTaxRates(
-        @RequestParam UUID merchantId,
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "10") int size,
-        @RequestParam(defaultValue = "effectiveFrom") String sortBy,
-        @RequestParam(defaultValue = "false") boolean ascending
+            @RequestParam UUID merchantId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "effectiveFrom") String sortBy,
+            @RequestParam(defaultValue = "false") boolean ascending
     ) {
         Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
@@ -126,7 +126,7 @@ public class PricingController {
     public ResponseEntity<DiscountResponse> createDiscount(
             @RequestParam UUID merchantId,
             @Valid @RequestBody DiscountCreateRequest request) {
-        log.info("POST /api/pricing/discounts - Creating discount for merchant: {}, code: {}", 
+        log.info("POST /api/pricing/discounts - Creating discount for merchant: {}, code: {}",
                 merchantId, request.getCode());
         DiscountResponse response = mapToDiscountResponse(pricingService.createDiscount(merchantId, request));
         log.info("Discount created successfully with ID: {}", response.getId());
@@ -141,25 +141,25 @@ public class PricingController {
         return ResponseEntity.ok(response);
     }
 
-    private TaxRateResponse mapToTaxRateResponse(TaxRate tax){
+    private TaxRateResponse mapToTaxRateResponse(TaxRate tax) {
         return TaxRateResponse.builder()
-            .id(tax.getId())
-            .name(tax.getName())
-            .ratePercent(tax.getRatePercent())
-            .effectiveFrom(tax.getEffectiveFrom())
-            .effectiveTo(tax.getEffectiveTo())
-            .isActive(tax.isActive())
-            .build();
+                .id(tax.getId())
+                .name(tax.getName())
+                .ratePercent(tax.getRatePercent())
+                .effectiveFrom(tax.getEffectiveFrom())
+                .effectiveTo(tax.getEffectiveTo())
+                .isActive(tax.isActive())
+                .build();
     }
 
-    private DiscountResponse mapToDiscountResponse(Discount discount){
+    private DiscountResponse mapToDiscountResponse(Discount discount) {
         return DiscountResponse.builder()
-            .id(discount.getId())
-            .name(discount.getName())
-            .code(discount.getCode())
-            .discountType(discount.getDiscountType())
-            .value(discount.getValue())
-            .isActive(discount.getIsActive())
-            .build();
+                .id(discount.getId())
+                .name(discount.getName())
+                .code(discount.getCode())
+                .discountType(discount.getDiscountType())
+                .value(discount.getValue())
+                .isActive(discount.getIsActive())
+                .build();
     }
 }

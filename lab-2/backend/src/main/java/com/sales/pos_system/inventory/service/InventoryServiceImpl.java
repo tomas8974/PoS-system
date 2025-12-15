@@ -34,11 +34,11 @@ public class InventoryServiceImpl implements InventoryService {
 
     // creates stock item with default quantity set to 0
     @Override
-    public StockItem createStock(UUID productId, UUID merchantId){
+    public StockItem createStock(UUID productId, UUID merchantId) {
         var product = productRepository.findById(productId).
-            orElseThrow(() -> new ResourceNotFoundException("Product", productId));
+                orElseThrow(() -> new ResourceNotFoundException("Product", productId));
         var merchant = merchantRepository.findById(merchantId).
-            orElseThrow(() -> new  ResourceNotFoundException("Merchant", merchantId));
+                orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
 
         // check for existing stock item
         Optional<StockItem> existing = stockItemRepository.findByProductId(productId);
@@ -47,22 +47,22 @@ public class InventoryServiceImpl implements InventoryService {
         }
 
         StockItem stockItem = StockItem.builder()
-            .product(product)
-            .merchant(merchant)
-            .quantityOnHand(0)
-            .reservedQuantity(0)
-            .build();
-        
+                .product(product)
+                .merchant(merchant)
+                .quantityOnHand(0)
+                .reservedQuantity(0)
+                .build();
+
         StockItem saved = stockItemRepository.save(stockItem);
 
         // Audit log: stock item created
         auditService.logAction(
-            null,
-            "inventory.created",
-            "StockItem",
-            saved.getId(),
-            null,
-            buildStockAuditData(saved)
+                null,
+                "inventory.created",
+                "StockItem",
+                saved.getId(),
+                null,
+                buildStockAuditData(saved)
         );
 
         return saved;
@@ -72,7 +72,7 @@ public class InventoryServiceImpl implements InventoryService {
     @Transactional(readOnly = true)
     public StockItem getStockByProductId(UUID productId) {
         StockItem stockItem = stockItemRepository.findByProductId(productId)
-            .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
+                .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
         return stockItem;
     }
 
@@ -80,7 +80,7 @@ public class InventoryServiceImpl implements InventoryService {
     @Transactional(readOnly = true)
     public List<StockItem> getStockByMerchant(UUID merchantId) {
         return stockItemRepository.findByMerchantId(merchantId).stream()
-            .toList();
+                .toList();
     }
 
     @Override
@@ -92,7 +92,7 @@ public class InventoryServiceImpl implements InventoryService {
     @Override
     public StockItem updateStock(UUID productId, StockUpdateRequest request) {
         StockItem stockItem = stockItemRepository.findByProductId(productId)
-            .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
+                .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
 
         // Validate new quantity is not negative
         if (request.getQuantityOnHand() < 0) {
@@ -125,7 +125,7 @@ public class InventoryServiceImpl implements InventoryService {
     @Override
     public void reserveStock(UUID productId, int quantity) {
         StockItem stockItem = stockItemRepository.findByProductId(productId)
-            .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
+                .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
 
         if (!stockItem.hasAvailableStock(quantity)) {
             throw new BusinessException("Insufficient stock for product: " + productId);
@@ -150,7 +150,7 @@ public class InventoryServiceImpl implements InventoryService {
     @Override
     public void commitReservation(UUID productId, int quantity) {
         StockItem stockItem = stockItemRepository.findByProductId(productId)
-            .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
+                .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
 
         Map<String, Object> dataBefore = buildStockAuditData(stockItem);
 
@@ -171,7 +171,7 @@ public class InventoryServiceImpl implements InventoryService {
     @Override
     public void releaseReservation(UUID productId, int quantity) {
         StockItem stockItem = stockItemRepository.findByProductId(productId)
-            .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
+                .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
 
         Map<String, Object> dataBefore = buildStockAuditData(stockItem);
 
@@ -193,14 +193,14 @@ public class InventoryServiceImpl implements InventoryService {
     @Transactional(readOnly = true)
     public boolean hasAvailableStock(UUID productId, int quantity) {
         return stockItemRepository.findByProductId(productId)
-            .map(item -> item.hasAvailableStock(quantity))
-            .orElse(false);
+                .map(item -> item.hasAvailableStock(quantity))
+                .orElse(false);
     }
 
     @Override
     public void restockItem(UUID productId, int quantity) {
         StockItem stockItem = stockItemRepository.findByProductId(productId)
-            .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
+                .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
 
         Map<String, Object> dataBefore = buildStockAuditData(stockItem);
 
@@ -219,9 +219,9 @@ public class InventoryServiceImpl implements InventoryService {
     }
 
     @Override
-    public void deleteStockItem(UUID productId){
+    public void deleteStockItem(UUID productId) {
         StockItem stockItem = stockItemRepository.findByProductId(productId)
-            .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
+                .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
 
         stockItemRepository.delete(stockItem);
     }

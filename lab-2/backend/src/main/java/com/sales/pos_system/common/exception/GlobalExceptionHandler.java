@@ -17,7 +17,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleResourceNotFound(
-        ResourceNotFoundException ex
+            ResourceNotFoundException ex
     ) {
         log.warn("Resource not found: {}", ex.getMessage());
         Map<String, Object> body = new HashMap<>();
@@ -30,7 +30,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<Map<String, Object>> handleBusinessException(
-        BusinessException ex
+            BusinessException ex
     ) {
         log.warn("Business exception: {}", ex.getMessage());
         Map<String, Object> body = new HashMap<>();
@@ -56,7 +56,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGenericException(
-        Exception ex
+            Exception ex
     ) {
         log.error("Unexpected error occurred: {}", ex.getMessage(), ex);
         Map<String, Object> body = new HashMap<>();
@@ -65,7 +65,7 @@ public class GlobalExceptionHandler {
         body.put("error", "Internal Server Error");
         body.put("message", "An unexpected error occurred");
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
-            body
+                body
         );
     }
 }

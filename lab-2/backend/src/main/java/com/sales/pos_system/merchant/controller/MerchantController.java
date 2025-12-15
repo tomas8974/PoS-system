@@ -31,7 +31,7 @@ public class MerchantController {
     public ResponseEntity<MerchantResponse> createMerchant(
             @RequestBody MerchantCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(mapToResponse(merchantService.createMerchant(request)));
+                .body(mapToResponse(merchantService.createMerchant(request)));
     }
 
     @GetMapping("/{id}")
@@ -45,18 +45,18 @@ public class MerchantController {
     public ResponseEntity<List<MerchantResponse>> getAllMerchants() {
         List<Merchant> merchants = merchantService.getAllMerchants();
         List<MerchantResponse> responses = merchants.stream()
-            .map(this::mapToResponse)
-            .toList();
+                .map(this::mapToResponse)
+                .toList();
         return ResponseEntity.ok(responses);
     }
 
     @GetMapping("/paged")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Page<MerchantResponse>> findAllMerchants(
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "10") int size,
-        @RequestParam(defaultValue = "name") String sortBy,
-        @RequestParam(defaultValue = "true") boolean ascending
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "name") String sortBy,
+            @RequestParam(defaultValue = "true") boolean ascending
     ) {
         Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
@@ -81,11 +81,11 @@ public class MerchantController {
 
     private MerchantResponse mapToResponse(Merchant merchant) {
         return MerchantResponse.builder()
-            .id(merchant.getId())
-            .name(merchant.getName())
-            .email(merchant.getEmail())
-            .phone(merchant.getPhone())
-            .plan(merchant.getPlan())
-            .build();
+                .id(merchant.getId())
+                .name(merchant.getName())
+                .email(merchant.getEmail())
+                .phone(merchant.getPhone())
+                .plan(merchant.getPlan())
+                .build();
     }
 }

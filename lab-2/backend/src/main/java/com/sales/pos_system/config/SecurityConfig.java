@@ -24,23 +24,23 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http)
-        throws Exception {
+            throws Exception {
         http
-            .csrf(csrf -> csrf.disable())
-            .cors(Customizer.withDefaults())
-            .sessionManagement(session ->
-                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-            )
-            .authorizeHttpRequests(auth ->
-                auth
-                    .requestMatchers("/api/auth/**").permitAll()
-                    .requestMatchers("/api/payments/webhook").permitAll()
-                    .requestMatchers("/api/merchants/public/**").permitAll()
-                    .requestMatchers(HttpMethod.POST,"/api/merchants").permitAll()
-                    .requestMatchers("/api/sms/test").permitAll() // SMS test endpoint
-                    .anyRequest().authenticated()
-            )
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .csrf(csrf -> csrf.disable())
+                .cors(Customizer.withDefaults())
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                )
+                .authorizeHttpRequests(auth ->
+                        auth
+                                .requestMatchers("/api/auth/**").permitAll()
+                                .requestMatchers("/api/payments/webhook").permitAll()
+                                .requestMatchers("/api/merchants/public/**").permitAll()
+                                .requestMatchers(HttpMethod.POST, "/api/merchants").permitAll()
+                                .requestMatchers("/api/sms/test").permitAll() // SMS test endpoint
+                                .anyRequest().authenticated()
+                )
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
