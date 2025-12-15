@@ -13,6 +13,9 @@ import com.sales.pos_system.merchant.service.MerchantService;
 import com.sales.pos_system.pricing.entity.TaxRate;
 import com.sales.pos_system.pricing.repository.TaxRateRepository;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -75,6 +78,11 @@ public class CatalogServiceImpl implements CatalogService {
     }
 
     @Override
+    public Page<Product> findAllProductsByMerchant(UUID merchantId, Pageable pageable){
+        return productRepository.findAllProductsByMerchantId(merchantId, pageable);
+    }
+
+    @Override
     public Product updateProduct(UUID id, ProductUpdateRequest request) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", id));
@@ -131,6 +139,11 @@ public class CatalogServiceImpl implements CatalogService {
     public List<Service> getServicesByMerchant(UUID merchantId) {
         List<Service> services = serviceRepository.findByMerchantId(merchantId);
         return services;
+    }
+
+    @Override
+    public Page<Service> findAllServicesByMerchant(UUID merchantId, Pageable pageable){
+        return serviceRepository.findAllServicesByMerchantId(merchantId, pageable);
     }
 
     @Override

@@ -8,6 +8,11 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -49,6 +54,22 @@ public class CatalogController {
         List<ProductResponse> responses = products.stream()
             .map(this::mapToProductResponse)
             .toList();
+        return ResponseEntity.ok(responses);
+    }
+
+    @GetMapping("/products/paged")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Page<ProductResponse>> findAllProductsByMerchant(
+        @RequestParam UUID merchantId,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size,
+        @RequestParam(defaultValue = "name") String sortBy,
+        @RequestParam(defaultValue = "true") boolean ascending
+    ) {
+        Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<Product> products = catalogService.findAllProductsByMerchant(merchantId, pageable);
+        Page<ProductResponse> responses = products.map(this::mapToProductResponse);
         return ResponseEntity.ok(responses);
     }
 
@@ -95,6 +116,22 @@ public class CatalogController {
         List<ServiceResponse> responses = services.stream()
             .map(this::mapToServiceResponse)
             .toList();
+        return ResponseEntity.ok(responses);
+    }
+
+    @GetMapping("/services/paged")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Page<ServiceResponse>> findAllServicesByMerchant(
+        @RequestParam UUID merchantId,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size,
+        @RequestParam(defaultValue = "name") String sortBy,
+        @RequestParam(defaultValue = "false") boolean ascending
+    ) {
+        Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<Service> services = catalogService.findAllServicesByMerchant(merchantId, pageable);
+        Page<ServiceResponse> responses = services.map(this::mapToServiceResponse);
         return ResponseEntity.ok(responses);
     }
 
