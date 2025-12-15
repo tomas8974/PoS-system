@@ -60,13 +60,24 @@ public class PricingController {
 
     @GetMapping("/tax-rates")
     public ResponseEntity<List<TaxRateResponse>> getActiveTaxRates(@RequestParam UUID merchantId) {
-        log.info("GET /api/pricing/tax-rates/paged - Fetching paged active tax rates for merchant: {}", merchantId);
+        log.info("GET /api/pricing/tax-rates - Fetching active tax rates for merchant: {}", merchantId);
         List<TaxRate> taxRates = pricingService.getActiveTaxRates(merchantId);
-        log.debug("Found {} active tax rates", taxRates.size());
+        log.info("Found {} active tax rates", taxRates.size());
         List<TaxRateResponse> taxRateResponses = taxRates.stream()
-        .map(this::mapToTaxRateResponse)
-        .toList();
+            .map(this::mapToTaxRateResponse)
+            .toList();
         return ResponseEntity.ok(taxRateResponses);
+    }
+
+    @GetMapping("/tax-rates/all")
+    public ResponseEntity<List<TaxRateResponse>> getAllTaxRatesDebug() {
+        log.info("GET /api/pricing/tax-rates/all - DEBUG endpoint");
+        List<TaxRate> taxRates = pricingService.getAllTaxRates();
+        log.info("Found {} total tax rates in database", taxRates.size());
+        List<TaxRateResponse> responses = taxRates.stream()
+            .map(this::mapToTaxRateResponse)
+            .toList();
+        return ResponseEntity.ok(responses);
     }
 
     @GetMapping("/tax-rates/paged")

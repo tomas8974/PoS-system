@@ -22,6 +22,8 @@ public interface PricingService {
 
     List<TaxRate> getActiveTaxRates(UUID merchantId);
 
+    List<TaxRate> getAllTaxRates();
+
     Page<TaxRate> findAllActiveTaxRates(UUID merchantId, Pageable pageable);
 
     // Discount management

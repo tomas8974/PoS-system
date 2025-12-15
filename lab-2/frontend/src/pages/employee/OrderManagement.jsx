@@ -34,7 +34,7 @@ import {
   applyDiscount,
   fetchOrderById 
 } from "../../api/orderApi";
-import { fetchDiscounts } from "../../api/pricingApi";
+import { fetchDiscounts, fetchTaxRates } from "../../api/pricingApi";
 
 export default function OrderManagement() {
   const navigate = useNavigate();
@@ -57,20 +57,28 @@ export default function OrderManagement() {
   const [availableDiscounts, setAvailableDiscounts] = useState([]);
   const [selectedDiscount, setSelectedDiscount] = useState(null);
 
-  // Fetch available discounts
+  // Tax rates from server
+  const [availableTaxRates, setAvailableTaxRates] = useState([]);
+  const [selectedTaxRate, setSelectedTaxRate] = useState(null);
+
+  // Fetch available discounts and tax rates
   useEffect(() => {
-    const loadDiscounts = async () => {
+    const loadPricingData = async () => {
       const merchantId = rawOrder?.merchantId || user?.merchantId;
       if (merchantId) {
         try {
-          const discounts = await fetchDiscounts(merchantId);
+          const [discounts, taxRates] = await Promise.all([
+            fetchDiscounts(merchantId),
+            fetchTaxRates(merchantId)
+          ]);
           setAvailableDiscounts(discounts);
+          setAvailableTaxRates(taxRates);
         } catch (err) {
-          console.error("Failed to load discounts:", err);
+          console.error("Failed to load pricing data:", err);
         }
       }
     };
-    loadDiscounts();
+    loadPricingData();
   }, [rawOrder?.merchantId, user?.merchantId]);
 
   // Initialize order data
@@ -145,10 +153,20 @@ export default function OrderManagement() {
     }
   }
 
-  const taxRate = 0.08;
+  // Calculate tax from selected tax rate
+  const taxRate = selectedTaxRate ? parseFloat(selectedTaxRate.ratePercent) / 100 : 0;
   const afterDiscount = subtotal - discountValue;
   const tax = afterDiscount * taxRate;
   const total = afterDiscount + tax + tipValue;
+
+  // Tax rate handlers
+  const handleSelectTaxRate = (taxRate) => {
+    setSelectedTaxRate(taxRate);
+  };
+
+  const handleClearTaxRate = () => {
+    setSelectedTaxRate(null);
+  };
 
   // Handle item quantity change
   const handleQuantityChange = (index, delta) => {
@@ -511,6 +529,55 @@ export default function OrderManagement() {
             )}
           </Box>
 
+          {/* Tax Rate Section */}
+          <Box sx={{ mb: 2 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>
+              Tax Rate
+            </Typography>
+            {editMode ? (
+              <Stack spacing={2}>
+                {/* Selected tax rate display */}
+                {selectedTaxRate && (
+                  <Alert 
+                    severity="info" 
+                    onClose={handleClearTaxRate}
+                    sx={{ py: 0.5 }}
+                  >
+                    <strong>{selectedTaxRate.name}</strong> - {selectedTaxRate.ratePercent}%
+                  </Alert>
+                )}
+
+                {/* Select from available tax rates */}
+                {!selectedTaxRate && (
+                  <FormControl size="small" fullWidth>
+                    <InputLabel>Available Tax Rates</InputLabel>
+                    <Select
+                      value=""
+                      label="Available Tax Rates"
+                      onChange={(e) => handleSelectTaxRate(availableTaxRates.find(t => t.id === e.target.value))}
+                    >
+                      <MenuItem value="">
+                        <em>No tax</em>
+                      </MenuItem>
+                      {availableTaxRates.map((taxRate) => (
+                        <MenuItem key={taxRate.id} value={taxRate.id}>
+                          {taxRate.name} - {taxRate.ratePercent}%
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                )}
+              </Stack>
+            ) : (
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: tax > 0 ? "text.primary" : "gray" }}>
+                <Typography>
+                  Tax{selectedTaxRate ? ` (${selectedTaxRate.name} - ${selectedTaxRate.ratePercent}%)` : ""}:
+                </Typography>
+                <Typography>€{tax.toFixed(2)}</Typography>
+              </Box>
+            )}
+          </Box>
+
           <Divider sx={{ my: 2 }} />
 
           {/* Totals */}
@@ -543,11 +610,11 @@ export default function OrderManagement() {
               sx={{
                 display: "flex",
                 justifyContent: "space-between",
-                color: "gray",
+                color: tax > 0 ? "text.primary" : "gray",
                 mb: 0.5,
               }}
             >
-              <Typography>Tax (8%):</Typography>
+              <Typography>Tax{selectedTaxRate ? ` (${selectedTaxRate.ratePercent}%)` : ""}:</Typography>
               <Typography>€{tax.toFixed(2)}</Typography>
             </Box>
 
@@ -616,6 +683,10 @@ export default function OrderManagement() {
                           discountCents: Math.round(discountValue * 100),
                           discountId: selectedDiscount?.id || null,
                           discountName: selectedDiscount?.name || null,
+                          taxCents: Math.round(tax * 100),
+                          taxRateId: selectedTaxRate?.id || null,
+                          taxRateName: selectedTaxRate?.name || null,
+                          taxRatePercent: selectedTaxRate?.ratePercent || 0,
                         }
                       } 
                     })}

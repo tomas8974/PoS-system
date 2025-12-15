@@ -128,6 +128,15 @@ public class PricingServiceImpl implements PricingService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<TaxRate> getAllTaxRates() {
+        log.debug("Fetching all tax rates");
+        List<TaxRate> taxRates = taxRateRepository.findAllTaxRates();
+        log.info("Found {} total tax rates in database", taxRates.size());
+        return taxRates;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Page<TaxRate> findAllActiveTaxRates(UUID merchantId, Pageable pageable) {
         return taxRateRepository.findAllActiveTaxRates(merchantId, LocalDateTime.now(), pageable);
     }
