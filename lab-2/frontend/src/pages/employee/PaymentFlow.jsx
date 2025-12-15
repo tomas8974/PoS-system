@@ -48,6 +48,12 @@ export default function PaymentFlow() {
   // Support both frontend mock format and backend API format
   const items = order.items || order.lines || [];
 
+  // Get tip and discount from order (passed from OrderManagement)
+  const tipCents = order.tipCents || 0;
+  const discountCents = order.discountCents || 0;
+  const discountId = order.discountId || null;
+  const discountName = order.discountName || null;
+
   // Calculate totals (handle both price formats)
   const subtotalCents = items.reduce((sum, item) => {
     const qty = item.quantity || item.qty || 1;
@@ -59,9 +65,10 @@ export default function PaymentFlow() {
     return sum + priceCents * qty;
   }, 0);
 
+  const afterDiscountCents = subtotalCents - discountCents;
   const taxRate = 0.08;
-  const taxCents = Math.round(subtotalCents * taxRate);
-  const totalCents = subtotalCents + taxCents;
+  const taxCents = Math.round(afterDiscountCents * taxRate);
+  const totalCents = afterDiscountCents + taxCents + tipCents;
 
   const handlePaymentSuccess = () => {
     setSuccess(true);
@@ -150,6 +157,18 @@ export default function PaymentFlow() {
               <Typography>Subtotal:</Typography>
               <Typography>EUR {(subtotalCents / 100).toFixed(2)}</Typography>
             </Box>
+            {discountCents > 0 && (
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  color: "success.main",
+                }}
+              >
+                <Typography>Discount{discountName ? ` (${discountName})` : ""}:</Typography>
+                <Typography>-EUR {(discountCents / 100).toFixed(2)}</Typography>
+              </Box>
+            )}
             <Box
               sx={{
                 display: "flex",
@@ -160,6 +179,18 @@ export default function PaymentFlow() {
               <Typography>Tax (8%):</Typography>
               <Typography>EUR {(taxCents / 100).toFixed(2)}</Typography>
             </Box>
+            {tipCents > 0 && (
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  color: "primary.main",
+                }}
+              >
+                <Typography>Tip:</Typography>
+                <Typography>EUR {(tipCents / 100).toFixed(2)}</Typography>
+              </Box>
+            )}
             <Box
               sx={{
                 display: "flex",

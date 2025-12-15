@@ -197,6 +197,17 @@ public class PricingServiceImpl implements PricingService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Discount> getActiveDiscounts(UUID merchantId) {
+        log.debug("Fetching active discounts for merchant: {}", merchantId);
+        List<Discount> discounts = discountRepository.findByMerchantIdAndIsActiveTrue(merchantId);
+        log.info(discounts.toString());
+        
+        log.info("Found {} active discounts for merchant: {}", discounts.size(), merchantId);
+        return discounts;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public int applyDiscount(UUID discountId, int subtotalCents) {
         log.debug("Applying discount: {} to subtotal: {} cents", discountId, subtotalCents);
         Discount discount = discountRepository.findById(discountId)

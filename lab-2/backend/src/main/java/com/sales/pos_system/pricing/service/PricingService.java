@@ -29,6 +29,8 @@ public interface PricingService {
 
     Discount validateDiscountCode(String code);
 
+    List<Discount> getActiveDiscounts(UUID merchantId);
+
     // Apply discount to order total
     int applyDiscount(UUID discountId, int subtotalCents);
 }
