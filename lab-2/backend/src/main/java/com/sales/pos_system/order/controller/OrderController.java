@@ -28,7 +28,7 @@ public class OrderController {
     private final OrderMapper orderMapper;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    //@PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> createOrder(
             @RequestParam UUID merchantId,
             @RequestParam UUID userId,
@@ -102,10 +102,10 @@ public class OrderController {
         return ResponseEntity.ok(response);
     }
 
-    @DeleteMapping("/{id}")
+    @PostMapping("/{id}/cancel")
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
     public ResponseEntity<OrderResponse> cancelOrder(@PathVariable UUID id) {
-        log.info("DELETE /api/orders/{} - Cancelling order", id);
+        log.info("POST /api/orders/{} - Cancelling order", id);
         OrderResponse response = orderMapper.toResponse(orderService.cancelOrder(id));
         log.info("Order {} cancelled successfully", id);
         return ResponseEntity.ok(response);
