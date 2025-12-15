@@ -53,7 +53,7 @@ public class MerchantServiceImpl implements MerchantService {
     @Transactional(readOnly = true)
     public Merchant getMerchantById(UUID id) {
         Merchant merchant = merchantRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Merchant", id));
+                .orElseThrow(() -> new ResourceNotFoundException("Merchant", id));
         return merchant;
     }
 
@@ -61,14 +61,14 @@ public class MerchantServiceImpl implements MerchantService {
     @Transactional(readOnly = true)
     public List<Merchant> getAllMerchants() {
         return merchantRepository.findAll().stream()
-            .toList();
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<Merchant> findAllMerchants(Pageable pageable){
+    public Page<Merchant> findAllMerchants(Pageable pageable) {
         return merchantRepository.findAll(pageable);
-    }  
+    }
 
     @Override
     public Merchant updateMerchant(UUID id, MerchantUpdateRequest request) {
@@ -95,7 +95,7 @@ public class MerchantServiceImpl implements MerchantService {
     @Transactional(readOnly = true)
     public boolean isInventoryEnabled(UUID merchantId) {
         Merchant merchant = merchantRepository.findById(merchantId)
-            .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
+                .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
         return merchant.isInventoryEnabled();
     }
 
@@ -103,7 +103,7 @@ public class MerchantServiceImpl implements MerchantService {
     @Transactional(readOnly = true)
     public boolean isSmsEnabled(UUID merchantId) {
         Merchant merchant = merchantRepository.findById(merchantId)
-            .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
+                .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
         return merchant.isSmsEnabled();
     }
 }

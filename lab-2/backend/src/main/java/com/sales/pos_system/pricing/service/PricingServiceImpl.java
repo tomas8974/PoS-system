@@ -84,7 +84,7 @@ public class PricingServiceImpl implements PricingService {
 
     @Override
     public TaxRate createTaxRate(UUID merchantId, TaxRateCreateRequest request) {
-        log.info("Creating tax rate for merchant: {} with name: {} and rate: {}%", 
+        log.info("Creating tax rate for merchant: {} with name: {} and rate: {}%",
                 merchantId, request.getName(), request.getRatePercent());
         Merchant merchant = merchantRepository.findById(merchantId)
                 .orElseThrow(() -> {
@@ -143,7 +143,7 @@ public class PricingServiceImpl implements PricingService {
 
     @Override
     public Discount createDiscount(UUID merchantId, DiscountCreateRequest request) {
-        log.info("Creating discount for merchant: {} with code: {}, type: {}", 
+        log.info("Creating discount for merchant: {} with code: {}, type: {}",
                 merchantId, request.getCode(), request.getDiscountType());
         Merchant merchant = merchantRepository.findById(merchantId)
                 .orElseThrow(() -> {
@@ -220,7 +220,7 @@ public class PricingServiceImpl implements PricingService {
         log.debug("Fetching active discounts for merchant: {}", merchantId);
         List<Discount> discounts = discountRepository.findByMerchantIdAndIsActiveTrue(merchantId);
         log.info(discounts.toString());
-        
+
         log.info("Found {} active discounts for merchant: {}", discounts.size(), merchantId);
         return discounts;
     }

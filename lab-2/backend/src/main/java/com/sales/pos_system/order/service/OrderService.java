@@ -19,7 +19,7 @@ public interface OrderService {
 
     List<Order> getOrdersByMerchant(UUID merchantId);
 
-    Page<Order> findAllOrdersByMerchant(UUID merchantId, Pageable pageable);    
+    Page<Order> findAllOrdersByMerchant(UUID merchantId, Pageable pageable);
 
     Order addLineToOrder(UUID orderId, UUID merchantId, OrderLineCreateRequest request);
 

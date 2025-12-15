@@ -9,8 +9,8 @@ import org.springframework.data.web.config.EnableSpringDataWebSupport.PageSerial
 @SpringBootApplication
 public class PosSystemApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(PosSystemApplication.class, args);
-	}
+    public static void main(String[] args) {
+        SpringApplication.run(PosSystemApplication.class, args);
+    }
 
 }

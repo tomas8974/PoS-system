@@ -14,11 +14,11 @@ import java.util.UUID;
 @AllArgsConstructor
 public class DiscountRequest {
     private UUID discountId;
-    
+
     @Min(value = 0, message = "Discount amount cannot be negative")
     private Integer discountCents;
-    
+
     private String discountType;
-    
+
     private Integer discountPercentage;
 }

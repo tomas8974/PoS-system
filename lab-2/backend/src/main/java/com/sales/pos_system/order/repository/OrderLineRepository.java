@@ -14,10 +14,10 @@ import java.util.UUID;
 public interface OrderLineRepository extends JpaRepository<OrderLine, UUID> {
 
     @EntityGraph(attributePaths = {
-    "product",
-    "service",
-    "employee",
-    "taxRate"
-})
+            "product",
+            "service",
+            "employee",
+            "taxRate"
+    })
     List<OrderLine> findByOrderId(@Param("orderId") UUID orderId);
 }

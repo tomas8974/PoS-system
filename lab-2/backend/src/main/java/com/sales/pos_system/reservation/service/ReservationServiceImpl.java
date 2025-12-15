@@ -99,7 +99,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(readOnly = true)
     public Reservation getReservationById(UUID id) {
         Reservation reservation = reservationRepository.findWithDetailsById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Reservation", id));
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation", id));
         return reservation;
     }
 
@@ -117,20 +117,20 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<Reservation> findAllReservationsByMerchant(UUID merchantId, Pageable pageable){
+    public Page<Reservation> findAllReservationsByMerchant(UUID merchantId, Pageable pageable) {
         return reservationRepository.findAllReservationsByMerchantId(merchantId, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<Reservation> findAllReservationsByEmployee(UUID employeeId, LocalDateTime start,
-        LocalDateTime end, Pageable pageable){
-            return reservationRepository.findAllReservationsByEmployeeIdAndStartTimeBetween(
+                                                           LocalDateTime end, Pageable pageable) {
+        return reservationRepository.findAllReservationsByEmployeeIdAndStartTimeBetween(
                 employeeId,
                 start,
                 end,
                 pageable
-            );
+        );
     }
 
     @Override
@@ -206,7 +206,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(readOnly = true)
     public boolean isEmployeeAvailable(UUID employeeId, LocalDateTime startTime, LocalDateTime endTime) {
         List<Reservation> conflicts = reservationRepository.findConflictingReservations(
-            employeeId, startTime, endTime);
+                employeeId, startTime, endTime);
         return conflicts.isEmpty();
     }
 

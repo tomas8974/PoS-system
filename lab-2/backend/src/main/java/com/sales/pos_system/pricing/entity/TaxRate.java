@@ -37,6 +37,6 @@ public class TaxRate extends BaseEntity {
     public boolean isActive() {
         LocalDateTime now = LocalDateTime.now();
         return (effectiveFrom.isBefore(now) || effectiveFrom.isEqual(now))
-               && (effectiveTo == null || effectiveTo.isAfter(now));
+                && (effectiveTo == null || effectiveTo.isAfter(now));
     }
 }

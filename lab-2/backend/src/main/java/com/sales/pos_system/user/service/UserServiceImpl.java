@@ -71,7 +71,7 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public User getUserById(UUID id) {
         User user = userRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("User", id));
+                .orElseThrow(() -> new ResourceNotFoundException("User", id));
         return user;
     }
 
@@ -79,7 +79,7 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public User getUserByEmail(String email) {
         User user = userRepository.findByEmail(email)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + email));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + email));
         return user;
     }
 
@@ -87,12 +87,12 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public List<User> getUsersByMerchant(UUID merchantId) {
         return userRepository.findByMerchantId(merchantId).stream()
-            .toList();
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<User> findAllUsersByMerchant(UUID merchantId, Pageable pageable){
+    public Page<User> findAllUsersByMerchant(UUID merchantId, Pageable pageable) {
         return userRepository.findAllUsersByMerchantId(merchantId, pageable);
     }
 
