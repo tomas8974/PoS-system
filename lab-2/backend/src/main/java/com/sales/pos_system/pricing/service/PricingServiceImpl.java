@@ -169,8 +169,18 @@ public class PricingServiceImpl implements PricingService {
 
     @Override
     @Transactional(readOnly = true)
+    public Discount getDiscountById(UUID id) {
+        log.debug("Fetching discount by ID: {}", id);
+        return discountRepository.findById(id)
+                .orElseThrow(() -> {
+                    log.error("Discount not found with ID: {}", id);
+                    return new EntityNotFoundException("Discount not found with ID: " + id);
+                });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Discount validateDiscountCode(String code) {
-        log.debug("Validating discount code: {}", code);
         log.debug("Validating discount code: {}", code);
         if (code == null || code.isBlank()) {
             log.error("Invalid discount code: null or blank");

@@ -25,6 +25,8 @@ public interface OrderService {
 
     Order removeLineFromOrder(UUID orderId, UUID lineId);
 
+    Order updateOrder(UUID orderId, OrderUpdateRequest request);
+
     Order updateOrderStatus(UUID orderId, OrderStatusUpdateRequest request);
 
     Order closeOrder(UUID orderId);

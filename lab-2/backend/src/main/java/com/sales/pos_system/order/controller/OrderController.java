@@ -105,10 +105,22 @@ public class OrderController {
 
     @PatchMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<OrderResponse> updateOrder(
+            @PathVariable UUID id,
+            @Valid @RequestBody OrderUpdateRequest request) {
+        log.info("PATCH /api/orders/{} - Updating order with {} items", id, 
+                request.getItems() != null ? request.getItems().size() : 0);
+        OrderResponse response = orderMapper.toResponse(orderService.updateOrder(id, request));
+        log.info("Order {} updated successfully", id);
+        return ResponseEntity.ok(response);
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> updateOrderStatus(
             @PathVariable UUID id,
             @Valid @RequestBody OrderStatusUpdateRequest request) {
-        log.info("PATCH /api/orders/{} - Updating order status to: {}", id, request.getStatus());
+        log.info("PATCH /api/orders/{}/status - Updating order status to: {}", id, request.getStatus());
         OrderResponse response = orderMapper.toResponse(orderService.updateOrderStatus(id, request));
         log.info("Order {} status updated to: {}", id, response.getStatus());
         return ResponseEntity.ok(response);

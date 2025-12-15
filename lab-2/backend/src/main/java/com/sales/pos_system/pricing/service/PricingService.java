@@ -29,6 +29,8 @@ public interface PricingService {
     // Discount management
     Discount createDiscount(UUID merchantId, DiscountCreateRequest request);
 
+    Discount getDiscountById(UUID id);
+
     Discount validateDiscountCode(String code);
 
     List<Discount> getActiveDiscounts(UUID merchantId);
