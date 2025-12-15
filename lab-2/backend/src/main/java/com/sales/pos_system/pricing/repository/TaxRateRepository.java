@@ -16,6 +16,7 @@ import java.util.UUID;
 @Repository
 public interface TaxRateRepository extends JpaRepository<TaxRate, UUID> {
 
+    @Query("SELECT t FROM TaxRate t WHERE t.merchant.id = :merchantId")
     List<TaxRate> findByMerchantId(UUID merchantId);
 
     @Query("SELECT t FROM TaxRate t WHERE t.merchant.id = :merchantId " +
@@ -27,6 +28,9 @@ public interface TaxRateRepository extends JpaRepository<TaxRate, UUID> {
            "AND t.effectiveFrom <= :date " +
            "AND (t.effectiveTo IS NULL OR t.effectiveTo > :date)")
     Page<TaxRate> findAllActiveTaxRates(UUID merchantId, LocalDateTime date, Pageable pageable);
+
+    @Query("SELECT t FROM TaxRate t")
+    List<TaxRate> findAllTaxRates();
 
     Optional<TaxRate> findByIdAndMerchantId(UUID id, UUID merchantId);
 }

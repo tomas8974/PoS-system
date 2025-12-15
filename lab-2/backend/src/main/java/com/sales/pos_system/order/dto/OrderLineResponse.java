@@ -12,6 +12,8 @@ public class OrderLineResponse {
     private UUID productId;
     private UUID serviceId;
     private UUID employeeId;
+    private UUID taxRateId;
+    private UUID discountId;
     private String itemName;
     private Integer quantity;
     private Integer unitPriceCents;

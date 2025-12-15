@@ -22,12 +22,18 @@ public interface PricingService {
 
     List<TaxRate> getActiveTaxRates(UUID merchantId);
 
+    List<TaxRate> getAllTaxRates();
+
     Page<TaxRate> findAllActiveTaxRates(UUID merchantId, Pageable pageable);
 
     // Discount management
     Discount createDiscount(UUID merchantId, DiscountCreateRequest request);
 
+    Discount getDiscountById(UUID id);
+
     Discount validateDiscountCode(String code);
+
+    List<Discount> getActiveDiscounts(UUID merchantId);
 
     // Apply discount to order total
     int applyDiscount(UUID discountId, int subtotalCents);

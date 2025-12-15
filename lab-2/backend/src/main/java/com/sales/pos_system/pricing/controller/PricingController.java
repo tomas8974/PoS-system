@@ -60,13 +60,24 @@ public class PricingController {
 
     @GetMapping("/tax-rates")
     public ResponseEntity<List<TaxRateResponse>> getActiveTaxRates(@RequestParam UUID merchantId) {
-        log.info("GET /api/pricing/tax-rates/paged - Fetching paged active tax rates for merchant: {}", merchantId);
+        log.info("GET /api/pricing/tax-rates - Fetching active tax rates for merchant: {}", merchantId);
         List<TaxRate> taxRates = pricingService.getActiveTaxRates(merchantId);
-        log.debug("Found {} active tax rates", taxRates.size());
+        log.info("Found {} active tax rates", taxRates.size());
         List<TaxRateResponse> taxRateResponses = taxRates.stream()
-        .map(this::mapToTaxRateResponse)
-        .toList();
+            .map(this::mapToTaxRateResponse)
+            .toList();
         return ResponseEntity.ok(taxRateResponses);
+    }
+
+    @GetMapping("/tax-rates/all")
+    public ResponseEntity<List<TaxRateResponse>> getAllTaxRatesDebug() {
+        log.info("GET /api/pricing/tax-rates/all - DEBUG endpoint");
+        List<TaxRate> taxRates = pricingService.getAllTaxRates();
+        log.info("Found {} total tax rates in database", taxRates.size());
+        List<TaxRateResponse> responses = taxRates.stream()
+            .map(this::mapToTaxRateResponse)
+            .toList();
+        return ResponseEntity.ok(responses);
     }
 
     @GetMapping("/tax-rates/paged")
@@ -85,6 +96,32 @@ public class PricingController {
     }
 
     // Discounts
+    @GetMapping("/discounts")
+    public ResponseEntity<List<DiscountResponse>> getActiveDiscounts(@RequestParam UUID merchantId) {
+        log.info("GET /api/pricing/discounts - Fetching active discounts for merchant: {}", merchantId);
+        List<Discount> discounts = pricingService.getActiveDiscounts(merchantId);
+        log.info("Service returned {} discounts", discounts.size());
+        for (Discount d : discounts) {
+            log.info("Discount: id={}, name={}, isActive={}", d.getId(), d.getName(), d.getIsActive());
+        }
+        List<DiscountResponse> responses = discounts.stream()
+                .map(this::mapToDiscountResponse)
+                .toList();
+        log.info("Mapped to {} responses", responses.size());
+        return ResponseEntity.ok(responses);
+    }
+
+    @GetMapping("/discounts/all")
+    public ResponseEntity<List<DiscountResponse>> getAllDiscountsDebug() {
+        log.info("GET /api/pricing/discounts/all - DEBUG endpoint");
+        List<Discount> discounts = pricingService.getActiveDiscounts(null);
+        log.info("Found {} total discounts in database", discounts.size());
+        List<DiscountResponse> responses = discounts.stream()
+                .map(this::mapToDiscountResponse)
+                .toList();
+        return ResponseEntity.ok(responses);
+    }
+
     @PostMapping("/discounts")
     public ResponseEntity<DiscountResponse> createDiscount(
             @RequestParam UUID merchantId,

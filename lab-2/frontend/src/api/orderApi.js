@@ -55,3 +55,21 @@ export async function removeOrderLine(orderId, lineId) {
     await apiClient.delete(`/orders/${orderId}/lines/${lineId}`);
     return true;
 }
+
+// Apply tip to order
+export async function applyTip(orderId, tipData) {
+    const response = await apiClient.patch(`/orders/${orderId}/tip`, tipData);
+    return response.data;
+}
+
+// Apply discount to order
+export async function applyDiscount(orderId, discountData) {
+    const response = await apiClient.patch(`/orders/${orderId}/discount`, discountData);
+    return response.data;
+}
+
+// Update order line quantity
+export async function updateOrderLine(orderId, lineId, lineData) {
+    const response = await apiClient.patch(`/orders/${orderId}/lines/${lineId}`, lineData);
+    return response.data;
+}

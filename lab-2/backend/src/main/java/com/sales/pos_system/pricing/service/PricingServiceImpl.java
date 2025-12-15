@@ -128,6 +128,15 @@ public class PricingServiceImpl implements PricingService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<TaxRate> getAllTaxRates() {
+        log.debug("Fetching all tax rates");
+        List<TaxRate> taxRates = taxRateRepository.findAllTaxRates();
+        log.info("Found {} total tax rates in database", taxRates.size());
+        return taxRates;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Page<TaxRate> findAllActiveTaxRates(UUID merchantId, Pageable pageable) {
         return taxRateRepository.findAllActiveTaxRates(merchantId, LocalDateTime.now(), pageable);
     }
@@ -160,8 +169,18 @@ public class PricingServiceImpl implements PricingService {
 
     @Override
     @Transactional(readOnly = true)
+    public Discount getDiscountById(UUID id) {
+        log.debug("Fetching discount by ID: {}", id);
+        return discountRepository.findById(id)
+                .orElseThrow(() -> {
+                    log.error("Discount not found with ID: {}", id);
+                    return new EntityNotFoundException("Discount not found with ID: " + id);
+                });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Discount validateDiscountCode(String code) {
-        log.debug("Validating discount code: {}", code);
         log.debug("Validating discount code: {}", code);
         if (code == null || code.isBlank()) {
             log.error("Invalid discount code: null or blank");
@@ -193,6 +212,17 @@ public class PricingServiceImpl implements PricingService {
 
         log.info("Discount code: {} validated successfully", code);
         return discount;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Discount> getActiveDiscounts(UUID merchantId) {
+        log.debug("Fetching active discounts for merchant: {}", merchantId);
+        List<Discount> discounts = discountRepository.findByMerchantIdAndIsActiveTrue(merchantId);
+        log.info(discounts.toString());
+        
+        log.info("Found {} active discounts for merchant: {}", discounts.size(), merchantId);
+        return discounts;
     }
 
     @Override

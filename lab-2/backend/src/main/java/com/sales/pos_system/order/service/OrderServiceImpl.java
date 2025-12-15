@@ -255,6 +255,108 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    public Order updateOrder(UUID orderId, OrderUpdateRequest request) {
+        log.info("Updating order {} with {} items", orderId, 
+                request.getItems() != null ? request.getItems().size() : 0);
+        Order order = getOrderOrThrow(orderId);
+
+        // Get order-level tax rate and discount if provided (final for lambda)
+        final TaxRate orderTaxRate = request.getTaxRateId() != null 
+                ? pricingService.getTaxRateById(request.getTaxRateId()) 
+                : null;
+        final com.sales.pos_system.pricing.entity.Discount orderDiscount = request.getDiscountId() != null 
+                ? pricingService.getDiscountById(request.getDiscountId()) 
+                : null;
+
+        // Update line quantities, tax rates, and discounts if provided
+        if (request.getItems() != null) {
+            for (OrderUpdateRequest.OrderLineUpdateRequest itemUpdate : request.getItems()) {
+                order.getLines().stream()
+                        .filter(line -> line.getId().equals(itemUpdate.getId()))
+                        .findFirst()
+                        .ifPresent(line -> {
+                            // Update quantity first
+                            if (itemUpdate.getQuantity() != null && itemUpdate.getQuantity() > 0) {
+                                line.setQuantity(itemUpdate.getQuantity());
+                            }
+                            
+                            // Calculate base line total (quantity * unit price)
+                            int baseTotal = line.getUnitPriceCents() * line.getQuantity();
+                            
+                            // Update line-level tax rate (or use order-level)
+                            if (itemUpdate.getTaxRateId() != null) {
+                                TaxRate lineTaxRate = pricingService.getTaxRateById(itemUpdate.getTaxRateId());
+                                line.setTaxRate(lineTaxRate);
+                            } else if (orderTaxRate != null) {
+                                line.setTaxRate(orderTaxRate);
+                            }
+                            
+                            // Determine discount to apply
+                            com.sales.pos_system.pricing.entity.Discount discountToApply = null;
+                            if (itemUpdate.getDiscountId() != null) {
+                                try {
+                                    discountToApply = pricingService.getDiscountById(itemUpdate.getDiscountId());
+                                    line.setDiscount(discountToApply);
+                                } catch (Exception e) {
+                                    log.warn("Discount {} not found for line {}", itemUpdate.getDiscountId(), line.getId());
+                                }
+                            } else if (orderDiscount != null) {
+                                discountToApply = orderDiscount;
+                                line.setDiscount(orderDiscount);
+                            }
+                            
+                            // Calculate discount amount and update line total
+                            int discountAmount = 0;
+                            if (discountToApply != null) {
+                                discountAmount = calculateDiscountAmount(discountToApply, baseTotal);
+                                log.info("Line {} discount: {} cents off from base total {} cents", 
+                                        line.getId(), discountAmount, baseTotal);
+                            }
+                            
+                            // Set final line total (base - discount)
+                            int finalTotal = Math.max(0, baseTotal - discountAmount);
+                            line.setLineTotalCents(finalTotal);
+                            log.info("Line {} final total: {} cents", line.getId(), finalTotal);
+                        });
+            }
+        }
+
+        order.setUpdatedAt(LocalDateTime.now());
+        var savedOrder = orderRepository.save(order);
+        log.info("Order {} updated successfully", orderId);
+        return savedOrder;
+    }
+
+    /**
+     * Calculate discount amount based on discount type and value
+     */
+    private int calculateDiscountAmount(com.sales.pos_system.pricing.entity.Discount discount, int baseAmountCents) {
+        if (discount == null || discount.getValue() == null) {
+            return 0;
+        }
+
+        if (discount.getDiscountType() == com.sales.pos_system.pricing.entity.Discount.DiscountType.PERCENTAGE) {
+            // Percentage discount
+            java.math.BigDecimal rate = discount.getValue()
+                    .divide(java.math.BigDecimal.valueOf(100), 4, java.math.RoundingMode.HALF_UP);
+            return java.math.BigDecimal.valueOf(baseAmountCents)
+                    .multiply(rate)
+                    .setScale(0, java.math.RoundingMode.HALF_UP)
+                    .intValue();
+        } else if (discount.getDiscountType() == com.sales.pos_system.pricing.entity.Discount.DiscountType.FIXED_AMOUNT) {
+            // Fixed amount discount (value is in whole currency units, convert to cents)
+            int discountCents = discount.getValue()
+                    .multiply(java.math.BigDecimal.valueOf(100))
+                    .setScale(0, java.math.RoundingMode.HALF_UP)
+                    .intValue();
+            // Don't allow discount to exceed base amount
+            return Math.min(discountCents, baseAmountCents);
+        }
+
+        return 0;
+    }
+
+    @Override
     public Order updateOrderStatus(UUID orderId, OrderStatusUpdateRequest request) {
         log.info("Updating order {} status to: {}", orderId, request.getStatus());
         Order order = getOrderOrThrow(orderId);
