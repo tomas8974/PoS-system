@@ -18,10 +18,9 @@ export async function registerUser(userData) {
 // Map backend role to frontend role
 export function mapRole(backendRole) {
     const roleMap = {
-        'OWNER': 'admin',
+        'ADMIN': 'admin',
         'MANAGER': 'admin',
         'EMPLOYEE': 'employee',
-        'USER': 'user',
     };
-    return roleMap[backendRole] || 'user';
+    return roleMap[backendRole] || 'employee';
 }

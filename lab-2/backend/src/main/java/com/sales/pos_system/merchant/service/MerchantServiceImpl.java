@@ -39,7 +39,7 @@ public class MerchantServiceImpl implements MerchantService {
                 .merchantId(savedMerchant.getId())
                 .email(request.getEmail())
                 .fullName(request.getName())
-                .role(UserRole.OWNER)
+                .role(UserRole.ADMIN)
                 .password(request.getPassword())
                 .build());
 

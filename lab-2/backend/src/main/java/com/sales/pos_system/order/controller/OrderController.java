@@ -33,7 +33,7 @@ public class OrderController {
     private final OrderMapper orderMapper;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> createOrder(
             @RequestParam UUID merchantId,
             @RequestParam UUID userId,
@@ -46,7 +46,7 @@ public class OrderController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> getOrderById(@PathVariable UUID id) {
         log.info("GET /api/orders/{} - Retrieving order", id);
         OrderResponse response = orderMapper.toResponse(orderService.getOrderById(id));
@@ -54,7 +54,7 @@ public class OrderController {
         return ResponseEntity.ok(response);
     }
     @GetMapping
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<OrderResponse>> getOrdersByMerchant(@RequestParam UUID merchantId) {
         log.info("GET /api/orders - Retrieving orders for merchant: {}", merchantId);
         List<Order> orders = orderService.getOrdersByMerchant(merchantId);
@@ -64,7 +64,7 @@ public class OrderController {
     }
 
     @GetMapping("/paged")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<Page<OrderResponse>> findAllOrdersByMerchant(
         @RequestParam UUID merchantId,
         @RequestParam(defaultValue = "0") int page,
@@ -80,7 +80,7 @@ public class OrderController {
     }
 
     @PostMapping("/{merchantId}/{orderId}/lines")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> addLineToOrder(
             @PathVariable UUID orderId,
             @PathVariable UUID merchantId,
@@ -93,7 +93,7 @@ public class OrderController {
     }
 
     @DeleteMapping("/{orderId}/lines/{lineId}")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> removeLineFromOrder(
             @PathVariable UUID orderId,
             @PathVariable UUID lineId) {
@@ -104,7 +104,7 @@ public class OrderController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> updateOrderStatus(
             @PathVariable UUID id,
             @Valid @RequestBody OrderStatusUpdateRequest request) {
@@ -115,7 +115,7 @@ public class OrderController {
     }
 
     @PostMapping("/{id}/close")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> closeOrder(@PathVariable UUID id) {
         log.info("POST /api/orders/{}/close - Closing order", id);
         OrderResponse response = orderMapper.toResponse(orderService.closeOrder(id));
@@ -124,7 +124,7 @@ public class OrderController {
     }
 
     @PostMapping("/{id}/cancel")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<OrderResponse> cancelOrder(@PathVariable UUID id) {
         log.info("POST /api/orders/{} - Cancelling order", id);
         OrderResponse response = orderMapper.toResponse(orderService.cancelOrder(id));
@@ -133,7 +133,7 @@ public class OrderController {
     }
 
     @PostMapping("/{orderId}/payment")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<PaymentIntentResponse> initiatePayment(
             @PathVariable UUID orderId,
             @Valid @RequestBody InitiatePaymentRequest request) {

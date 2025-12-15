@@ -25,20 +25,20 @@ public class InventoryController {
     private final InventoryService inventoryService;
 
     @PostMapping("/{productId}/{merchantId}")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<StockItemResponse> createStock(@PathVariable UUID productId,
             @PathVariable UUID merchantId){
         return ResponseEntity.ok(mapToResponse(inventoryService.createStock(productId, merchantId)));
     }
     
     @GetMapping("/product/{productId}")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<StockItemResponse> getStockByProductId(@PathVariable UUID productId) {
         return ResponseEntity.ok(mapToResponse(inventoryService.getStockByProductId(productId)));
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<List<StockItemResponse>> getStockByMerchant(@RequestParam UUID merchantId) {
         List<StockItem> stockItems = inventoryService.getStockByMerchant(merchantId);
         List<StockItemResponse> responses = stockItems.stream()
@@ -48,7 +48,7 @@ public class InventoryController {
     }
 
     @GetMapping("/paged")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<Page<StockItemResponse>> findAllStockItemsByMerchant(
         @RequestParam UUID merchantId,
         @RequestParam(defaultValue = "0") int page,
@@ -64,7 +64,7 @@ public class InventoryController {
     }
 
     @PatchMapping("/product/{productId}")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<StockItemResponse> updateStock(
             @PathVariable UUID productId,
             @Valid @RequestBody StockUpdateRequest request) {
@@ -72,7 +72,7 @@ public class InventoryController {
     }
 
     @GetMapping("/product/{productId}/availability")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<Boolean> checkAvailability(
             @PathVariable UUID productId,
             @RequestParam int quantity) {
@@ -80,7 +80,7 @@ public class InventoryController {
     }
 
     @PostMapping("/restock")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<Void> restockItem(@RequestParam UUID productId, @RequestParam int quantity) {
         inventoryService.restockItem(productId, quantity);
         return ResponseEntity.ok().build();
