@@ -10,9 +10,13 @@ import {
   Stack,
   CircularProgress,
   Alert,
+  Accordion,
+  AccordionSummary,
+  AccordionDetails,
 } from "@mui/material";
 import RestaurantIcon from "@mui/icons-material/Restaurant";
 import SpaIcon from "@mui/icons-material/Spa";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
@@ -23,7 +27,8 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const [items, setItems] = useState([]);
+  const [todayItems, setTodayItems] = useState([]);
+  const [futureItems, setFutureItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -62,42 +67,88 @@ export default function Dashboard() {
         setLoading(true);
         setError(null);
 
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const tomorrow = new Date(today);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+
         if (isFoodService || !isBeautySpa) {
           // Fetch orders for food service
           const orders = await fetchOrders(user.merchantId);
-          // Filter to OPEN orders and map to display format
-          const mappedItems = orders
+          
+          // Filter and map orders
+          const mappedOrders = orders
             .filter(o => o.status === "OPEN")
-            .map(order => ({
-              id: order.id,
-              name: order.createdBy?.fullName || "Customer",
-              time: order.createdAt ? new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "",
-              service: `${order.lines?.length || 0} items`,
-              note: order.paymentStatus === "PAID" ? "Paid" : order.paymentStatus === "PARTIALLY_PAID" ? "Partial" : "Unpaid",
-              status: order.paymentStatus === "PAID" ? "Ready" : "Pending",
-              rawOrder: order,
-            }));
-          setItems(mappedItems);
+            .map(order => {
+              const createdDate = order.createdAt ? new Date(order.createdAt) : new Date();
+              return {
+                id: order.id,
+                name: order.createdBy?.fullName || "Customer",
+                time: createdDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                service: `${order.lines?.length || 0} items`,
+                note: order.notes || (order.paymentStatus === "PAID" ? "Paid" : order.paymentStatus === "PARTIALLY_PAID" ? "Partial" : "Unpaid"),
+                status: order.paymentStatus === "PAID" ? "Ready" : "Pending",
+                rawOrder: order,
+                date: createdDate,
+              };
+            });
+
+          // Split into today and future
+          const todayOrders = mappedOrders.filter(o => {
+            const itemDate = new Date(o.date);
+            itemDate.setHours(0, 0, 0, 0);
+            return itemDate.getTime() === today.getTime();
+          });
+
+          const futureOrders = mappedOrders.filter(o => {
+            const itemDate = new Date(o.date);
+            itemDate.setHours(0, 0, 0, 0);
+            return itemDate.getTime() > today.getTime();
+          });
+
+          setTodayItems(todayOrders);
+          setFutureItems(futureOrders);
         } else {
           // Fetch reservations for beauty/spa
-          const today = new Date();
-          const start = today.toISOString().split('T')[0] + "T00:00:00";
-          const end = today.toISOString().split('T')[0] + "T23:59:59";
+          const todayStart = today.toISOString().split('T')[0] + "T00:00:00";
+          const futureEnd = new Date();
+          futureEnd.setDate(futureEnd.getDate() + 30); // Next 30 days
+          const futureEndStr = futureEnd.toISOString().split('T')[0] + "T23:59:59";
 
-          const reservations = await fetchReservationsByEmployee(user.id, start, end);
-          // Map to display format
-          const mappedItems = reservations
+          const reservations = await fetchReservationsByEmployee(user.id, todayStart, futureEndStr);
+          
+          // Map reservations
+          const mappedReservations = reservations
             .filter(r => r.status !== "CANCELLED" && r.status !== "COMPLETED")
-            .map(res => ({
-              id: res.id,
-              name: res.customerContact?.name || "Client",
-              time: res.startTime ? new Date(res.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "",
-              service: res.service?.name || "Service",
-              note: res.customerContact?.phone || "",
-              status: res.status === "IN_PROGRESS" ? "Checked In" : res.status === "BOOKED" ? "Scheduled" : res.status,
-              rawReservation: res,
-            }));
-          setItems(mappedItems);
+            .map(res => {
+              const startTime = res.startTime ? new Date(res.startTime) : new Date();
+              return {
+                id: res.id,
+                name: res.customerContact?.name || "Client",
+                time: startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                service: res.service?.name || "Service",
+                note: res.customerContact?.phone || "",
+                status: res.status === "IN_PROGRESS" ? "Checked In" : res.status === "BOOKED" ? "Scheduled" : res.status,
+                rawReservation: res,
+                date: startTime,
+              };
+            });
+
+          // Split into today and future
+          const todayReservations = mappedReservations.filter(r => {
+            const itemDate = new Date(r.date);
+            itemDate.setHours(0, 0, 0, 0);
+            return itemDate.getTime() === today.getTime();
+          });
+
+          const futureReservations = mappedReservations.filter(r => {
+            const itemDate = new Date(r.date);
+            itemDate.setHours(0, 0, 0, 0);
+            return itemDate.getTime() > today.getTime();
+          });
+
+          setTodayItems(todayReservations);
+          setFutureItems(futureReservations);
         }
       } catch (err) {
         console.error("Failed to fetch data:", err);
@@ -109,6 +160,21 @@ export default function Dashboard() {
 
     loadData();
   }, [user?.merchantId, user?.id, isFoodService, isBeautySpa]);
+
+  // Group future items by date
+  const groupedFutureItems = futureItems.reduce((acc, item) => {
+    const dateKey = new Date(item.date).toLocaleDateString(undefined, { 
+      weekday: 'long', 
+      month: 'long', 
+      day: 'numeric', 
+      year: 'numeric' 
+    });
+    if (!acc[dateKey]) {
+      acc[dateKey] = [];
+    }
+    acc[dateKey].push(item);
+    return acc;
+  }, {});
 
   const today = new Date();
   const options = { month: "long", day: "numeric", year: "numeric" };
@@ -130,17 +196,97 @@ export default function Dashboard() {
     return statusColors[status] || { bg: "#f5f5f5", color: "#616161" };
   };
 
+  const renderItemCard = (item, index) => (
+    <Card
+      key={item.id || index}
+      sx={{
+        display: "flex",
+        p: 2,
+        borderLeft: `4px solid ${config.color}`,
+        "&:hover": {
+          boxShadow: 3,
+        },
+      }}
+    >
+      {/* Left: Icon placeholder */}
+      <Box
+        sx={{
+          width: 100,
+          height: 100,
+          bgcolor: config.bgColor,
+          borderRadius: 2,
+          mr: 2,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Box sx={{ color: config.color, fontSize: 40 }}>
+          {isFoodService ? <RestaurantIcon fontSize="inherit" /> : <SpaIcon fontSize="inherit" />}
+        </Box>
+      </Box>
+      {/* Right: Details and buttons */}
+      <Box
+        sx={{
+          flexGrow: 1,
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+          <Typography variant="h6">
+            {item.name} {item.time && `| ${item.time}`}
+          </Typography>
+          <Chip
+            label={item.status}
+            size="small"
+            sx={{
+              bgcolor: getStatusColor(item.status).bg,
+              color: getStatusColor(item.status).color,
+              fontWeight: 500,
+            }}
+          />
+        </Box>
+        <Typography variant="body2" color="text.secondary">
+          {isBeautySpa ? "Service" : "Items"}: {item.service}
+        </Typography>
+        {item.note && (
+          <Typography variant="body2" color="text.secondary">
+            Note: {item.note}
+          </Typography>
+        )}
+        <Box sx={{ mt: 2, display: "flex", gap: 2 }}>
+          <Button
+            variant="outlined"
+            size="small"
+            sx={{ borderColor: config.color, color: config.color }}
+            onClick={() => navigate("/employee/orders", { state: { order: item.rawOrder || item.rawReservation || item } })}
+          >
+            View Details
+          </Button>
+          <Button
+            variant="contained"
+            size="small"
+            sx={{ bgcolor: config.color, "&:hover": { bgcolor: config.color, filter: "brightness(0.9)" } }}
+          >
+            {config.actionLabel}
+          </Button>
+        </Box>
+      </Box>
+    </Card>
+  );
+
   return (
     <EmployeeLayout>
       {/* Date and section header */}
       <Container sx={{ mb: 2, ml: 12 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1 }}>
           <Typography variant="h5" sx={{ fontWeight: "bold" }}>
-            My Day - {formattedDate}
+            My Schedule
           </Typography>
         </Box>
         <Typography variant="body2" color="text.secondary">
-          {isBeautySpa ? "Upcoming appointments" : "Active orders"}
+          {isBeautySpa ? "Your appointments" : "Your orders"}
         </Typography>
       </Container>
 
@@ -152,105 +298,79 @@ export default function Dashboard() {
           </Box>
         ) : error ? (
           <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>
-        ) : items.length === 0 ? (
-          <Paper elevation={0} sx={{ p: 4, textAlign: "center", bgcolor: "#ffffff" }}>
-            <Typography color="text.secondary">
-              {isBeautySpa ? "No appointments for today" : "No active orders"}
-            </Typography>
-          </Paper>
         ) : (
-          <Paper
-            elevation={0}
-            sx={{
-              p: 3,
-              borderRadius: 0,
-              bgcolor: "#ffffff",
-              maxHeight: "70vh",
-              overflowY: "auto",
-            }}
-          >
-            <Stack spacing={3}>
-              {items.map((item, index) => (
-                <Card
-                  key={item.id || index}
-                  sx={{
-                    display: "flex",
-                    p: 2,
-                    borderLeft: `4px solid ${config.color}`,
-                    "&:hover": {
-                      boxShadow: 3,
-                    },
-                  }}
-                >
-                  {/* Left: Icon placeholder */}
-                  <Box
-                    sx={{
-                      width: 100,
-                      height: 100,
-                      bgcolor: config.bgColor,
-                      borderRadius: 2,
-                      mr: 2,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Box sx={{ color: config.color, fontSize: 40 }}>
-                      {isFoodService ? <RestaurantIcon fontSize="inherit" /> : <SpaIcon fontSize="inherit" />}
-                    </Box>
-                  </Box>
-                  {/* Right: Details and buttons */}
-                  <Box
-                    sx={{
-                      flexGrow: 1,
-                      display: "flex",
-                      flexDirection: "column",
-                    }}
-                  >
-                    <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                      <Typography variant="h6">
-                        {item.name} {item.time && `| ${item.time}`}
+          <>
+            {/* Today's Items */}
+            <Paper
+              elevation={0}
+              sx={{
+                p: 3,
+                mb: 3,
+                borderRadius: 2,
+                bgcolor: "#ffffff",
+              }}
+            >
+              <Typography variant="h6" sx={{ fontWeight: "bold", mb: 2 }}>
+                Today - {formattedDate}
+              </Typography>
+              
+              {todayItems.length === 0 ? (
+                <Typography color="text.secondary" sx={{ py: 2 }}>
+                  {isBeautySpa ? "No appointments for today" : "No active orders for today"}
+                </Typography>
+              ) : (
+                <Stack spacing={2}>
+                  {todayItems.map((item, index) => renderItemCard(item, index))}
+                </Stack>
+              )}
+            </Paper>
+
+            {/* Future Items */}
+            {futureItems.length > 0 && (
+              <Paper
+                elevation={0}
+                sx={{
+                  p: 3,
+                  borderRadius: 2,
+                  bgcolor: "#ffffff",
+                }}
+              >
+                <Typography variant="h6" sx={{ fontWeight: "bold", mb: 2 }}>
+                  Upcoming {config.itemLabel}
+                </Typography>
+
+                {Object.entries(groupedFutureItems).map(([date, items]) => (
+                  <Accordion key={date} sx={{ mb: 1 }}>
+                    <AccordionSummary
+                      expandIcon={<ExpandMoreIcon />}
+                      sx={{ 
+                        bgcolor: config.bgColor,
+                        borderLeft: `4px solid ${config.color}`,
+                      }}
+                    >
+                      <Typography sx={{ fontWeight: 600 }}>
+                        {date} ({items.length} {items.length === 1 ? config.itemLabelSingular.toLowerCase() : config.itemLabel.toLowerCase()})
                       </Typography>
-                      <Chip
-                        label={item.status}
-                        size="small"
-                        sx={{
-                          bgcolor: getStatusColor(item.status).bg,
-                          color: getStatusColor(item.status).color,
-                          fontWeight: 500,
-                        }}
-                      />
-                    </Box>
-                    <Typography variant="body2" color="text.secondary">
-                      {isBeautySpa ? "Service" : "Items"}: {item.service}
-                    </Typography>
-                    {item.note && (
-                      <Typography variant="body2" color="text.secondary">
-                        Note: {item.note}
-                      </Typography>
-                    )}
-                    <Box sx={{ mt: 2, display: "flex", gap: 2 }}>
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        sx={{ borderColor: config.color, color: config.color }}
-                        onClick={() => navigate("/employee/orders", { state: { order: item.rawOrder || item.rawReservation || item } })}
-                      >
-                        View Details
-                      </Button>
-                      <Button
-                        variant="contained"
-                        size="small"
-                        sx={{ bgcolor: config.color, "&:hover": { bgcolor: config.color, filter: "brightness(0.9)" } }}
-                      >
-                        {config.actionLabel}
-                      </Button>
-                    </Box>
-                  </Box>
-                </Card>
-              ))}
-            </Stack>
-          </Paper>
+                    </AccordionSummary>
+                    <AccordionDetails sx={{ pt: 2 }}>
+                      <Stack spacing={2}>
+                        {items.map((item, index) => renderItemCard(item, index))}
+                      </Stack>
+                    </AccordionDetails>
+                  </Accordion>
+                ))}
+              </Paper>
+            )}
+
+            {/* Empty state */}
+            {todayItems.length === 0 && futureItems.length === 0 && (
+              <Paper elevation={0} sx={{ p: 4, textAlign: "center", bgcolor: "#ffffff" }}>
+                <Typography color="text.secondary">
+                  {isBeautySpa ? "No appointments scheduled" : "No orders scheduled"}
+                </Typography>
+              </Paper>
+            )}
+          </>
         )}
       </Container>
     </EmployeeLayout>

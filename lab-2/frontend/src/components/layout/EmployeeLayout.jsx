@@ -99,7 +99,7 @@ export default function EmployeeLayout({ children }) {
                 variant="text"
                 startIcon={config.newItemIcon}
                 sx={{ color: config.color, textTransform: "none" }}
-                onClick={() => navigate("/employee/dashboard")}
+                onClick={() => navigate("/employee/new-booking")}
               >
                 {config.newItemLabel}
               </Button>
