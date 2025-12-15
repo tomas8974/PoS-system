@@ -7,6 +7,11 @@ import com.sales.pos_system.pricing.service.PricingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -55,13 +60,28 @@ public class PricingController {
 
     @GetMapping("/tax-rates")
     public ResponseEntity<List<TaxRateResponse>> getActiveTaxRates(@RequestParam UUID merchantId) {
-        log.info("GET /api/pricing/tax-rates - Fetching active tax rates for merchant: {}", merchantId);
+        log.info("GET /api/pricing/tax-rates/paged - Fetching paged active tax rates for merchant: {}", merchantId);
         List<TaxRate> taxRates = pricingService.getActiveTaxRates(merchantId);
         log.debug("Found {} active tax rates", taxRates.size());
         List<TaxRateResponse> taxRateResponses = taxRates.stream()
         .map(this::mapToTaxRateResponse)
         .toList();
         return ResponseEntity.ok(taxRateResponses);
+    }
+
+    @GetMapping("/tax-rates/paged")
+    public ResponseEntity<Page<TaxRateResponse>> findAllActiveTaxRates(
+        @RequestParam UUID merchantId,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size,
+        @RequestParam(defaultValue = "effectiveFrom") String sortBy,
+        @RequestParam(defaultValue = "false") boolean ascending
+    ) {
+        Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<TaxRate> taxRates = pricingService.findAllActiveTaxRates(merchantId, pageable);
+        Page<TaxRateResponse> responses = taxRates.map(this::mapToTaxRateResponse);
+        return ResponseEntity.ok(responses);
     }
 
     // Discounts
