@@ -9,6 +9,13 @@ const HTTP_ERROR_MESSAGES = {
   503: "Service unavailable. Please try again later."
 };
 
+// Generic backend messages to ignore (use fallback instead)
+const GENERIC_MESSAGES = [
+  "An unexpected error occurred",
+  "Internal Server Error",
+  "An error occurred"
+];
+
 // Stripe status mappings
 const STRIPE_STATUS_MESSAGES = {
   requires_action: "Please complete card verification in the popup window.",
@@ -26,14 +33,15 @@ const STRIPE_STATUS_MESSAGES = {
  * @returns {string} User-friendly error message
  */
 export function formatApiError(error, fallbackMessage = "An error occurred.") {
-  // Backend provided a message
-  if (error?.response?.data?.message) {
-    return error.response.data.message;
+  // Backend provided a message (but skip generic ones)
+  const backendMessage = error?.response?.data?.message;
+  if (backendMessage && !GENERIC_MESSAGES.includes(backendMessage)) {
+    return backendMessage;
   }
 
-  // HTTP status code mapping
+  // HTTP status code mapping (skip 500 to use context-specific fallback)
   const status = error?.response?.status;
-  if (status && HTTP_ERROR_MESSAGES[status]) {
+  if (status && status !== 500 && HTTP_ERROR_MESSAGES[status]) {
     return HTTP_ERROR_MESSAGES[status];
   }
 
@@ -47,8 +55,8 @@ export function formatApiError(error, fallbackMessage = "An error occurred.") {
     return "Request timed out. Please try again.";
   }
 
-  // Fallback
-  return error?.message || fallbackMessage;
+  // Fallback - use context-specific message
+  return fallbackMessage;
 }
 
 /**
