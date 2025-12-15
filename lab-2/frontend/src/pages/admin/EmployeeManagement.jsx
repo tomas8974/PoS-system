@@ -32,6 +32,7 @@ import EmployeeTypeChip from "../../components/common/EmployeeTypeChip";
 import AdminLayout from "../../components/layout/AdminLayout";
 import { useAuth } from "../../context/AuthContext";
 import { fetchUsersByMerchant, createUser, updateUser, deleteUser } from "../../api/userApi";
+import { formatApiError } from "../../utils/errorUtils";
 
 export default function EmployeeManagement() {
   const { user } = useAuth();
@@ -88,7 +89,7 @@ export default function EmployeeManagement() {
         setEmployeeData(data.map(mapUserToEmployee));
       } catch (err) {
         console.error("Failed to fetch employees:", err);
-        setError(err.response?.data?.message || err.message || "Failed to load employees");
+        setError(formatApiError(err, "Unable to load employees. Please refresh the page."));
       } finally {
         setLoading(false);
       }
@@ -152,7 +153,7 @@ export default function EmployeeManagement() {
       console.error("Failed to create employee:", err);
       setSnackbar({
         open: true,
-        message: err.response?.data?.message || "Failed to add employee",
+        message: formatApiError(err, "Unable to add employee. Please try again."),
         severity: "error"
       });
     } finally {
@@ -182,7 +183,7 @@ export default function EmployeeManagement() {
       console.error("Failed to update employee:", err);
       setSnackbar({
         open: true,
-        message: err.response?.data?.message || "Failed to update employee",
+        message: formatApiError(err, "Unable to update employee. Please try again."),
         severity: "error"
       });
     } finally {
@@ -203,7 +204,7 @@ export default function EmployeeManagement() {
       console.error("Failed to delete employee:", err);
       setSnackbar({
         open: true,
-        message: err.response?.data?.message || "Failed to delete employee",
+        message: formatApiError(err, "Unable to remove employee. Please try again."),
         severity: "error"
       });
     } finally {

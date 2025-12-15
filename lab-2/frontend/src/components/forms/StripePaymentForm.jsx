@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import { CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import paymentApi from '../../api/paymentApi';
+import { formatApiError, formatStripeStatus } from '../../utils/errorUtils';
 
 export default function StripePaymentForm({ orderId, amountCents, onSuccess, onError }) {
   const stripe = useStripe();
@@ -58,11 +59,12 @@ export default function StripePaymentForm({ orderId, amountCents, onSuccess, onE
           });
         }
       } else {
-        setError(`Payment status: ${confirmedIntent.status}`);
-        if (onError) onError({ message: `Payment status: ${confirmedIntent.status}` });
+        const statusMessage = formatStripeStatus(confirmedIntent.status);
+        setError(statusMessage);
+        if (onError) onError({ message: statusMessage });
       }
     } catch (err) {
-      const errorMessage = err.response?.data?.message || err.message;
+      const errorMessage = formatApiError(err, "Unable to process payment. Please try again.");
       setError(errorMessage);
       if (onError) onError(err);
     } finally {

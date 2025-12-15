@@ -15,6 +15,7 @@ import { loadStripe } from "@stripe/stripe-js";
 import StripePaymentForm from "../../components/forms/StripePaymentForm";
 import { STRIPE_CONFIG } from "../../config/stripe";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
+import { formatApiError } from "../../utils/errorUtils";
 
 const stripePromise = loadStripe(STRIPE_CONFIG.publicKey);
 
@@ -71,7 +72,7 @@ export default function PaymentFlow() {
   };
 
   const handlePaymentError = (err) => {
-    setError(err.message || "Payment failed");
+    setError(formatApiError(err, "Payment failed. Please try again or use a different payment method."));
   };
 
   return (
