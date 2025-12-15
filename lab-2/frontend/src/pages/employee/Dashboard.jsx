@@ -41,7 +41,7 @@ export default function Dashboard() {
     FOOD_SERVICE: {
       itemLabel: "Orders",
       itemLabelSingular: "Order",
-      actionLabel: "Take Order",
+      actionLabel: "Go to payment",
       icon: <RestaurantIcon />,
       color: "#ff9800",
       bgColor: "#fff3e0",
@@ -49,7 +49,7 @@ export default function Dashboard() {
     BEAUTY_SPA: {
       itemLabel: "Appointments",
       itemLabelSingular: "Appointment",
-      actionLabel: "Start Service",
+      actionLabel: "Go to payment",
       icon: <SpaIcon />,
       color: "#e91e63",
       bgColor: "#fce4ec",
@@ -268,6 +268,7 @@ export default function Dashboard() {
             variant="contained"
             size="small"
             sx={{ bgcolor: config.color, "&:hover": { bgcolor: config.color, filter: "brightness(0.9)" } }}
+            onClick={() => navigate("/employee/payment", { state: { order: item.rawOrder || item.rawReservation || item } })}
           >
             {config.actionLabel}
           </Button>

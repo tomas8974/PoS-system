@@ -18,15 +18,13 @@ import {
   DialogActions,
   Snackbar,
   Alert,
-  Chip,
-  Divider,
   CircularProgress,
 } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AdminLayout from "../../components/layout/AdminLayout";
-import { useAuth } from "../../context/AuthContext";
+import MerchantSelector from "../../components/common/MerchantSelector";
 import {
   fetchProducts,
   createProduct,
@@ -39,15 +37,15 @@ import {
 } from "../../api/catalogApi";
 
 export default function CatalogueManagement() {
-  const { user } = useAuth();
+  const [selectedMerchantId, setSelectedMerchantId] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const [serviceSearch, setServiceSearch] = useState("");
 
   // Data states
   const [productData, setProductData] = useState([]);
   const [serviceData, setServiceData] = useState([]);
-  const [loadingProducts, setLoadingProducts] = useState(true);
-  const [loadingServices, setLoadingServices] = useState(true);
+  const [loadingProducts, setLoadingProducts] = useState(false);
+  const [loadingServices, setLoadingServices] = useState(false);
   const [error, setError] = useState(null);
 
   // Product modal states
@@ -106,13 +104,18 @@ export default function CatalogueManagement() {
     basePriceCents: serv.basePrice || 0,
   });
 
-  // Fetch data on mount
+  // Fetch data when merchant changes
   useEffect(() => {
+    if (!selectedMerchantId) {
+      setProductData([]);
+      setServiceData([]);
+      return;
+    }
+
     const loadProducts = async () => {
-      if (!user?.merchantId) return;
       try {
         setLoadingProducts(true);
-        const data = await fetchProducts(user.merchantId);
+        const data = await fetchProducts(selectedMerchantId);
         setProductData(data.map(mapProduct));
       } catch (err) {
         console.error("Failed to fetch products:", err);
@@ -123,10 +126,9 @@ export default function CatalogueManagement() {
     };
 
     const loadServices = async () => {
-      if (!user?.merchantId) return;
       try {
         setLoadingServices(true);
-        const data = await fetchServices(user.merchantId);
+        const data = await fetchServices(selectedMerchantId);
         setServiceData(data.map(mapService));
       } catch (err) {
         console.error("Failed to fetch services:", err);
@@ -138,7 +140,7 @@ export default function CatalogueManagement() {
 
     loadProducts();
     loadServices();
-  }, [user?.merchantId]);
+  }, [selectedMerchantId]);
 
   // ---------- PRODUCT HANDLERS ----------
   const handleProductView = (product) => {
@@ -158,6 +160,10 @@ export default function CatalogueManagement() {
   };
 
   const handleProductAdd = () => {
+    if (!selectedMerchantId) {
+      setSnackbar({ open: true, message: "Please select a business first", severity: "warning" });
+      return;
+    }
     setProductForm({ name: "", sku: "", description: "", price: "" });
     setProductAddOpen(true);
   };
@@ -173,7 +179,7 @@ export default function CatalogueManagement() {
   };
 
   const handleSaveProductAdd = async () => {
-    if (!user?.merchantId) return;
+    if (!selectedMerchantId) return;
     setSavingProduct(true);
     try {
       const productData = {
@@ -182,7 +188,7 @@ export default function CatalogueManagement() {
         description: productForm.description,
         basePrice: Math.round(parseFloat(productForm.price) * 100),
       };
-      const newProduct = await createProduct(user.merchantId, productData);
+      const newProduct = await createProduct(selectedMerchantId, productData);
       setProductData((prev) => [mapProduct(newProduct), ...prev]);
       setProductAddOpen(false);
       setSnackbar({ open: true, message: "Product added successfully!", severity: "success" });
@@ -250,6 +256,10 @@ export default function CatalogueManagement() {
   };
 
   const handleServiceAdd = () => {
+    if (!selectedMerchantId) {
+      setSnackbar({ open: true, message: "Please select a business first", severity: "warning" });
+      return;
+    }
     setServiceForm({ name: "", description: "", duration: "", price: "" });
     setServiceAddOpen(true);
   };
@@ -265,11 +275,11 @@ export default function CatalogueManagement() {
   };
 
   const handleSaveServiceAdd = async () => {
-    if (!user?.merchantId) return;
+    if (!selectedMerchantId) return;
     setSavingService(true);
     try {
       const serviceData = {
-        merchantId: user.merchantId,
+        merchantId: selectedMerchantId,
         name: serviceForm.name,
         description: serviceForm.description,
         durationMinutes: parseInt(serviceForm.duration, 10),
@@ -343,167 +353,180 @@ export default function CatalogueManagement() {
 
   return (
     <AdminLayout>
-      {/* ---------- PRODUCTS TABLE ---------- */}
-      <Box sx={{ mb: 6 }}>
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
-          <Typography variant="h5" sx={{ fontWeight: "bold" }}>
-            Products
-          </Typography>
-          <Button
-            variant="contained"
-            onClick={handleProductAdd}
-            sx={{ backgroundColor: "#424242", "&:hover": { backgroundColor: "#333333" }, textTransform: "none", fontWeight: 600 }}
-          >
-            Add Product
-          </Button>
-        </Box>
+      <Typography variant="h5" sx={{ fontWeight: "bold", mb: 3 }}>
+        Catalogue Management
+      </Typography>
 
-        <TextField
-          fullWidth
-          placeholder="Search by ID, name, SKU, or description"
-          value={productSearch}
-          onChange={(e) => setProductSearch(e.target.value)}
-          sx={{ mb: 2 }}
-          size="medium"
-        />
+      {/* Merchant Selector */}
+      <MerchantSelector
+        value={selectedMerchantId}
+        onChange={setSelectedMerchantId}
+        label="Select Business"
+      />
 
-        {loadingProducts ? (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-            <CircularProgress />
+      {selectedMerchantId && (
+        <>
+          {/* ---------- PRODUCTS TABLE ---------- */}
+          <Box sx={{ mb: 6 }}>
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: "bold" }}>
+                Products
+              </Typography>
+              <Button
+                variant="contained"
+                onClick={handleProductAdd}
+                sx={{ backgroundColor: "#424242", "&:hover": { backgroundColor: "#333333" }, textTransform: "none", fontWeight: 600 }}
+              >
+                Add Product
+              </Button>
+            </Box>
+
+            <TextField
+              fullWidth
+              placeholder="Search by ID, name, SKU, or description"
+              value={productSearch}
+              onChange={(e) => setProductSearch(e.target.value)}
+              sx={{ mb: 2 }}
+              size="medium"
+            />
+
+            {loadingProducts ? (
+              <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+                <CircularProgress />
+              </Box>
+            ) : (
+              <TableContainer component={Paper} sx={{ borderRadius: 2, boxShadow: "0 2px 6px rgba(0,0,0,0.08)", maxHeight: 400, overflowY: "auto" }}>
+                <Table stickyHeader>
+                  <TableHead>
+                    <TableRow sx={{ bgcolor: "#f5f5f5" }}>
+                      {["Product ID", "Product Name", "SKU", "Description", "Base Price", "Actions"].map((head) => (
+                        <TableCell key={head} sx={{ fontWeight: "bold", color: "text.primary" }}>
+                          {head}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {filteredProducts.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                          <Typography color="text.secondary">No products found for this business</Typography>
+                        </TableCell>
+                      </TableRow>
+                    ) : filteredProducts.map((prod) => (
+                      <TableRow key={prod.id} hover>
+                        <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
+                          {prod.id?.substring(0, 8)}...
+                        </TableCell>
+                        <TableCell>{prod.name}</TableCell>
+                        <TableCell>{prod.sku || "-"}</TableCell>
+                        <TableCell sx={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {prod.description || "-"}
+                        </TableCell>
+                        <TableCell>{prod.price}</TableCell>
+                        <TableCell>
+                          <Box sx={{ display: "flex", gap: 1 }}>
+                            <IconButton sx={{ color: "#1976d2" }} onClick={() => handleProductView(prod)} title="View Details">
+                              <VisibilityIcon />
+                            </IconButton>
+                            <IconButton sx={{ color: "#424242" }} onClick={() => handleProductEdit(prod)} title="Edit">
+                              <EditIcon />
+                            </IconButton>
+                            <IconButton sx={{ color: "#d32f2f" }} onClick={() => handleProductDelete(prod)} title="Delete">
+                              <DeleteIcon />
+                            </IconButton>
+                          </Box>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
           </Box>
-        ) : (
-          <TableContainer component={Paper} sx={{ borderRadius: 2, boxShadow: "0 2px 6px rgba(0,0,0,0.08)", maxHeight: 400, overflowY: "auto" }}>
-            <Table stickyHeader>
-              <TableHead>
-                <TableRow sx={{ bgcolor: "#f5f5f5" }}>
-                  {["Product ID", "Product Name", "SKU", "Description", "Base Price", "Actions"].map((head) => (
-                    <TableCell key={head} sx={{ fontWeight: "bold", color: "text.primary" }}>
-                      {head}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {filteredProducts.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
-                      <Typography color="text.secondary">No products found</Typography>
-                    </TableCell>
-                  </TableRow>
-                ) : filteredProducts.map((prod) => (
-                  <TableRow key={prod.id} hover>
-                    <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
-                      {prod.id?.substring(0, 8)}...
-                    </TableCell>
-                    <TableCell>{prod.name}</TableCell>
-                    <TableCell>{prod.sku || "-"}</TableCell>
-                    <TableCell sx={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {prod.description || "-"}
-                    </TableCell>
-                    <TableCell>{prod.price}</TableCell>
-                    <TableCell>
-                      <Box sx={{ display: "flex", gap: 1 }}>
-                        <IconButton sx={{ color: "#1976d2" }} onClick={() => handleProductView(prod)} title="View Details">
-                          <VisibilityIcon />
-                        </IconButton>
-                        <IconButton sx={{ color: "#424242" }} onClick={() => handleProductEdit(prod)} title="Edit">
-                          <EditIcon />
-                        </IconButton>
-                        <IconButton sx={{ color: "#d32f2f" }} onClick={() => handleProductDelete(prod)} title="Delete">
-                          <DeleteIcon />
-                        </IconButton>
-                      </Box>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
-      </Box>
 
-      {/* ---------- SERVICES TABLE ---------- */}
-      <Box>
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
-          <Typography variant="h5" sx={{ fontWeight: "bold" }}>
-            Services
-          </Typography>
-          <Button
-            variant="contained"
-            onClick={handleServiceAdd}
-            sx={{ backgroundColor: "#424242", "&:hover": { backgroundColor: "#333333" }, textTransform: "none", fontWeight: 600 }}
-          >
-            Add Service
-          </Button>
-        </Box>
+          {/* ---------- SERVICES TABLE ---------- */}
+          <Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: "bold" }}>
+                Services
+              </Typography>
+              <Button
+                variant="contained"
+                onClick={handleServiceAdd}
+                sx={{ backgroundColor: "#424242", "&:hover": { backgroundColor: "#333333" }, textTransform: "none", fontWeight: 600 }}
+              >
+                Add Service
+              </Button>
+            </Box>
 
-        <TextField
-          fullWidth
-          placeholder="Search by ID, name, or description"
-          value={serviceSearch}
-          onChange={(e) => setServiceSearch(e.target.value)}
-          sx={{ mb: 2 }}
-          size="medium"
-        />
+            <TextField
+              fullWidth
+              placeholder="Search by ID, name, or description"
+              value={serviceSearch}
+              onChange={(e) => setServiceSearch(e.target.value)}
+              sx={{ mb: 2 }}
+              size="medium"
+            />
 
-        {loadingServices ? (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-            <CircularProgress />
+            {loadingServices ? (
+              <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+                <CircularProgress />
+              </Box>
+            ) : (
+              <TableContainer component={Paper} sx={{ borderRadius: 2, boxShadow: "0 2px 6px rgba(0,0,0,0.08)", maxHeight: 400, overflowY: "auto" }}>
+                <Table stickyHeader>
+                  <TableHead>
+                    <TableRow sx={{ bgcolor: "#f5f5f5" }}>
+                      {["Service ID", "Service Name", "Description", "Duration (min)", "Base Price", "Actions"].map((head) => (
+                        <TableCell key={head} sx={{ fontWeight: "bold", color: "text.primary" }}>
+                          {head}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {filteredServices.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                          <Typography color="text.secondary">No services found for this business</Typography>
+                        </TableCell>
+                      </TableRow>
+                    ) : filteredServices.map((serv) => (
+                      <TableRow key={serv.id} hover>
+                        <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
+                          {serv.id?.substring(0, 8)}...
+                        </TableCell>
+                        <TableCell>{serv.name}</TableCell>
+                        <TableCell sx={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {serv.description || "-"}
+                        </TableCell>
+                        <TableCell>{serv.duration}</TableCell>
+                        <TableCell>{serv.price}</TableCell>
+                        <TableCell>
+                          <Box sx={{ display: "flex", gap: 1 }}>
+                            <IconButton sx={{ color: "#1976d2" }} onClick={() => handleServiceView(serv)} title="View Details">
+                              <VisibilityIcon />
+                            </IconButton>
+                            <IconButton sx={{ color: "#424242" }} onClick={() => handleServiceEdit(serv)} title="Edit">
+                              <EditIcon />
+                            </IconButton>
+                            <IconButton sx={{ color: "#d32f2f" }} onClick={() => handleServiceDelete(serv)} title="Delete">
+                              <DeleteIcon />
+                            </IconButton>
+                          </Box>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
           </Box>
-        ) : (
-          <TableContainer component={Paper} sx={{ borderRadius: 2, boxShadow: "0 2px 6px rgba(0,0,0,0.08)", maxHeight: 400, overflowY: "auto" }}>
-            <Table stickyHeader>
-              <TableHead>
-                <TableRow sx={{ bgcolor: "#f5f5f5" }}>
-                  {["Service ID", "Service Name", "Description", "Duration (min)", "Base Price", "Actions"].map((head) => (
-                    <TableCell key={head} sx={{ fontWeight: "bold", color: "text.primary" }}>
-                      {head}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {filteredServices.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
-                      <Typography color="text.secondary">No services found</Typography>
-                    </TableCell>
-                  </TableRow>
-                ) : filteredServices.map((serv) => (
-                  <TableRow key={serv.id} hover>
-                    <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
-                      {serv.id?.substring(0, 8)}...
-                    </TableCell>
-                    <TableCell>{serv.name}</TableCell>
-                    <TableCell sx={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {serv.description || "-"}
-                    </TableCell>
-                    <TableCell>{serv.duration}</TableCell>
-                    <TableCell>{serv.price}</TableCell>
-                    <TableCell>
-                      <Box sx={{ display: "flex", gap: 1 }}>
-                        <IconButton sx={{ color: "#1976d2" }} onClick={() => handleServiceView(serv)} title="View Details">
-                          <VisibilityIcon />
-                        </IconButton>
-                        <IconButton sx={{ color: "#424242" }} onClick={() => handleServiceEdit(serv)} title="Edit">
-                          <EditIcon />
-                        </IconButton>
-                        <IconButton sx={{ color: "#d32f2f" }} onClick={() => handleServiceDelete(serv)} title="Delete">
-                          <DeleteIcon />
-                        </IconButton>
-                      </Box>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
-      </Box>
+        </>
+      )}
 
-      {/* ========== PRODUCT DIALOGS ========== */}
-
-      {/* Product View Dialog */}
+      {/* All dialogs remain the same - just showing product view as example */}
       <Dialog open={productViewOpen} onClose={() => setProductViewOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Product Details</DialogTitle>
         <DialogContent>
@@ -522,7 +545,7 @@ export default function CatalogueManagement() {
         </DialogActions>
       </Dialog>
 
-      {/* Product Add Dialog */}
+      {/* Product Add/Edit/Delete dialogs - keeping existing implementation */}
       <Dialog open={productAddOpen} onClose={() => setProductAddOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Add New Product</DialogTitle>
         <DialogContent>
@@ -541,7 +564,6 @@ export default function CatalogueManagement() {
         </DialogActions>
       </Dialog>
 
-      {/* Product Edit Dialog */}
       <Dialog open={productEditOpen} onClose={() => setProductEditOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Edit Product</DialogTitle>
         <DialogContent>
@@ -560,7 +582,6 @@ export default function CatalogueManagement() {
         </DialogActions>
       </Dialog>
 
-      {/* Product Delete Dialog */}
       <Dialog open={productDeleteOpen} onClose={() => setProductDeleteOpen(false)}>
         <DialogTitle>Confirm Delete</DialogTitle>
         <DialogContent>
@@ -574,9 +595,7 @@ export default function CatalogueManagement() {
         </DialogActions>
       </Dialog>
 
-      {/* ========== SERVICE DIALOGS ========== */}
-
-      {/* Service View Dialog */}
+      {/* Service dialogs - keeping existing implementation */}
       <Dialog open={serviceViewOpen} onClose={() => setServiceViewOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Service Details</DialogTitle>
         <DialogContent>
@@ -595,7 +614,6 @@ export default function CatalogueManagement() {
         </DialogActions>
       </Dialog>
 
-      {/* Service Add Dialog */}
       <Dialog open={serviceAddOpen} onClose={() => setServiceAddOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Add New Service</DialogTitle>
         <DialogContent>
@@ -614,7 +632,6 @@ export default function CatalogueManagement() {
         </DialogActions>
       </Dialog>
 
-      {/* Service Edit Dialog */}
       <Dialog open={serviceEditOpen} onClose={() => setServiceEditOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Edit Service</DialogTitle>
         <DialogContent>
@@ -633,7 +650,6 @@ export default function CatalogueManagement() {
         </DialogActions>
       </Dialog>
 
-      {/* Service Delete Dialog */}
       <Dialog open={serviceDeleteOpen} onClose={() => setServiceDeleteOpen(false)}>
         <DialogTitle>Confirm Delete</DialogTitle>
         <DialogContent>

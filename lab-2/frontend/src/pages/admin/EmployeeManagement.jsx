@@ -30,16 +30,16 @@ import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EmployeeTypeChip from "../../components/common/EmployeeTypeChip";
 import AdminLayout from "../../components/layout/AdminLayout";
-import { useAuth } from "../../context/AuthContext";
+import MerchantSelector from "../../components/common/MerchantSelector";
 import { fetchUsersByMerchant, createUser, updateUser, deleteUser } from "../../api/userApi";
 
 export default function EmployeeManagement() {
-  const { user } = useAuth();
+  const [selectedMerchantId, setSelectedMerchantId] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
 
   // Data state
   const [employeeData, setEmployeeData] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   // Modal states
@@ -60,42 +60,96 @@ export default function EmployeeManagement() {
     password: "",
     role: "EMPLOYEE",
     employeeType: "",
-    status: "Active",
   });
 
-  // Map backend user data to frontend format
+  // Map backend user data to frontend format - matching actual backend fields
   const mapUserToEmployee = (user) => ({
     id: user.id,
-    name: user.fullName,
+    name: user.fullName || user.full_name, // Handle both camelCase and snake_case
     email: user.email,
-    role: user.role === "MANAGER" ? "Manager" : "Employee",
+    role: user.role === "MANAGER" ? "Manager" : user.role === "OWNER" ? "Owner" : "Employee",
     backendRole: user.role,
-    employeeType: user.employeeType || "",
-    hireDate: user.createdAt ? new Date(user.createdAt).toISOString().split("T")[0] : "N/A",
-    status: user.status === "ACTIVE" ? "Active" : "Inactive",
-    backendStatus: user.status,
+    employeeType: user.employeeType || user.employee_type || "",
+    hireDate: user.hireDate || user.hire_date || user.createdAt || user.created_at 
+      ? new Date(user.hireDate || user.hire_date || user.createdAt || user.created_at).toISOString().split("T")[0] 
+      : "N/A",
+    status: (user.status || "ACTIVE") === "ACTIVE" ? "Active" : "Inactive",
+    backendStatus: user.status || "ACTIVE",
+    merchantId: user.merchantId || user.merchant_id,
   });
 
-  // Fetch employees on mount
+  // Fetch employees when merchant changes
   useEffect(() => {
-    const loadEmployees = async () => {
-      if (!user?.merchantId) return;
+    if (!selectedMerchantId) {
+      setEmployeeData([]);
+      return;
+    }
 
+    const loadEmployees = async () => {
       try {
         setLoading(true);
         setError(null);
-        const data = await fetchUsersByMerchant(user.merchantId);
-        setEmployeeData(data.map(mapUserToEmployee));
+        
+        console.log("Fetching employees for merchant:", selectedMerchantId);
+        
+        // Try the merchant-specific endpoint first
+        let data;
+        try {
+          data = await fetchUsersByMerchant(selectedMerchantId);
+          console.log("Raw data from fetchUsersByMerchant:", data);
+        } catch (merchantErr) {
+          console.warn("fetchUsersByMerchant failed, falling back to fetchUsers:", merchantErr);
+          
+          // Fallback: Fetch all users and filter on frontend
+          const { fetchUsers } = await import("../../api/userApi");
+          const allUsers = await fetchUsers();
+          console.log("Raw data from fetchUsers:", allUsers);
+          
+          // Filter on frontend
+          data = allUsers.filter(user => {
+            const userMerchantId = user.merchantId || user.merchant_id;
+            return userMerchantId === selectedMerchantId;
+          });
+          console.log("Filtered data:", data);
+        }
+        
+        // Handle if data is not an array
+        if (!Array.isArray(data)) {
+          console.error("Expected array but got:", typeof data, data);
+          setError("Invalid data format received from server");
+          setEmployeeData([]);
+          return;
+        }
+        
+        // Filter to only show EMPLOYEE role users with matching merchant_id
+        const employees = data
+          .filter(user => {
+            const userMerchantId = user.merchantId || user.merchant_id;
+            const userRole = user.role;
+            console.log("Checking user:", { 
+              email: user.email, 
+              role: userRole, 
+              merchantId: userMerchantId,
+              selectedMerchantId 
+            });
+            return userRole === "EMPLOYEE" && userMerchantId === selectedMerchantId;
+          })
+          .map(mapUserToEmployee);
+        
+        console.log("Filtered employees:", employees);
+        setEmployeeData(employees);
       } catch (err) {
-        console.error("Failed to fetch employees:", err);
-        setError(err.response?.data?.message || err.message || "Failed to load employees");
+        console.error("Failed to fetch employees - Full error:", err);
+        console.error("Error response:", err.response);
+        console.error("Error message:", err.message);
+        setError(err.response?.data?.message || err.response?.data?.error || err.message || "Failed to load employees");
       } finally {
         setLoading(false);
       }
     };
 
     loadEmployees();
-  }, [user?.merchantId]);
+  }, [selectedMerchantId]);
 
   // Handlers
   const handleView = (employee) => {
@@ -111,13 +165,16 @@ export default function EmployeeManagement() {
       password: "",
       role: employee.backendRole || "EMPLOYEE",
       employeeType: employee.employeeType || "",
-      status: employee.status,
     });
     setEditDialogOpen(true);
   };
 
   const handleAdd = () => {
-    setFormData({ name: "", email: "", password: "", role: "EMPLOYEE", employeeType: "", status: "Active" });
+    if (!selectedMerchantId) {
+      setSnackbar({ open: true, message: "Please select a business first", severity: "warning" });
+      return;
+    }
+    setFormData({ name: "", email: "", password: "", role: "EMPLOYEE", employeeType: "" });
     setAddDialogOpen(true);
   };
 
@@ -132,12 +189,12 @@ export default function EmployeeManagement() {
   };
 
   const handleSaveAdd = async () => {
-    if (!user?.merchantId) return;
+    if (!selectedMerchantId) return;
 
     setSaving(true);
     try {
       const userData = {
-        merchantId: user.merchantId,
+        merchantId: selectedMerchantId,
         fullName: formData.name,
         email: formData.email,
         password: formData.password,
@@ -148,6 +205,9 @@ export default function EmployeeManagement() {
       setEmployeeData((prev) => [mapUserToEmployee(newUser), ...prev]);
       setAddDialogOpen(false);
       setSnackbar({ open: true, message: "Employee added successfully!", severity: "success" });
+      
+      // Clear form
+      setFormData({ name: "", email: "", password: "", role: "EMPLOYEE", employeeType: "" });
     } catch (err) {
       console.error("Failed to create employee:", err);
       setSnackbar({
@@ -170,6 +230,12 @@ export default function EmployeeManagement() {
         email: formData.email,
         employeeType: formData.employeeType || null,
       };
+      
+      // Only include password if it's been changed
+      if (formData.password) {
+        userData.password = formData.password;
+      }
+      
       const updatedUser = await updateUser(selectedEmployee.id, userData);
       setEmployeeData((prev) =>
         prev.map((e) =>
@@ -178,6 +244,9 @@ export default function EmployeeManagement() {
       );
       setEditDialogOpen(false);
       setSnackbar({ open: true, message: "Employee updated successfully!", severity: "success" });
+      
+      // Clear form
+      setFormData({ name: "", email: "", password: "", role: "EMPLOYEE", employeeType: "" });
     } catch (err) {
       console.error("Failed to update employee:", err);
       setSnackbar({
@@ -218,26 +287,6 @@ export default function EmployeeManagement() {
       (emp.email || "").toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  // Loading state
-  if (loading) {
-    return (
-      <AdminLayout>
-        <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: 400 }}>
-          <CircularProgress />
-        </Box>
-      </AdminLayout>
-    );
-  }
-
-  // Error state
-  if (error) {
-    return (
-      <AdminLayout>
-        <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>
-      </AdminLayout>
-    );
-  }
-
   const getRoleStyle = () => ({
     display: "inline-block",
     px: 1.5,
@@ -263,104 +312,133 @@ export default function EmployeeManagement() {
   return (
     <AdminLayout>
       <Box
+        sx={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          mb: 3,
+        }}
+      >
+        <Typography variant="h5" sx={{ fontWeight: "bold" }}>
+          Employee Management
+        </Typography>
+        <Button
+          variant="contained"
+          onClick={handleAdd}
+          disabled={!selectedMerchantId}
           sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
+            backgroundColor: "#424242",
+            "&:hover": { backgroundColor: "#333333" },
+            textTransform: "none",
+            fontWeight: 600,
           }}
         >
-          <Typography variant="h5" sx={{ fontWeight: "bold" }}>
-            Employee Management
-          </Typography>
-          <Button
-            variant="contained"
-            onClick={handleAdd}
-            sx={{
-              backgroundColor: "#424242",
-              "&:hover": { backgroundColor: "#333333" },
-              textTransform: "none",
-              fontWeight: 600,
-            }}
-          >
-            Add Employee
-          </Button>
-        </Box>
+          Add Employee
+        </Button>
+      </Box>
 
-        <TextField
-          fullWidth
-          placeholder="Search by ID, name, or email"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          sx={{ mb: 2 }}
-          size="medium"
-        />
+      {/* Merchant Selector */}
+      <MerchantSelector
+        value={selectedMerchantId}
+        onChange={setSelectedMerchantId}
+        label="Select Business"
+      />
 
-        <TableContainer
-          component={Paper}
-          sx={{
-            borderRadius: 2,
-            boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
-            maxHeight: 550,
-            overflowY: "auto",
-          }}
-        >
-          <Table stickyHeader>
-            <TableHead>
-              <TableRow sx={{ bgcolor: "#f5f5f5" }}>
-                {["Employee-ID", "Full Name", "Email", "Role", "Type", "Hire Date", "Status", "Actions"].map((head) => (
-                  <TableCell key={head} sx={{ fontWeight: "bold", color: "text.primary" }}>
-                    {head}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {filteredEmployees.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
-                    <Typography color="text.secondary">No employees found</Typography>
-                  </TableCell>
-                </TableRow>
-              ) : filteredEmployees.map((emp) => (
-                <TableRow key={emp.id} hover>
-                  <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
-                    {emp.id?.substring(0, 8)}...
-                  </TableCell>
-                  <TableCell>{emp.name}</TableCell>
-                  <TableCell>{emp.email}</TableCell>
-                  <TableCell>
-                    <Box component="span" sx={getRoleStyle()}>
-                      {emp.role}
-                    </Box>
-                  </TableCell>
-                  <TableCell>
-                    <EmployeeTypeChip type={emp.employeeType} size="small" />
-                  </TableCell>
-                  <TableCell>{emp.hireDate}</TableCell>
-                  <TableCell>
-                    <Box component="span" sx={getStatusStyle(emp.status)}>
-                      {emp.status}
-                    </Box>
-                  </TableCell>
-                  <TableCell>
-                    <Stack direction="row" spacing={1}>
-                      <IconButton sx={{ color: "#1976d2" }} onClick={() => handleView(emp)} title="View Details">
-                        <VisibilityIcon />
-                      </IconButton>
-                      <IconButton sx={{ color: "#424242" }} onClick={() => handleEdit(emp)} title="Edit">
-                        <EditIcon />
-                      </IconButton>
-                      <IconButton sx={{ color: "#d32f2f" }} onClick={() => handleDelete(emp)} title="Delete">
-                        <DeleteIcon />
-                      </IconButton>
-                    </Stack>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+      {selectedMerchantId && (
+        <>
+          <TextField
+            fullWidth
+            placeholder="Search by ID, name, or email"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            sx={{ mb: 2 }}
+            size="medium"
+          />
+
+          {loading ? (
+            <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+              <CircularProgress />
+            </Box>
+          ) : error ? (
+            <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>
+          ) : (
+            <TableContainer
+              component={Paper}
+              sx={{
+                borderRadius: 2,
+                boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
+                maxHeight: 550,
+                overflowY: "auto",
+              }}
+            >
+              <Table stickyHeader>
+                <TableHead>
+                  <TableRow sx={{ bgcolor: "#f5f5f5" }}>
+                    {["Employee-ID", "Full Name", "Email", "Role", "Type", "Hire Date", "Status", "Actions"].map((head) => (
+                      <TableCell key={head} sx={{ fontWeight: "bold", color: "text.primary" }}>
+                        {head}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {filteredEmployees.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
+                        <Typography color="text.secondary">
+                          No employees found for this business
+                        </Typography>
+                        <Button
+                          variant="outlined"
+                          onClick={handleAdd}
+                          sx={{ mt: 2 }}
+                        >
+                          Add First Employee
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ) : filteredEmployees.map((emp) => (
+                    <TableRow key={emp.id} hover>
+                      <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
+                        {emp.id?.substring(0, 8)}...
+                      </TableCell>
+                      <TableCell>{emp.name}</TableCell>
+                      <TableCell>{emp.email}</TableCell>
+                      <TableCell>
+                        <Box component="span" sx={getRoleStyle()}>
+                          {emp.role}
+                        </Box>
+                      </TableCell>
+                      <TableCell>
+                        <EmployeeTypeChip type={emp.employeeType} size="small" />
+                      </TableCell>
+                      <TableCell>{emp.hireDate}</TableCell>
+                      <TableCell>
+                        <Box component="span" sx={getStatusStyle(emp.status)}>
+                          {emp.status}
+                        </Box>
+                      </TableCell>
+                      <TableCell>
+                        <Stack direction="row" spacing={1}>
+                          <IconButton sx={{ color: "#1976d2" }} onClick={() => handleView(emp)} title="View Details">
+                            <VisibilityIcon />
+                          </IconButton>
+                          <IconButton sx={{ color: "#424242" }} onClick={() => handleEdit(emp)} title="Edit">
+                            <EditIcon />
+                          </IconButton>
+                          <IconButton sx={{ color: "#d32f2f" }} onClick={() => handleDelete(emp)} title="Delete">
+                            <DeleteIcon />
+                          </IconButton>
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
+        </>
+      )}
 
       {/* View Dialog */}
       <Dialog open={viewDialogOpen} onClose={() => setViewDialogOpen(false)} maxWidth="sm" fullWidth>
@@ -416,6 +494,7 @@ export default function EmployeeManagement() {
               onChange={handleFormChange}
               fullWidth
               required
+              helperText="Minimum 6 characters"
             />
             <FormControl fullWidth>
               <InputLabel>Role</InputLabel>
@@ -487,6 +566,15 @@ export default function EmployeeManagement() {
               onChange={handleFormChange}
               fullWidth
               required
+            />
+            <TextField
+              label="New Password (optional)"
+              name="password"
+              type="password"
+              value={formData.password}
+              onChange={handleFormChange}
+              fullWidth
+              helperText="Leave blank to keep current password"
             />
             <FormControl fullWidth>
               <InputLabel>Employee Type</InputLabel>
