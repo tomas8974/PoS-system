@@ -18,6 +18,9 @@ import com.sales.pos_system.user.entity.User;
 import com.sales.pos_system.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -110,6 +113,24 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(readOnly = true)
     public List<Reservation> getReservationsByEmployee(UUID employeeId, LocalDateTime start, LocalDateTime end) {
         return reservationRepository.findByEmployeeIdAndStartTimeBetween(employeeId, start, end).stream().toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Reservation> findAllReservationsByMerchant(UUID merchantId, Pageable pageable){
+        return reservationRepository.findAllReservationsByMerchantId(merchantId, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Reservation> findAllReservationsByEmployee(UUID employeeId, LocalDateTime start,
+        LocalDateTime end, Pageable pageable){
+            return reservationRepository.findAllReservationsByEmployeeIdAndStartTimeBetween(
+                employeeId,
+                start,
+                end,
+                pageable
+            );
     }
 
     @Override

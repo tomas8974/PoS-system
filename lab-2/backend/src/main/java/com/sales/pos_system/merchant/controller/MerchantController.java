@@ -1,7 +1,5 @@
 package com.sales.pos_system.merchant.controller;
 
-import com.sales.pos_system.catalog.dto.ServiceResponse;
-import com.sales.pos_system.catalog.entity.Service;
 import com.sales.pos_system.merchant.dto.MerchantCreateRequest;
 import com.sales.pos_system.merchant.dto.MerchantResponse;
 import com.sales.pos_system.merchant.dto.MerchantUpdateRequest;

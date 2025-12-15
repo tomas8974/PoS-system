@@ -1,7 +1,5 @@
 package com.sales.pos_system.order.controller;
 
-import com.sales.pos_system.catalog.dto.ServiceResponse;
-import com.sales.pos_system.catalog.entity.Service;
 import com.sales.pos_system.order.dto.*;
 import com.sales.pos_system.order.entity.*;
 import com.sales.pos_system.order.mapper.OrderMapper;
