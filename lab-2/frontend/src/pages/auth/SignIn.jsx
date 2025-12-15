@@ -21,10 +21,8 @@ export default function SignIn() {
       if (Date.now() < exp) {
         if (user.role === "admin") {
           navigate("/admin/employee-management");
-        } else if (user.role === "employee") {
-          navigate("/employee/dashboard");
         } else {
-          navigate("/user/home");
+          navigate("/employee/dashboard");
         }
       } else {
         localStorage.removeItem('app_auth');
@@ -39,10 +37,8 @@ export default function SignIn() {
       // Navigate based on role
       if (user.role === "admin") {
         navigate("/admin/employee-management");
-      } else if (user.role === "employee") {
-        navigate("/employee/dashboard");
       } else {
-        navigate("/user/home");
+        navigate("/employee/dashboard");
       }
     } catch {
       // Error is already set in context

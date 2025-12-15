@@ -6,6 +6,11 @@ import com.sales.pos_system.reservation.service.ReservationService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,13 +38,13 @@ public class ReservationController {
     }
 
     @GetMapping("/{id}")
-    //@PreAuthorize("isAuthenticated()")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ReservationResponse> getReservationById(@PathVariable UUID id) {
         return ResponseEntity.ok(mapToResponse(reservationService.getReservationById(id)));
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<ReservationResponse>> getReservationsByMerchant(
             @RequestParam UUID merchantId) {
         List<Reservation> reservations = reservationService.getReservationsByMerchant(merchantId);
@@ -49,8 +54,24 @@ public class ReservationController {
         return ResponseEntity.ok(responses);
     }
 
+    @GetMapping("/paged")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<Page<ReservationResponse>> findAllReservationsByMerchant(
+        @RequestParam UUID merchantId,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size,
+        @RequestParam(defaultValue = "startTime") String sortBy,
+        @RequestParam(defaultValue = "false") boolean ascending
+    ) {
+        Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<Reservation> reservations = reservationService.findAllReservationsByMerchant(merchantId, pageable);
+        Page<ReservationResponse> responses = reservations.map(this::mapToResponse);
+        return ResponseEntity.ok(responses);
+    }
+
     @GetMapping("/employee/{employeeId}")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<ReservationResponse>> getReservationsByEmployee(
             @PathVariable UUID employeeId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
@@ -62,8 +83,26 @@ public class ReservationController {
         return ResponseEntity.ok(responses);
     }
 
+    @GetMapping("/employee/{employeeId}/paged")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<Page<ReservationResponse>> findAllReservationsByEmployee(
+        @PathVariable UUID employeeId,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size,
+        @RequestParam(defaultValue = "startTime") String sortBy,
+        @RequestParam(defaultValue = "false") boolean ascending
+    ) {
+        Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<Reservation> reservations = reservationService.findAllReservationsByEmployee(employeeId, start, end, pageable);
+        Page<ReservationResponse> responses = reservations.map(this::mapToResponse);
+        return ResponseEntity.ok(responses);
+    }
+
     @PatchMapping("/{id}")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<ReservationResponse> updateReservationStatus(
             @PathVariable UUID id,
             @Valid @RequestBody ReservationStatusUpdateRequest request) {
@@ -86,7 +125,7 @@ public class ReservationController {
     }
 
     @PostMapping("/{id}/generate-order")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<UUID> generateOrderFromReservation(@PathVariable UUID id) {
         return ResponseEntity.ok(reservationService.generateOrderFromReservation(id));
     }

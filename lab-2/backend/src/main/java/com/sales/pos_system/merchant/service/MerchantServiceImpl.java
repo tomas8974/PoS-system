@@ -9,6 +9,9 @@ import com.sales.pos_system.merchant.repository.MerchantRepository;
 import com.sales.pos_system.user.dto.UserCreateRequest;
 import com.sales.pos_system.user.service.UserService;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,7 +39,7 @@ public class MerchantServiceImpl implements MerchantService {
                 .merchantId(savedMerchant.getId())
                 .email(request.getEmail())
                 .fullName(request.getName())
-                .role(UserRole.OWNER)
+                .role(UserRole.ADMIN)
                 .password(request.getPassword())
                 .build());
 
@@ -60,6 +63,12 @@ public class MerchantServiceImpl implements MerchantService {
         return merchantRepository.findAll().stream()
             .toList();
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Merchant> findAllMerchants(Pageable pageable){
+        return merchantRepository.findAll(pageable);
+    }  
 
     @Override
     public Merchant updateMerchant(UUID id, MerchantUpdateRequest request) {

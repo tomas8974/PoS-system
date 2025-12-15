@@ -6,6 +6,9 @@ import com.sales.pos_system.catalog.entity.*;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 public interface CatalogService {
 
     // Products
@@ -14,6 +17,8 @@ public interface CatalogService {
     Product getProductById(UUID id);
 
     List<Product> getProductsByMerchant(UUID merchantId);
+
+    Page<Product> findAllProductsByMerchant(UUID merchantId, Pageable pageable);
 
     Product updateProduct(UUID id, ProductUpdateRequest request);
 
@@ -25,6 +30,8 @@ public interface CatalogService {
     Service getServiceById(UUID id);
 
     List<Service> getServicesByMerchant(UUID merchantId);
+
+    Page<Service> findAllServicesByMerchant(UUID merchantId, Pageable pageable);
 
     Service updateService(UUID id, ServiceUpdateRequest request);
 

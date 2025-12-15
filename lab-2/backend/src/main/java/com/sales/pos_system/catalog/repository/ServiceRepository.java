@@ -1,6 +1,9 @@
 package com.sales.pos_system.catalog.repository;
 
 import com.sales.pos_system.catalog.entity.Service;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -12,6 +15,8 @@ import java.util.UUID;
 public interface ServiceRepository extends JpaRepository<Service, UUID> {
 
     List<Service> findByMerchantId(UUID merchantId);
+
+    Page<Service> findAllServicesByMerchantId(UUID merchantId, Pageable pageable);
 
     Optional<Service> findByIdAndMerchantId(UUID id, UUID merchantId);
 }

@@ -8,6 +8,11 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,7 +27,7 @@ public class CatalogController {
 
     // Products
     @PostMapping("/products")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<ProductResponse> createProduct(
         @RequestParam UUID merchantId,
         @Valid @RequestBody ProductCreateRequest request
@@ -52,8 +57,24 @@ public class CatalogController {
         return ResponseEntity.ok(responses);
     }
 
+    @GetMapping("/products/paged")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Page<ProductResponse>> findAllProductsByMerchant(
+        @RequestParam UUID merchantId,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size,
+        @RequestParam(defaultValue = "name") String sortBy,
+        @RequestParam(defaultValue = "true") boolean ascending
+    ) {
+        Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<Product> products = catalogService.findAllProductsByMerchant(merchantId, pageable);
+        Page<ProductResponse> responses = products.map(this::mapToProductResponse);
+        return ResponseEntity.ok(responses);
+    }
+
     @PatchMapping("/products/{id}")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<ProductResponse> updateProduct(
         @PathVariable UUID id,
         @Valid @RequestBody ProductUpdateRequest request
@@ -68,7 +89,7 @@ public class CatalogController {
 
     // Services
     @PostMapping("/services")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<ServiceResponse> createService(
         @RequestParam UUID merchantId,
         @Valid @RequestBody ServiceCreateRequest request
@@ -98,8 +119,24 @@ public class CatalogController {
         return ResponseEntity.ok(responses);
     }
 
+    @GetMapping("/services/paged")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Page<ServiceResponse>> findAllServicesByMerchant(
+        @RequestParam UUID merchantId,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size,
+        @RequestParam(defaultValue = "name") String sortBy,
+        @RequestParam(defaultValue = "true") boolean ascending
+    ) {
+        Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<Service> services = catalogService.findAllServicesByMerchant(merchantId, pageable);
+        Page<ServiceResponse> responses = services.map(this::mapToServiceResponse);
+        return ResponseEntity.ok(responses);
+    }
+
     @PatchMapping("/services/{id}")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<ServiceResponse> updateService(
         @PathVariable UUID id,
         @Valid @RequestBody ServiceUpdateRequest request

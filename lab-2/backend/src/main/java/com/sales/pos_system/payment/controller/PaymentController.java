@@ -21,7 +21,7 @@ public class PaymentController {
     private final PaymentService paymentService;
 
     @PostMapping("/initiate")
-    @PreAuthorize("hasAnyRole('OWNER')")
+    @PreAuthorize("hasAnyRole('ADMIN')")
     public ResponseEntity<PaymentIntentResponse> createPaymentIntent(
             @Valid 
             @RequestBody 
@@ -37,7 +37,7 @@ public class PaymentController {
     }
 
     @PostMapping("/gift-card/{orderId}")
-    @PreAuthorize("hasAnyRole('OWNER')")
+    @PreAuthorize("hasAnyRole('ADMIN')")
     public ResponseEntity<PaymentResponse> recordGiftCardPayment(
             @PathVariable UUID orderId,
             @Valid 
@@ -62,7 +62,7 @@ public class PaymentController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('OWNER')")
+    @PreAuthorize("hasAnyRole('ADMIN')")
     public ResponseEntity<PaymentResponse> getPaymentById(@PathVariable UUID id) {
         log.info("GET /api/payments/{} - Retrieving payment details", id);
         PaymentResponse response = paymentService.getPaymentById(id);
@@ -72,7 +72,7 @@ public class PaymentController {
     }
 
     @PostMapping("/cash/{orderId}")
-    @PreAuthorize("hasAnyRole('OWNER')")
+    @PreAuthorize("hasAnyRole('ADMIN')")
     public ResponseEntity<PaymentResponse> recordCashPayment(
             @PathVariable UUID orderId,
             @Valid @RequestBody CashPaymentRequest request) {

@@ -2,7 +2,7 @@
 .env
 .env.local
 .env.*.local
-
+REQUIREMENTS.md
 # Claude
 .claude
 CLAUDE.md

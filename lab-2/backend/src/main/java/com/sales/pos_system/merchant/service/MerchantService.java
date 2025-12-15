@@ -7,6 +7,9 @@ import com.sales.pos_system.merchant.entity.*;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 public interface MerchantService {
 
     Merchant createMerchant(MerchantCreateRequest request);
@@ -14,6 +17,8 @@ public interface MerchantService {
     Merchant getMerchantById(UUID id);
 
     List<Merchant> getAllMerchants();
+
+    Page<Merchant> findAllMerchants(Pageable pageable);
 
     Merchant updateMerchant(UUID id, MerchantUpdateRequest request);
 

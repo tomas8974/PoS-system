@@ -111,13 +111,6 @@ export default function EmployeeLayout({ children }) {
               >
                 {config.itemsLabel}
               </Button>
-              <Button
-                fullWidth
-                variant="text"
-                sx={{ color: config.color, textTransform: "none" }}
-              >
-                Clock-in/out
-              </Button>
             </Stack>
           </Collapse>
         </Paper>

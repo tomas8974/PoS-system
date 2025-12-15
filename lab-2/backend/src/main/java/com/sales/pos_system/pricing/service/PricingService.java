@@ -7,6 +7,9 @@ import com.sales.pos_system.order.entity.OrderLine;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
+
 public interface PricingService {
 
     // Compute totals for order lines
@@ -18,6 +21,8 @@ public interface PricingService {
     TaxRate getTaxRateById(UUID id);
 
     List<TaxRate> getActiveTaxRates(UUID merchantId);
+
+    Page<TaxRate> findAllActiveTaxRates(UUID merchantId, Pageable pageable);
 
     // Discount management
     Discount createDiscount(UUID merchantId, DiscountCreateRequest request);
