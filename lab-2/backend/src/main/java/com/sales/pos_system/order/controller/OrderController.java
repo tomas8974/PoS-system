@@ -64,7 +64,7 @@ public class OrderController {
     }
 
     @GetMapping("/paged")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<Page<OrderResponse>> findAllOrdersByMerchant(
         @RequestParam UUID merchantId,
         @RequestParam(defaultValue = "0") int page,

@@ -50,7 +50,7 @@ public class UserController {
     }
 
     @GetMapping("/paged")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<Page<UserResponse>> findAllUsersByMerchant(
         @RequestParam UUID merchantId,
         @RequestParam(defaultValue = "0") int page,

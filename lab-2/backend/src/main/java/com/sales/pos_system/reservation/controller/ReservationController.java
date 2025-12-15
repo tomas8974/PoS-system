@@ -55,7 +55,7 @@ public class ReservationController {
     }
 
     @GetMapping("/paged")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<Page<ReservationResponse>> findAllReservationsByMerchant(
         @RequestParam UUID merchantId,
         @RequestParam(defaultValue = "0") int page,
@@ -84,7 +84,7 @@ public class ReservationController {
     }
 
     @GetMapping("/employee/{employeeId}/paged")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<Page<ReservationResponse>> findAllReservationsByEmployee(
         @PathVariable UUID employeeId,
         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,

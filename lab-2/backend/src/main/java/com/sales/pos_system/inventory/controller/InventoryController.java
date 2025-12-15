@@ -48,7 +48,7 @@ public class InventoryController {
     }
 
     @GetMapping("/paged")
-    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<Page<StockItemResponse>> findAllStockItemsByMerchant(
         @RequestParam UUID merchantId,
         @RequestParam(defaultValue = "0") int page,
