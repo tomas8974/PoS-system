@@ -6,6 +6,9 @@ import com.sales.pos_system.inventory.entity.*;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
+
 public interface InventoryService {
 
     // Stock management
@@ -14,6 +17,8 @@ public interface InventoryService {
     StockItem getStockByProductId(UUID productId);
 
     List<StockItem> getStockByMerchant(UUID merchantId);
+
+    Page<StockItem> findAllStockItemsByMerchant(UUID merchantId, Pageable pageable);
 
     StockItem updateStock(UUID productId, StockUpdateRequest request);
 
