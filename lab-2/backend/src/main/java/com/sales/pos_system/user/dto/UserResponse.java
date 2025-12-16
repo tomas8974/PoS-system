@@ -13,6 +13,7 @@ import java.util.UUID;
 @Builder
 public class UserResponse {
     private UUID id;
+    private UUID merchantId;
     private String email;
     private String fullName;
     private UserRole role;  // SUPER_ADMIN, ADMIN, MANAGER, or EMPLOYEE
