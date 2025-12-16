@@ -15,10 +15,13 @@ public class UserResponse {
     private UUID id;
     private UUID merchantId;
     private String email;
+    private String username;      // NEW: username for login
+    private String phoneNumber;   // NEW: phone number
     private String fullName;
-    private UserRole role;  // SUPER_ADMIN, ADMIN, MANAGER, or EMPLOYEE
+    private UserRole role;        // ADMIN, MANAGER, or EMPLOYEE
     private EmployeeType employeeType;
     private UserStatus status;
+    private boolean isSuperAdmin; // NEW: true if username='root'
 
     // Manager info (populated when requested)
     private List<ManagerInfo> managers;

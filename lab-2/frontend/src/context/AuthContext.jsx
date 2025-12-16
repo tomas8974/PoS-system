@@ -40,10 +40,12 @@ export function AuthProvider({ children }) {
         id: response.id,
         merchantId: response.merchantId,
         email: response.email,
+        username: response.username,           // NEW: username for display
         name: response.fullName,
-        role: mapRole(response.role),
+        role: mapRole(response.role, response.isSuperAdmin),
         backendRole: response.role,
         employeeType: response.employeeType,
+        isSuperAdmin: response.isSuperAdmin,   // NEW: super admin flag
       };
       setUser(u);
       return u;

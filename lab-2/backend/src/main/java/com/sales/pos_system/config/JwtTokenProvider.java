@@ -27,19 +27,36 @@ public class JwtTokenProvider {
         this.refreshTokenValidityMs = refreshTokenValidityMs;
     }
 
-    public String generateAccessToken(UUID userId, String email, UserRole role, UUID merchantId) {
+    /**
+     * Generate access token with isSuperAdmin claim.
+     */
+    public String generateAccessToken(UUID userId, String email, UserRole role, UUID merchantId, boolean isSuperAdmin) {
         var now = new Date();
         var expiry = new Date(now.getTime() + accessTokenValidityMs);
 
-        return Jwts.builder()
+        var builder = Jwts.builder()
                 .subject(userId.toString())
                 .claim("email", email)
                 .claim("role", role.name())
-                .claim("merchantId", merchantId.toString())
+                .claim("isSuperAdmin", isSuperAdmin)
                 .issuedAt(now)
-                .expiration(expiry)
-                .signWith(secretKey)
-                .compact();
+                .expiration(expiry);
+
+        // merchantId may be null for admins
+        if (merchantId != null) {
+            builder.claim("merchantId", merchantId.toString());
+        }
+
+        return builder.signWith(secretKey).compact();
+    }
+
+    /**
+     * @deprecated Use generateAccessToken with isSuperAdmin parameter.
+     * Kept for backwards compatibility.
+     */
+    @Deprecated
+    public String generateAccessToken(UUID userId, String email, UserRole role, UUID merchantId) {
+        return generateAccessToken(userId, email, role, merchantId, false);
     }
 
     public String generateRefreshToken(UUID userId) {
@@ -95,5 +112,13 @@ public class JwtTokenProvider {
     public boolean isRefreshToken(String token) {
         var type = getClaims(token).get("type", String.class);
         return "refresh".equals(type);
+    }
+
+    /**
+     * Get isSuperAdmin claim from token.
+     */
+    public boolean isSuperAdmin(String token) {
+        Boolean isSuperAdmin = getClaims(token).get("isSuperAdmin", Boolean.class);
+        return isSuperAdmin != null && isSuperAdmin;
     }
 }

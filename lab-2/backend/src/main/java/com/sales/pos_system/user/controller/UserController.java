@@ -162,19 +162,25 @@ public class UserController {
     // ==================== Mappers ====================
 
     private UserResponse mapToResponse(User user) {
-        // Admins don't have employee_type
-        var employeeType = (user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.SUPER_ADMIN)
-                ? null
-                : user.getEmployeeType();
+        // Get employee type from role-specific entity or legacy field
+        var employeeType = getEmployeeType(user);
+
+        // Get merchant ID from role-specific entity or legacy field
+        UUID merchantId = user.getEffectiveMerchant() != null
+                ? user.getEffectiveMerchant().getId()
+                : (user.getMerchant() != null ? user.getMerchant().getId() : null);
 
         return UserResponse.builder()
                 .id(user.getId())
-                .merchantId(user.getMerchant() != null ? user.getMerchant().getId() : null)
+                .merchantId(merchantId)
                 .email(user.getEmail())
+                .username(user.getUsername())
+                .phoneNumber(user.getPhoneNumber())
                 .fullName(user.getFullName())
                 .role(user.getRole())
                 .employeeType(employeeType)
-                .status(user.getStatus())
+                .status(user.getEffectiveStatus())
+                .isSuperAdmin(user.isSuperAdmin())
                 .build();
     }
 
@@ -188,20 +194,41 @@ public class UserController {
                         .build())
                 .toList();
 
-        // Admins don't have employee_type
-        var employeeType = (user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.SUPER_ADMIN)
-                ? null
-                : user.getEmployeeType();
+        // Get employee type from role-specific entity or legacy field
+        var employeeType = getEmployeeType(user);
+
+        // Get merchant ID from role-specific entity or legacy field
+        UUID merchantId = user.getEffectiveMerchant() != null
+                ? user.getEffectiveMerchant().getId()
+                : (user.getMerchant() != null ? user.getMerchant().getId() : null);
 
         return UserResponse.builder()
                 .id(user.getId())
-                .merchantId(user.getMerchant() != null ? user.getMerchant().getId() : null)
+                .merchantId(merchantId)
                 .email(user.getEmail())
+                .username(user.getUsername())
+                .phoneNumber(user.getPhoneNumber())
                 .fullName(user.getFullName())
                 .role(user.getRole())
                 .employeeType(employeeType)
-                .status(user.getStatus())
+                .status(user.getEffectiveStatus())
+                .isSuperAdmin(user.isSuperAdmin())
                 .managers(managerInfos)
                 .build();
+    }
+
+    /**
+     * Get employee type from role-specific entity or legacy field.
+     */
+    private com.sales.pos_system.common.enums.EmployeeType getEmployeeType(User user) {
+        if (user.getRole() == UserRole.ADMIN || user.isSuperAdmin()) {
+            return null;
+        }
+        // Try to get from Employee entity first
+        if (user.getEmployee() != null) {
+            return user.getEmployee().getServiceRole();
+        }
+        // Fall back to legacy field
+        return user.getEmployeeType();
     }
 }

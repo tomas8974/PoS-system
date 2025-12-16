@@ -28,7 +28,8 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public LoginResponse login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.getEmail())
+        // Support login by email OR username
+        User user = userRepository.findByEmailOrUsername(request.getEmail())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "No account found with this username"));
 
@@ -36,34 +37,56 @@ public class AuthServiceImpl implements AuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid password");
         }
 
-        if (user.getStatus() != UserStatus.ACTIVE) {
+        // Use effective status (from role-specific entity if available)
+        if (user.getEffectiveStatus() != UserStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User account is not active");
         }
+
+        // Get merchant ID (may be null for admins)
+        UUID merchantId = user.getEffectiveMerchant() != null
+                ? user.getEffectiveMerchant().getId()
+                : (user.getMerchant() != null ? user.getMerchant().getId() : null);
 
         var accessToken = jwtTokenProvider.generateAccessToken(
                 user.getId(),
                 user.getEmail(),
                 user.getRole(),
-                user.getMerchant().getId()
+                merchantId,
+                user.isSuperAdmin()  // Pass isSuperAdmin to token
         );
         var refreshToken = jwtTokenProvider.generateRefreshToken(user.getId());
 
-        // Admins don't have employee_type
-        EmployeeType employeeType = (user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.SUPER_ADMIN)
-                ? null
-                : user.getEmployeeType();
+        // Get employee type from role-specific entity or legacy field
+        EmployeeType employeeType = getEmployeeType(user);
 
         return LoginResponse.builder()
                 .id(user.getId())
-                .merchantId(user.getMerchant().getId())
+                .merchantId(merchantId)
                 .email(user.getEmail())
+                .username(user.getUsername())
                 .fullName(user.getFullName())
                 .role(user.getRole())
                 .employeeType(employeeType)
+                .isSuperAdmin(user.isSuperAdmin())
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
                 .message("Login successful")
                 .build();
+    }
+
+    /**
+     * Get employee type from role-specific entity or legacy field.
+     */
+    private EmployeeType getEmployeeType(User user) {
+        if (user.getRole() == UserRole.ADMIN || user.isSuperAdmin()) {
+            return null;
+        }
+        // Try to get from Employee entity first
+        if (user.getEmployee() != null) {
+            return user.getEmployee().getServiceRole();
+        }
+        // Fall back to legacy field
+        return user.getEmployeeType();
     }
 
     @Override
@@ -83,30 +106,37 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "User not found"));
 
-        if (user.getStatus() != UserStatus.ACTIVE) {
+        // Use effective status (from role-specific entity if available)
+        if (user.getEffectiveStatus() != UserStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User account is not active");
         }
+
+        // Get merchant ID (may be null for admins)
+        UUID merchantId = user.getEffectiveMerchant() != null
+                ? user.getEffectiveMerchant().getId()
+                : (user.getMerchant() != null ? user.getMerchant().getId() : null);
 
         var newAccessToken = jwtTokenProvider.generateAccessToken(
                 user.getId(),
                 user.getEmail(),
                 user.getRole(),
-                user.getMerchant().getId()
+                merchantId,
+                user.isSuperAdmin()
         );
         var newRefreshToken = jwtTokenProvider.generateRefreshToken(user.getId());
 
-        // Admins don't have employee_type
-        EmployeeType employeeTypeRefresh = (user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.SUPER_ADMIN)
-                ? null
-                : user.getEmployeeType();
+        // Get employee type from role-specific entity or legacy field
+        EmployeeType employeeType = getEmployeeType(user);
 
         return LoginResponse.builder()
                 .id(user.getId())
-                .merchantId(user.getMerchant().getId())
+                .merchantId(merchantId)
                 .email(user.getEmail())
+                .username(user.getUsername())
                 .fullName(user.getFullName())
                 .role(user.getRole())
-                .employeeType(employeeTypeRefresh)
+                .employeeType(employeeType)
+                .isSuperAdmin(user.isSuperAdmin())
                 .accessToken(newAccessToken)
                 .refreshToken(newRefreshToken)
                 .message("Token refreshed successfully")

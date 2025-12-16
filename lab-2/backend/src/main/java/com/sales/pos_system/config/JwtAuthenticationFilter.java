@@ -15,7 +15,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.List;
+import java.util.ArrayList;
 
 @Component
 @RequiredArgsConstructor
@@ -36,8 +36,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             var email = jwtTokenProvider.getEmail(token);
             var role = jwtTokenProvider.getRole(token);
             var merchantId = jwtTokenProvider.getMerchantId(token);
+            var isSuperAdmin = jwtTokenProvider.isSuperAdmin(token);
 
-            var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
+            // Build authorities list - include SUPER_ADMIN if user is super admin
+            var authorities = new ArrayList<SimpleGrantedAuthority>();
+            authorities.add(new SimpleGrantedAuthority("ROLE_" + role.name()));
+            if (isSuperAdmin) {
+                authorities.add(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"));
+            }
 
             var principal = new JwtUserPrincipal(userId, email, role, merchantId);
 
