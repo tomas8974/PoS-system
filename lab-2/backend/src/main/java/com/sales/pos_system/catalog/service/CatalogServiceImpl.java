@@ -78,7 +78,7 @@ public class CatalogServiceImpl implements CatalogService {
     @Override
     @Transactional(readOnly = true)
     public Product getProductById(UUID id) {
-        Product product = productRepository.findById(id)
+        Product product = productRepository.findByIdWithChildren(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", id));
         return product;
     }
@@ -170,7 +170,7 @@ public class CatalogServiceImpl implements CatalogService {
     @Override
     @Transactional(readOnly = true)
     public Service getServiceById(UUID id) {
-        Service service = serviceRepository.findById(id)
+        Service service = serviceRepository.findByIdWithChildren(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Service", id));
         return service;
     }
