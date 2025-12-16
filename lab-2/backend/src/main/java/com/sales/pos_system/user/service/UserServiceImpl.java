@@ -128,6 +128,7 @@ public class UserServiceImpl implements UserService {
      * - SUPER_ADMIN can see everyone
      * - ADMIN can see MANAGER and EMPLOYEE only
      * - MANAGER can see EMPLOYEE only
+     * - EMPLOYEE can see other EMPLOYEEs and MANAGERs (for staff selection in bookings)
      */
     private boolean canViewUser(User requester, User target) {
         UserRole requesterRole = requester.getRole();
@@ -144,6 +145,11 @@ public class UserServiceImpl implements UserService {
         // MANAGER can see EMPLOYEE only
         if (requesterRole == UserRole.MANAGER) {
             return targetRole == UserRole.EMPLOYEE;
+        }
+
+        // EMPLOYEE can see other EMPLOYEEs and MANAGERs (for staff selection)
+        if (requesterRole == UserRole.EMPLOYEE) {
+            return targetRole == UserRole.EMPLOYEE || targetRole == UserRole.MANAGER;
         }
 
         return false;
@@ -165,6 +171,11 @@ public class UserServiceImpl implements UserService {
 
         if (requesterRole == UserRole.MANAGER) {
             return List.of(UserRole.EMPLOYEE);
+        }
+
+        // EMPLOYEE can see other EMPLOYEEs and MANAGERs (for staff selection)
+        if (requesterRole == UserRole.EMPLOYEE) {
+            return List.of(UserRole.EMPLOYEE, UserRole.MANAGER);
         }
 
         return List.of();

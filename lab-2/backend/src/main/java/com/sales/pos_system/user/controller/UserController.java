@@ -49,7 +49,7 @@ public class UserController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<UserResponse>> getUsersByMerchant(@RequestParam UUID merchantId) {
         // Get authenticated user to apply role-based filtering
         User requestingUser = getCurrentUser();

@@ -104,24 +104,42 @@ export default function NewBooking() {
     loadItems();
   }, [merchantId, employeeType, isBeautySpa, isFoodService]);
 
-  // Fetch employees
+  // Fetch employees - filter by same merchantId and employeeType as current user
   useEffect(() => {
-    if (!merchantId) return;
+    if (!merchantId || !employeeType) return;
 
     fetchUsersByMerchant(merchantId)
       .then((users) => {
-        const employeeList = users.filter(
-          (u) => u.role === "EMPLOYEE" || u.employeeType
-        );
+        // Filter employees:
+        // 1. Same merchantId (already filtered by backend, but double-check)
+        // 2. Same employeeType as current user
+        // 3. Has a role that can perform bookings (EMPLOYEE, MANAGER, or ADMIN)
+        const employeeList = users
+          .filter((u) => {
+            const userMerchantId = u.merchantId || u.merchant_id;
+            const userEmployeeType = u.employeeType || u.employee_type;
+            const isValidRole = u.role === "EMPLOYEE";
+
+            return userMerchantId === merchantId &&
+                   userEmployeeType === employeeType &&
+                   isValidRole;
+          })
+          .map((u) => ({
+            id: u.id,
+            name: u.fullName || u.full_name || u.email,
+            email: u.email,
+            role: u.role,
+          }));
 
         if (employeeList.length === 0) {
-          const testEmployee = { 
-            id: "a506858c-c987-47cf-93fc-c514b4371b13", 
-            name: "TEST Employee (Demo)", 
-            email: "test@demo.com" 
+          // Fallback: add current user if no employees found
+          const currentUserFallback = {
+            id: user?.id,
+            name: user?.fullName || user?.email || "Current User",
+            email: user?.email,
           };
-          setEmployees([testEmployee]);
-          setSelectedEmployee("a506858c-c987-47cf-93fc-c514b4371b13");
+          setEmployees([currentUserFallback]);
+          setSelectedEmployee(user?.id);
         } else {
           setEmployees(employeeList);
           // Auto-select current user if they're in the list
@@ -135,15 +153,16 @@ export default function NewBooking() {
       })
       .catch((err) => {
         console.error("Failed to fetch employees:", err);
-        const testEmployee = { 
-          id: "a506858c-c987-47cf-93fc-c514b4371b13", 
-          name: "TEST Employee (Demo)", 
-          email: "test@demo.com" 
+        // Fallback: use current user
+        const currentUserFallback = {
+          id: user?.id,
+          name: user?.fullName || user?.email || "Current User",
+          email: user?.email,
         };
-        setEmployees([testEmployee]);
-        setSelectedEmployee("a506858c-c987-47cf-93fc-c514b4371b13");
+        setEmployees([currentUserFallback]);
+        setSelectedEmployee(user?.id);
       });
-  }, [merchantId, user?.id]);
+  }, [merchantId, employeeType, user?.id, user?.fullName, user?.email]);
 
   // Time slots
   const timeSlots = [
