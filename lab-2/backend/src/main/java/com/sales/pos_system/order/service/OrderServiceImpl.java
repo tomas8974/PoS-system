@@ -290,7 +290,7 @@ public class OrderServiceImpl implements OrderService {
                             if (itemUpdate.getTaxRateId() != null) {
                                 TaxRate lineTaxRate = pricingService.getTaxRateById(itemUpdate.getTaxRateId());
                                 line.setTaxRate(lineTaxRate);
-                            } else if (orderTaxRate != null) {
+                            } else {
                                 line.setTaxRate(orderTaxRate);
                             }
 
@@ -303,7 +303,7 @@ public class OrderServiceImpl implements OrderService {
                                 } catch (Exception e) {
                                     log.warn("Discount {} not found for line {}", itemUpdate.getDiscountId(), line.getId());
                                 }
-                            } else if (orderDiscount != null) {
+                            } else {
                                 discountToApply = orderDiscount;
                                 line.setDiscount(orderDiscount);
                             }
