@@ -25,4 +25,14 @@ public class ServiceCreateRequest {
     private BigDecimal basePrice;
 
     private UUID taxRateId;
+
+    /**
+     * Display flag: true = shown as fee on receipt, false = regular service (default)
+     */
+    private Boolean isFee;
+
+    /**
+     * Parent service ID for creating sub-variants (e.g., "Deep Tissue Massage" -> parent: "Massage")
+     */
+    private UUID parentId;
 }

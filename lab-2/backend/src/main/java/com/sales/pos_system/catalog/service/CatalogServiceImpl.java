@@ -6,6 +6,7 @@ import com.sales.pos_system.catalog.entity.Service;
 import com.sales.pos_system.catalog.repository.ProductRepository;
 import com.sales.pos_system.catalog.repository.ServiceRepository;
 import com.sales.pos_system.common.enums.CatalogItemType;
+import com.sales.pos_system.common.exception.BusinessException;
 import com.sales.pos_system.common.exception.ResourceNotFoundException;
 import com.sales.pos_system.inventory.service.InventoryService;
 import com.sales.pos_system.merchant.entity.Merchant;
@@ -43,6 +44,17 @@ public class CatalogServiceImpl implements CatalogService {
                     .orElseThrow(() -> new ResourceNotFoundException("Tax Rate", request.getTaxRateId()));
         }
 
+        // Handle parent product for sub-variants
+        Product parentProduct = null;
+        if (request.getParentId() != null) {
+            parentProduct = productRepository.findById(request.getParentId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Parent Product", request.getParentId()));
+            // Validate parent belongs to same merchant
+            if (!parentProduct.getMerchant().getId().equals(merchantId)) {
+                throw new BusinessException("Parent product belongs to a different merchant");
+            }
+        }
+
         Product newProduct = Product.builder()
                 .merchant(merchant)
                 .name(request.getName())
@@ -50,6 +62,7 @@ public class CatalogServiceImpl implements CatalogService {
                 .description(request.getDescription())
                 .basePrice(request.getBasePrice())
                 .taxRate(taxRate)
+                .parent(parentProduct)
                 .build();
 
         var savedProduct = productRepository.save(newProduct);
@@ -91,6 +104,21 @@ public class CatalogServiceImpl implements CatalogService {
         product.setDescription(request.getDescription());
         product.setBasePrice(request.getBasePrice());
 
+        // Handle parent update
+        if (request.getParentId() != null) {
+            // Prevent setting self as parent
+            if (request.getParentId().equals(id)) {
+                throw new BusinessException("A product cannot be its own parent");
+            }
+            Product parentProduct = productRepository.findById(request.getParentId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Parent Product", request.getParentId()));
+            // Validate parent belongs to same merchant
+            if (!parentProduct.getMerchant().getId().equals(product.getMerchant().getId())) {
+                throw new BusinessException("Parent product belongs to a different merchant");
+            }
+            product.setParent(parentProduct);
+        }
+
         return product;
     }
 
@@ -113,6 +141,16 @@ public class CatalogServiceImpl implements CatalogService {
                     .orElseThrow(() -> new ResourceNotFoundException("Tax Rate", request.getTaxRateId()));
         }
 
+        // Handle parent service for sub-variants
+        Service parentService = null;
+        if (request.getParentId() != null) {
+            parentService = serviceRepository.findById(request.getParentId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Parent Service", request.getParentId()));
+            // Validate parent belongs to same merchant
+            if (!parentService.getMerchant().getId().equals(merchantId)) {
+                throw new BusinessException("Parent service belongs to a different merchant");
+            }
+        }
 
         Service newService = Service.builder()
                 .merchant(merchant)
@@ -121,6 +159,8 @@ public class CatalogServiceImpl implements CatalogService {
                 .durationMinutes(request.getDurationMinutes())
                 .basePrice(request.getBasePrice())
                 .taxRate(taxRate)
+                .isFee(request.getIsFee() != null ? request.getIsFee() : false)
+                .parent(parentService)
                 .build();
 
         var savedService = serviceRepository.save(newService);
@@ -156,6 +196,25 @@ public class CatalogServiceImpl implements CatalogService {
         service.setDescription(request.getDescription());
         service.setDurationMinutes(request.getDurationMinutes());
         service.setBasePrice(request.getBasePrice());
+        if (request.getIsFee() != null) {
+            service.setIsFee(request.getIsFee());
+        }
+
+        // Handle parent update
+        if (request.getParentId() != null) {
+            // Prevent setting self as parent
+            if (request.getParentId().equals(id)) {
+                throw new BusinessException("A service cannot be its own parent");
+            }
+            Service parentService = serviceRepository.findById(request.getParentId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Parent Service", request.getParentId()));
+            // Validate parent belongs to same merchant
+            if (!parentService.getMerchant().getId().equals(service.getMerchant().getId())) {
+                throw new BusinessException("Parent service belongs to a different merchant");
+            }
+            service.setParent(parentService);
+        }
+
         return service;
     }
 

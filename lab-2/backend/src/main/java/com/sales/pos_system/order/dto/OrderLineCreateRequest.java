@@ -14,6 +14,11 @@ public class OrderLineCreateRequest {
     private UUID serviceId;
     private UUID employeeId;
 
+    /**
+     * ProductVariation ID (e.g., Size: Large). Only applicable when productId is set.
+     */
+    private UUID variationId;
+
     @NotNull
     @Positive
     private Integer quantity;

@@ -2,6 +2,7 @@ package com.sales.pos_system.pricing.service;
 
 import com.sales.pos_system.catalog.entity.Product;
 import com.sales.pos_system.catalog.repository.ProductRepository;
+import com.sales.pos_system.catalog.repository.ServiceRepository;
 import com.sales.pos_system.merchant.entity.Merchant;
 import com.sales.pos_system.merchant.repository.MerchantRepository;
 import com.sales.pos_system.pricing.dto.*;
@@ -36,6 +37,7 @@ public class PricingServiceImpl implements PricingService {
     private final DiscountRepository discountRepository;
     private final MerchantRepository merchantRepository;
     private final ProductRepository productRepository;
+    private final ServiceRepository serviceRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -178,6 +180,20 @@ public class PricingServiceImpl implements PricingService {
             log.debug("Discount will be eligible for {} products", eligibleProducts.size());
         }
 
+        // Load eligible services if specified
+        Set<com.sales.pos_system.catalog.entity.Service> eligibleServices = new HashSet<>();
+        if (request.getEligibleServiceIds() != null && !request.getEligibleServiceIds().isEmpty()) {
+            for (UUID serviceId : request.getEligibleServiceIds()) {
+                com.sales.pos_system.catalog.entity.Service service = serviceRepository.findById(serviceId)
+                        .orElseThrow(() -> {
+                            log.error("Service not found: {}", serviceId);
+                            return new EntityNotFoundException("Service not found: " + serviceId);
+                        });
+                eligibleServices.add(service);
+            }
+            log.debug("Discount will be eligible for {} services", eligibleServices.size());
+        }
+
         Boolean reusable = request.getReusable() != null ? request.getReusable() : true;
 
         Discount discount = Discount.builder()
@@ -191,6 +207,7 @@ public class PricingServiceImpl implements PricingService {
                 .effectiveTo(request.getEffectiveTo())
                 .isActive(true)
                 .eligibleProducts(eligibleProducts)
+                .eligibleServices(eligibleServices)
                 .build();
 
         Discount savedDiscount = discountRepository.save(discount);

@@ -148,6 +148,7 @@ public class UserController {
                 .role(user.getRole())
                 .employeeType(user.getEmployeeType())
                 .status(user.getStatus())
+                .isSuperAdmin(user.getIsSuperAdmin())
                 .build();
     }
 
@@ -168,6 +169,7 @@ public class UserController {
                 .role(user.getRole())
                 .employeeType(user.getEmployeeType())
                 .status(user.getStatus())
+                .isSuperAdmin(user.getIsSuperAdmin())
                 .managers(managerInfos)
                 .build();
     }

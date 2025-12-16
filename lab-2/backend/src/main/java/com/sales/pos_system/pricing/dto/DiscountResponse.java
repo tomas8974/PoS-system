@@ -22,4 +22,5 @@ public class DiscountResponse {
     private LocalDateTime effectiveFrom;
     private LocalDateTime effectiveTo;
     private List<UUID> eligibleProductIds;
+    private List<UUID> eligibleServiceIds;
 }

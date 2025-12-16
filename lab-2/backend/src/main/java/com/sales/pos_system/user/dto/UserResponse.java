@@ -18,6 +18,7 @@ public class UserResponse {
     private UserRole role;
     private EmployeeType employeeType;
     private UserStatus status;
+    private Boolean isSuperAdmin;
 
     // Manager info (populated when requested)
     private List<ManagerInfo> managers;

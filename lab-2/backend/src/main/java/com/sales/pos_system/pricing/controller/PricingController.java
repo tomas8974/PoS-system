@@ -210,11 +210,19 @@ public class PricingController {
 
     private DiscountResponse mapToDiscountResponse(Discount discount) {
         List<UUID> productIds = List.of();
+        List<UUID> serviceIds = List.of();
 
         // Only access eligibleProducts if it's initialized (avoid LazyInitializationException)
         if (discount.getEligibleProducts() != null && Hibernate.isInitialized(discount.getEligibleProducts())) {
             productIds = discount.getEligibleProducts().stream()
                     .map(p -> p.getId())
+                    .collect(Collectors.toList());
+        }
+
+        // Only access eligibleServices if it's initialized (avoid LazyInitializationException)
+        if (discount.getEligibleServices() != null && Hibernate.isInitialized(discount.getEligibleServices())) {
+            serviceIds = discount.getEligibleServices().stream()
+                    .map(s -> s.getId())
                     .collect(Collectors.toList());
         }
 
@@ -229,6 +237,7 @@ public class PricingController {
                 .effectiveFrom(discount.getEffectiveFrom())
                 .effectiveTo(discount.getEffectiveTo())
                 .eligibleProductIds(productIds)
+                .eligibleServiceIds(serviceIds)
                 .build();
     }
 

@@ -34,4 +34,5 @@ public class DiscountCreateRequest {
     private LocalDateTime effectiveTo;
 
     private List<UUID> eligibleProductIds;
+    private List<UUID> eligibleServiceIds;
 }

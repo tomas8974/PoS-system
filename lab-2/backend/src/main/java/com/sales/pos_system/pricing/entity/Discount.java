@@ -1,6 +1,7 @@
 package com.sales.pos_system.pricing.entity;
 
 import com.sales.pos_system.catalog.entity.Product;
+import com.sales.pos_system.catalog.entity.Service;
 import com.sales.pos_system.common.entity.BaseEntity;
 import com.sales.pos_system.merchant.entity.Merchant;
 import jakarta.persistence.*;
@@ -60,6 +61,15 @@ public class Discount extends BaseEntity {
     @Builder.Default
     private Set<Product> eligibleProducts = new HashSet<>();
 
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+        name = "discount_services",
+        joinColumns = @JoinColumn(name = "discount_id"),
+        inverseJoinColumns = @JoinColumn(name = "service_id")
+    )
+    @Builder.Default
+    private Set<Service> eligibleServices = new HashSet<>();
+
     public enum DiscountType {
         PERCENTAGE,
         FIXED_AMOUNT
@@ -73,13 +83,43 @@ public class Discount extends BaseEntity {
     }
 
     /**
+     * Returns true if this discount applies to all services (no specific service restrictions).
+     */
+    public boolean appliesToAllServices() {
+        return eligibleServices == null || eligibleServices.isEmpty();
+    }
+
+    /**
+     * Returns true if this discount applies to all items (no product OR service restrictions).
+     */
+    public boolean appliesToAllItems() {
+        return appliesToAllProducts() && appliesToAllServices();
+    }
+
+    /**
      * Returns true if this discount applies to the specified product.
      */
     public boolean appliesToProduct(UUID productId) {
-        if (appliesToAllProducts()) {
+        if (appliesToAllItems()) {
             return true;
         }
-        return eligibleProducts.stream().anyMatch(p -> p.getId().equals(productId));
+        if (eligibleProducts != null && !eligibleProducts.isEmpty()) {
+            return eligibleProducts.stream().anyMatch(p -> p.getId().equals(productId));
+        }
+        return false;
+    }
+
+    /**
+     * Returns true if this discount applies to the specified service.
+     */
+    public boolean appliesToService(UUID serviceId) {
+        if (appliesToAllItems()) {
+            return true;
+        }
+        if (eligibleServices != null && !eligibleServices.isEmpty()) {
+            return eligibleServices.stream().anyMatch(s -> s.getId().equals(serviceId));
+        }
+        return false;
     }
 
     /**

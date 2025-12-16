@@ -275,7 +275,8 @@ public class UserServiceImpl implements UserService {
 
     /**
      * Validates that the manager assignment follows role hierarchy:
-     * - ADMIN can supervise MANAGERS and EMPLOYEES
+     * - SUPER-ADMIN can supervise ADMINs, MANAGERS and EMPLOYEES
+     * - Regular ADMIN can supervise MANAGERS and EMPLOYEES only
      * - MANAGER can supervise EMPLOYEES only
      * - EMPLOYEE cannot supervise anyone
      */
@@ -293,9 +294,11 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException("A MANAGER can only supervise EMPLOYEES, not " + employeeRole);
         }
 
-        // ADMIN can supervise anyone except other ADMINs
+        // ADMIN handling: super-admins can supervise other admins, regular admins cannot
         if (managerRole == UserRole.ADMIN && employeeRole == UserRole.ADMIN) {
-            throw new BusinessException("An ADMIN cannot supervise another ADMIN");
+            if (!manager.canManageAdmins()) {
+                throw new BusinessException("Only a super-admin can supervise another ADMIN");
+            }
         }
     }
 }
