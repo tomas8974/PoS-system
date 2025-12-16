@@ -5,6 +5,7 @@ import com.sales.pos_system.user.entity.User;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -19,6 +20,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByEmail(String email);
 
+    @EntityGraph(attributePaths = {"merchant"})
     List<User> findByMerchantId(UUID merchantId);
 
     Page<User> findAllUsersByMerchantId(UUID merchantId, Pageable pageable);

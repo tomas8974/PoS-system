@@ -169,6 +169,7 @@ public class UserController {
 
         return UserResponse.builder()
                 .id(user.getId())
+                .merchantId(user.getMerchant() != null ? user.getMerchant().getId() : null)
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .role(user.getRole())
@@ -194,6 +195,7 @@ public class UserController {
 
         return UserResponse.builder()
                 .id(user.getId())
+                .merchantId(user.getMerchant() != null ? user.getMerchant().getId() : null)
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .role(user.getRole())
