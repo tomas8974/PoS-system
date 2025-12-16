@@ -6,10 +6,23 @@ DO $$
 DECLARE
     admin_password_hash TEXT;
     cps_merchant_id UUID;
+    -- Bcrypt hash for password '123' (work factor 10)
+    default_password_hash TEXT := '$2a$10$N9qo8uLOickgx2ZMRZoMy.MqrqB6Ldj8sLDZ1dEMYdN6oqCHWLXGy';
 BEGIN
     -- Get the password hash from the admin user (all test users will use password '123')
     SELECT password_hash INTO admin_password_hash FROM users WHERE email = 'admin' LIMIT 1;
     SELECT merchant_id INTO cps_merchant_id FROM users WHERE email = 'admin' LIMIT 1;
+
+    -- Use default hash if no admin user exists (fresh database)
+    IF admin_password_hash IS NULL THEN
+        admin_password_hash := default_password_hash;
+    END IF;
+
+    -- Skip if no merchant exists (need seed data first)
+    IF cps_merchant_id IS NULL THEN
+        RAISE NOTICE 'No admin user found - skipping test user creation. Run seed data migration first.';
+        RETURN;
+    END IF;
 
     -- Create CPS ADMINs (non-super)
     INSERT INTO users (id, email, full_name, password_hash, role, employee_type, status, merchant_id, is_super_admin, created_at, updated_at, version)
