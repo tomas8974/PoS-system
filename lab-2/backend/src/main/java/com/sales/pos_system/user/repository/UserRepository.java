@@ -23,5 +23,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     Page<User> findAllUsersByMerchantId(UUID merchantId, Pageable pageable);
 
+    // Exclude specific role (used to hide ADMINs from employee management)
+    Page<User> findByMerchantIdAndRoleNot(UUID merchantId, UserRole role, Pageable pageable);
+
     List<User> findByMerchantIdAndRole(UUID merchantId, UserRole role);
 }

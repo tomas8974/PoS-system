@@ -10,6 +10,8 @@ import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "users")
@@ -50,4 +52,27 @@ public class User extends BaseEntity {
     @Column(nullable = false)
     @Builder.Default
     private UserStatus status = UserStatus.ACTIVE;
+
+    /**
+     * This user's supervisors (managers/admins who oversee this user).
+     * - EMPLOYEE can have MANAGER or ADMIN as supervisors
+     * - MANAGER can have ADMIN as supervisors
+     */
+    @ManyToMany
+    @JoinTable(
+        name = "employee_managers",
+        joinColumns = @JoinColumn(name = "employee_id"),
+        inverseJoinColumns = @JoinColumn(name = "manager_id")
+    )
+    @Builder.Default
+    private Set<User> managers = new HashSet<>();
+
+    /**
+     * Users this person supervises (subordinates).
+     * - ADMIN can supervise MANAGERS and EMPLOYEES
+     * - MANAGER can supervise EMPLOYEES only
+     */
+    @ManyToMany(mappedBy = "managers")
+    @Builder.Default
+    private Set<User> subordinates = new HashSet<>();
 }

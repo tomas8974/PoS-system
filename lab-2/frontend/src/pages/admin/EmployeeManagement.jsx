@@ -28,10 +28,12 @@ import {
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import SupervisorAccountIcon from "@mui/icons-material/SupervisorAccount";
+import Chip from "@mui/material/Chip";
 import EmployeeTypeChip from "../../components/common/EmployeeTypeChip";
 import AdminLayout from "../../components/layout/AdminLayout";
 import { useAuth } from "../../context/AuthContext";
-import { fetchUsersByMerchant, createUser, updateUser, deleteUser } from "../../api/userApi";
+import { fetchUsersByMerchant, createUser, updateUser, deleteUser, getManagers, assignManager, removeManager } from "../../api/userApi";
 import { formatApiError } from "../../utils/errorUtils";
 
 export default function EmployeeManagement() {
@@ -48,8 +50,13 @@ export default function EmployeeManagement() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [managerDialogOpen, setManagerDialogOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
+  const [selectedEmployeeManagers, setSelectedEmployeeManagers] = useState([]);
+  const [availableManagers, setAvailableManagers] = useState([]);
+  const [selectedManagerToAdd, setSelectedManagerToAdd] = useState("");
   const [saving, setSaving] = useState(false);
+  const [loadingManagers, setLoadingManagers] = useState(false);
 
   // Snackbar state
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
@@ -212,6 +219,105 @@ export default function EmployeeManagement() {
     }
   };
 
+  // Manager handlers
+  const handleManageManagers = async (employee) => {
+    setSelectedEmployee(employee);
+    setLoadingManagers(true);
+    setManagerDialogOpen(true);
+    setSelectedManagerToAdd("");
+
+    try {
+      // Fetch current managers for this employee
+      const managers = await getManagers(employee.id);
+      setSelectedEmployeeManagers(managers);
+
+      // Available managers are users with MANAGER or ADMIN role (excluding current user's managers)
+      const managerIds = managers.map(m => m.id);
+      const available = employeeData.filter(
+        e => (e.backendRole === "MANAGER" || e.backendRole === "ADMIN") &&
+             e.id !== employee.id &&
+             !managerIds.includes(e.id)
+      );
+      setAvailableManagers(available);
+    } catch (err) {
+      console.error("Failed to fetch managers:", err);
+      setSnackbar({
+        open: true,
+        message: formatApiError(err, "Unable to load managers."),
+        severity: "error"
+      });
+    } finally {
+      setLoadingManagers(false);
+    }
+  };
+
+  const handleAssignManager = async () => {
+    if (!selectedEmployee || !selectedManagerToAdd) return;
+
+    setSaving(true);
+    try {
+      await assignManager(selectedEmployee.id, selectedManagerToAdd);
+
+      // Refresh managers list
+      const managers = await getManagers(selectedEmployee.id);
+      setSelectedEmployeeManagers(managers);
+
+      // Update available managers
+      const managerIds = managers.map(m => m.id);
+      const available = employeeData.filter(
+        e => (e.backendRole === "MANAGER" || e.backendRole === "ADMIN") &&
+             e.id !== selectedEmployee.id &&
+             !managerIds.includes(e.id)
+      );
+      setAvailableManagers(available);
+      setSelectedManagerToAdd("");
+
+      setSnackbar({ open: true, message: "Manager assigned successfully!", severity: "success" });
+    } catch (err) {
+      console.error("Failed to assign manager:", err);
+      setSnackbar({
+        open: true,
+        message: formatApiError(err, "Unable to assign manager."),
+        severity: "error"
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRemoveManager = async (managerId) => {
+    if (!selectedEmployee) return;
+
+    setSaving(true);
+    try {
+      await removeManager(selectedEmployee.id, managerId);
+
+      // Refresh managers list
+      const managers = await getManagers(selectedEmployee.id);
+      setSelectedEmployeeManagers(managers);
+
+      // Update available managers
+      const managerIds = managers.map(m => m.id);
+      const available = employeeData.filter(
+        e => (e.backendRole === "MANAGER" || e.backendRole === "ADMIN") &&
+             e.id !== selectedEmployee.id &&
+             !managerIds.includes(e.id)
+      );
+      setAvailableManagers(available);
+
+      setSnackbar({ open: true, message: "Manager removed successfully!", severity: "success" });
+    } catch (err) {
+      console.error("Failed to remove manager:", err);
+      setSnackbar({
+        open: true,
+        message: formatApiError(err, "Unable to remove manager."),
+        severity: "error"
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const filteredEmployees = employeeData.filter(
     (emp) =>
       (emp.id?.toString() || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -309,7 +415,7 @@ export default function EmployeeManagement() {
           <Table stickyHeader>
             <TableHead>
               <TableRow sx={{ bgcolor: "#f5f5f5" }}>
-                {["Employee-ID", "Full Name", "Email", "Role", "Type", "Hire Date", "Status", "Actions"].map((head) => (
+                {["Employee-ID", "Full Name", "Email", "Role", "Type", "Hire Date", "Status", "Managers", "Actions"].map((head) => (
                   <TableCell key={head} sx={{ fontWeight: "bold", color: "text.primary" }}>
                     {head}
                   </TableCell>
@@ -319,7 +425,7 @@ export default function EmployeeManagement() {
             <TableBody>
               {filteredEmployees.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
+                  <TableCell colSpan={9} align="center" sx={{ py: 4 }}>
                     <Typography color="text.secondary">No employees found</Typography>
                   </TableCell>
                 </TableRow>
@@ -343,6 +449,16 @@ export default function EmployeeManagement() {
                     <Box component="span" sx={getStatusStyle(emp.status)}>
                       {emp.status}
                     </Box>
+                  </TableCell>
+                  <TableCell>
+                    <IconButton
+                      sx={{ color: "#7b1fa2" }}
+                      onClick={() => handleManageManagers(emp)}
+                      title="Manage Managers"
+                      size="small"
+                    >
+                      <SupervisorAccountIcon />
+                    </IconButton>
                   </TableCell>
                   <TableCell>
                     <Stack direction="row" spacing={1}>
@@ -539,6 +655,81 @@ export default function EmployeeManagement() {
           <Button onClick={handleConfirmDelete} color="error" variant="contained" disabled={saving}>
             {saving ? "Deleting..." : "Delete"}
           </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Manager Assignment Dialog */}
+      <Dialog open={managerDialogOpen} onClose={() => setManagerDialogOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Manage Managers for {selectedEmployee?.name}</DialogTitle>
+        <DialogContent>
+          {loadingManagers ? (
+            <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+              <CircularProgress />
+            </Box>
+          ) : (
+            <Box sx={{ mt: 2 }}>
+              {/* Current Managers */}
+              <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: "bold" }}>
+                Current Managers
+              </Typography>
+              {selectedEmployeeManagers.length === 0 ? (
+                <Typography color="text.secondary" sx={{ mb: 2 }}>
+                  No managers assigned
+                </Typography>
+              ) : (
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>
+                  {selectedEmployeeManagers.map((manager) => (
+                    <Chip
+                      key={manager.id}
+                      label={manager.fullName || manager.email}
+                      onDelete={() => handleRemoveManager(manager.id)}
+                      color="primary"
+                      variant="outlined"
+                      disabled={saving}
+                    />
+                  ))}
+                </Box>
+              )}
+
+              {/* Add Manager */}
+              <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: "bold", mt: 3 }}>
+                Add Manager
+              </Typography>
+              {availableManagers.length === 0 ? (
+                <Typography color="text.secondary">
+                  No available managers to assign
+                </Typography>
+              ) : (
+                <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start" }}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel>Select Manager</InputLabel>
+                    <Select
+                      value={selectedManagerToAdd}
+                      label="Select Manager"
+                      onChange={(e) => setSelectedManagerToAdd(e.target.value)}
+                    >
+                      {availableManagers.map((mgr) => (
+                        <MenuItem key={mgr.id} value={mgr.id}>
+                          {mgr.name} ({mgr.backendRole})
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <Button
+                    variant="contained"
+                    onClick={handleAssignManager}
+                    disabled={!selectedManagerToAdd || saving}
+                    sx={{ minWidth: 100 }}
+                  >
+                    {saving ? "Adding..." : "Add"}
+                  </Button>
+                </Box>
+              )}
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setManagerDialogOpen(false)}>Close</Button>
         </DialogActions>
       </Dialog>
 

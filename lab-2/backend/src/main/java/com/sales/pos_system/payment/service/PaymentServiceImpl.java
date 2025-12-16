@@ -39,6 +39,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     private final OrderPaymentRepository paymentRepository;
     private final OrderRepository orderRepository;
+    private final GiftCardService giftCardService;
     private final AuditService auditService;
 
     @Value("${stripe.webhook.secret}")
@@ -140,16 +141,20 @@ public class PaymentServiceImpl implements PaymentService {
                 });
         log.debug("Found order: {}, current payment status: {}", orderId, order.getPaymentStatus());
 
-        // Validate and deduct from gift card (implementation depends on your gift card service)
-        // For now, we assume the gift card is valid and has sufficient balance
-        // TODO: Integrate with GiftCardService for validation and balance deduction
-        log.debug("Validating gift card code for order: {}", orderId);
+        // Validate and deduct from gift card using GiftCardService
+        log.debug("Validating and deducting from gift card for order: {}", orderId);
+        giftCardService.validateAndDeduct(
+                request.getGiftCardCode(),
+                order.getMerchant().getId(),
+                request.getAmountCents()
+        );
 
         OrderPayment payment = OrderPayment.builder()
                 .order(order)
                 .paymentMethod(PaymentMethod.GIFT_CARD)
                 .amountCents(request.getAmountCents())
                 .status(PaymentTransactionStatus.CAPTURED)
+                .gatewayRefId("GC:" + request.getGiftCardCode())
                 .build();
 
         log.debug("Saving gift card payment for order: {}", orderId);

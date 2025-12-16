@@ -35,8 +35,12 @@ public class UserController {
 
     @GetMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<UserResponse> getUserById(@PathVariable UUID id) {
-        return ResponseEntity.ok(mapToResponse(userService.getUserById(id)));
+    public ResponseEntity<UserResponse> getUserById(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "false") boolean includeManagers) {
+        User user = userService.getUserById(id);
+        UserResponse response = includeManagers ? mapToResponseWithManagers(user) : mapToResponse(user);
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping
@@ -80,6 +84,62 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
+    // ==================== Manager-Employee Relationship Endpoints ====================
+
+    /**
+     * Assign a manager to supervise an employee.
+     * - ADMIN can supervise MANAGERS and EMPLOYEES
+     * - MANAGER can supervise EMPLOYEES only
+     */
+    @PostMapping("/{employeeId}/managers/{managerId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> assignManager(
+            @PathVariable UUID employeeId,
+            @PathVariable UUID managerId) {
+        userService.assignManager(employeeId, managerId);
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    /**
+     * Remove a manager-employee relationship.
+     */
+    @DeleteMapping("/{employeeId}/managers/{managerId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> removeManager(
+            @PathVariable UUID employeeId,
+            @PathVariable UUID managerId) {
+        userService.removeManager(employeeId, managerId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Get all managers/supervisors for a user.
+     */
+    @GetMapping("/{userId}/managers")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<UserResponse>> getManagers(@PathVariable UUID userId) {
+        List<User> managers = userService.getManagers(userId);
+        List<UserResponse> responses = managers.stream()
+                .map(this::mapToResponse)
+                .toList();
+        return ResponseEntity.ok(responses);
+    }
+
+    /**
+     * Get all subordinates for a manager/admin.
+     */
+    @GetMapping("/{managerId}/subordinates")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public ResponseEntity<List<UserResponse>> getSubordinates(@PathVariable UUID managerId) {
+        List<User> subordinates = userService.getSubordinates(managerId);
+        List<UserResponse> responses = subordinates.stream()
+                .map(this::mapToResponse)
+                .toList();
+        return ResponseEntity.ok(responses);
+    }
+
+    // ==================== Mappers ====================
+
     private UserResponse mapToResponse(User user) {
         return UserResponse.builder()
                 .id(user.getId())
@@ -88,6 +148,27 @@ public class UserController {
                 .role(user.getRole())
                 .employeeType(user.getEmployeeType())
                 .status(user.getStatus())
+                .build();
+    }
+
+    private UserResponse mapToResponseWithManagers(User user) {
+        List<User> managers = userService.getManagers(user.getId());
+        List<UserResponse.ManagerInfo> managerInfos = managers.stream()
+                .map(m -> UserResponse.ManagerInfo.builder()
+                        .id(m.getId())
+                        .fullName(m.getFullName())
+                        .role(m.getRole())
+                        .build())
+                .toList();
+
+        return UserResponse.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .fullName(user.getFullName())
+                .role(user.getRole())
+                .employeeType(user.getEmployeeType())
+                .status(user.getStatus())
+                .managers(managerInfos)
                 .build();
     }
 }
