@@ -42,6 +42,11 @@ export async function updateReservationStatus(reservationId, status) {
     return response.data;
 }
 
+export async function updateReservation(reservationId, data) {
+    const response = await apiClient.patch(`/reservations/${reservationId}`, { data });
+    return response.data;
+}
+
 // Cancel reservation
 export async function cancelReservation(reservationId) {
     await apiClient.delete(`/reservations/${reservationId}`);
