@@ -28,8 +28,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Payment service handling card payments via Stripe and gift card payments.
+ * Payment service handling card and cash payments.
  * Integrates with Stripe as the third-party payment processor.
+ *
+ * Note: Gift card payments are now handled as discounts via PricingService.
  */
 @Service
 @RequiredArgsConstructor
@@ -39,7 +41,6 @@ public class PaymentServiceImpl implements PaymentService {
 
     private final OrderPaymentRepository paymentRepository;
     private final OrderRepository orderRepository;
-    private final GiftCardService giftCardService;
     private final AuditService auditService;
 
     @Value("${stripe.webhook.secret}")
@@ -119,66 +120,6 @@ public class PaymentServiceImpl implements PaymentService {
             log.error("Error processing Stripe webhook event {}: {}", event.getId(), e.getMessage(), e);
             // Don't rethrow - webhook should return 200 to avoid retry loops
         }
-    }
-
-    /**
-     * Records a gift card payment for an order.
-     * Deducts the amount from the gift card balance and creates a payment record.
-     *
-     * @param orderId the order ID
-     * @param request contains gift card code and amount
-     * @return PaymentResponse with payment details
-     */
-    @Override
-    public PaymentResponse recordGiftCardPayment(UUID orderId, GiftCardPaymentRequest request) {
-        log.info("Recording gift card payment for order: {}, giftCardCode: {}, amount: {} cents",
-                orderId, maskGiftCardCode(request.getGiftCardCode()), request.getAmountCents());
-
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> {
-                    log.error("Order not found for gift card payment: {}", orderId);
-                    return new ResourceNotFoundException("Order", orderId);
-                });
-        log.debug("Found order: {}, current payment status: {}", orderId, order.getPaymentStatus());
-
-        // Validate and deduct from gift card using GiftCardService
-        log.debug("Validating and deducting from gift card for order: {}", orderId);
-        giftCardService.validateAndDeduct(
-                request.getGiftCardCode(),
-                order.getMerchant().getId(),
-                request.getAmountCents()
-        );
-
-        OrderPayment payment = OrderPayment.builder()
-                .order(order)
-                .paymentMethod(PaymentMethod.GIFT_CARD)
-                .amountCents(request.getAmountCents())
-                .status(PaymentTransactionStatus.CAPTURED)
-                .gatewayRefId("GC:" + request.getGiftCardCode())
-                .build();
-
-        log.debug("Saving gift card payment for order: {}", orderId);
-        OrderPayment savedPayment = paymentRepository.save(payment);
-        order.getPayments().add(savedPayment);
-
-        log.debug("Updating order {} payment status after gift card payment", orderId);
-        updateOrderPaymentStatus(order);
-        orderRepository.save(order);
-
-        log.info("Gift card payment recorded successfully - paymentId: {}, order: {}, amount: {} cents",
-                savedPayment.getId(), orderId, request.getAmountCents());
-
-        // Audit log: gift card payment captured
-        auditService.logAction(
-                order.getCreatedBy().getId(),
-                "payment.captured",
-                "OrderPayment",
-                savedPayment.getId(),
-                null,
-                buildPaymentAuditData(savedPayment)
-        );
-
-        return mapToPaymentResponse(savedPayment);
     }
 
     /**
@@ -432,18 +373,4 @@ public class PaymentServiceImpl implements PaymentService {
         }
         return data;
     }
-
-    /**
-     * Masks gift card code for secure logging (shows last 4 characters only).
-     */
-    private String maskGiftCardCode(String code) {
-        if (code == null || code.length() <= 4) {
-            return "****";
-        }
-        return "****" + code.substring(code.length() - 4);
-    }
-
-    // ======================== CUSTOM EXCEPTIONS MOVED TO COMMON FOLDER ========================
-    // See: com.sales.pos_system.common.exception.PaymentProcessingException
-    // See: com.sales.pos_system.common.exception.PaymentWebhookException
 }

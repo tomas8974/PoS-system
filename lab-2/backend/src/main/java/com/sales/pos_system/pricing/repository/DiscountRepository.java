@@ -17,8 +17,21 @@ public interface DiscountRepository extends JpaRepository<Discount, UUID> {
 
     Optional<Discount> findByCode(String code);
 
+    Optional<Discount> findByCodeAndMerchantId(String code, UUID merchantId);
+
+    boolean existsByCodeAndMerchantId(String code, UUID merchantId);
+
     @Query("SELECT d FROM Discount d WHERE d.merchant.id = :merchantId AND d.isActive = true")
     List<Discount> findByMerchantIdAndIsActiveTrue(UUID merchantId);
+
+    @Query("SELECT d FROM Discount d WHERE d.merchant.id = :merchantId AND d.isActive = true AND d.reusable = true")
+    List<Discount> findActiveReusableDiscounts(UUID merchantId);
+
+    @Query("SELECT d FROM Discount d WHERE d.merchant.id = :merchantId AND d.reusable = false")
+    List<Discount> findGiftCardsByMerchantId(UUID merchantId);
+
+    @Query("SELECT d FROM Discount d WHERE d.merchant.id = :merchantId AND d.reusable = false AND d.isActive = true")
+    List<Discount> findActiveGiftCardsByMerchantId(UUID merchantId);
 
     @Query("SELECT d FROM Discount d")
     List<Discount> findAllDiscounts();

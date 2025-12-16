@@ -12,6 +12,12 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+/**
+ * Payment controller handling card and cash payments.
+ *
+ * Note: Gift card payments have been removed. Gift cards are now handled
+ * as discounts via the PricingController (/api/pricing/gift-cards).
+ */
 @RestController
 @RequestMapping("/api/payments")
 @RequiredArgsConstructor
@@ -33,20 +39,6 @@ public class PaymentController {
         PaymentIntentResponse response = paymentService.createPaymentIntent(request);
         log.info("Payment intent created successfully for order: {}, intentId: {}",
                 request.getOrderId(), response.getId());
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
-
-    @PostMapping("/gift-card/{orderId}")
-    @PreAuthorize("hasAnyRole('ADMIN')")
-    public ResponseEntity<PaymentResponse> recordGiftCardPayment(
-            @PathVariable UUID orderId,
-            @Valid
-            @RequestBody GiftCardPaymentRequest request) {
-
-        log.info("POST /api/payments/gift-card/{} - Recording gift card payment, amount: {} cents",
-                orderId, request.getAmountCents());
-        PaymentResponse response = paymentService.recordGiftCardPayment(orderId, request);
-        log.info("Gift card payment recorded for order: {}, paymentId: {}", orderId, response.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -82,5 +74,4 @@ public class PaymentController {
         log.info("Cash payment recorded for order: {}, paymentId: {}", orderId, response.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
-
 }
