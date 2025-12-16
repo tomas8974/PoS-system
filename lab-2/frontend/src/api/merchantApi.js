@@ -6,6 +6,15 @@ export async function fetchMerchants() {
     return response.data;
 }
 
+// Fetch merchants accessible to the current user based on their role
+// SUPER_ADMIN: all merchants
+// ADMIN: only merchants linked in admin_merchants table
+// MANAGER/EMPLOYEE: only their own merchant
+export async function fetchAccessibleMerchants() {
+    const response = await apiClient.get('/merchants/accessible');
+    return response.data;
+}
+
 // Fetch single merchant by ID
 export async function fetchMerchantById(merchantId) {
     const response = await apiClient.get(`/merchants/${merchantId}`);

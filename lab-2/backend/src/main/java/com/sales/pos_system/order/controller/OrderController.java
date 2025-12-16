@@ -33,12 +33,12 @@ public class OrderController {
     private final OrderMapper orderMapper;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> createOrder(
             @RequestParam UUID merchantId,
             @RequestParam UUID userId,
             @Valid @RequestBody OrderCreateRequest request) {
-        log.info("POST /api/orders - Creating order for merchant: {}, user: {}, items: {}", 
+        log.info("POST /api/orders - Creating order for merchant: {}, user: {}, items: {}",
                 merchantId, userId, request.getItems() != null ? request.getItems().size() : 0);
         OrderResponse response = orderMapper.toResponse(orderService.createOrder(merchantId, userId, request));
         log.info("Order created successfully with ID: {}", response.getId());
@@ -46,15 +46,16 @@ public class OrderController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> getOrderById(@PathVariable UUID id) {
         log.info("GET /api/orders/{} - Retrieving order", id);
         OrderResponse response = orderMapper.toResponse(orderService.getOrderById(id));
         log.debug("Retrieved order with status: {}, paymentStatus: {}", response.getStatus(), response.getPaymentStatus());
         return ResponseEntity.ok(response);
     }
+
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<OrderResponse>> getOrdersByMerchant(@RequestParam UUID merchantId) {
         log.info("GET /api/orders - Retrieving orders for merchant: {}", merchantId);
         List<Order> orders = orderService.getOrdersByMerchant(merchantId);
@@ -64,13 +65,13 @@ public class OrderController {
     }
 
     @GetMapping("/paged")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<Page<OrderResponse>> findAllOrdersByMerchant(
-        @RequestParam UUID merchantId,
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "10") int size,
-        @RequestParam(defaultValue = "createdAt") String sortBy,
-        @RequestParam(defaultValue = "false") boolean ascending
+            @RequestParam UUID merchantId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "false") boolean ascending
     ) {
         Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
@@ -80,12 +81,12 @@ public class OrderController {
     }
 
     @PostMapping("/{merchantId}/{orderId}/lines")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> addLineToOrder(
             @PathVariable UUID orderId,
             @PathVariable UUID merchantId,
             @Valid @RequestBody OrderLineCreateRequest request) {
-        log.info("POST /api/orders/{}/{}/lines - Adding line to order, productId: {}, serviceId: {}, qty: {}", 
+        log.info("POST /api/orders/{}/{}/lines - Adding line to order, productId: {}, serviceId: {}, qty: {}",
                 merchantId, orderId, request.getProductId(), request.getServiceId(), request.getQuantity());
         OrderResponse response = orderMapper.toResponse(orderService.addLineToOrder(orderId, merchantId, request));
         log.info("Line added to order: {}, new line count: {}", orderId, response.getLines().size());
@@ -93,7 +94,7 @@ public class OrderController {
     }
 
     @DeleteMapping("/{orderId}/lines/{lineId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> removeLineFromOrder(
             @PathVariable UUID orderId,
             @PathVariable UUID lineId) {
@@ -104,18 +105,30 @@ public class OrderController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<OrderResponse> updateOrder(
+            @PathVariable UUID id,
+            @Valid @RequestBody OrderUpdateRequest request) {
+        log.info("PATCH /api/orders/{} - Updating order with {} items", id,
+                request.getItems() != null ? request.getItems().size() : 0);
+        OrderResponse response = orderMapper.toResponse(orderService.updateOrder(id, request));
+        log.info("Order {} updated successfully", id);
+        return ResponseEntity.ok(response);
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> updateOrderStatus(
             @PathVariable UUID id,
             @Valid @RequestBody OrderStatusUpdateRequest request) {
-        log.info("PATCH /api/orders/{} - Updating order status to: {}", id, request.getStatus());
+        log.info("PATCH /api/orders/{}/status - Updating order status to: {}", id, request.getStatus());
         OrderResponse response = orderMapper.toResponse(orderService.updateOrderStatus(id, request));
         log.info("Order {} status updated to: {}", id, response.getStatus());
         return ResponseEntity.ok(response);
     }
 
     @PostMapping("/{id}/close")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> closeOrder(@PathVariable UUID id) {
         log.info("POST /api/orders/{}/close - Closing order", id);
         OrderResponse response = orderMapper.toResponse(orderService.closeOrder(id));
@@ -133,7 +146,7 @@ public class OrderController {
     }
 
     @PostMapping("/{orderId}/payment")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<PaymentIntentResponse> initiatePayment(
             @PathVariable UUID orderId,
             @Valid @RequestBody InitiatePaymentRequest request) {

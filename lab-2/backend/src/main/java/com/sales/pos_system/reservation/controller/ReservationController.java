@@ -34,7 +34,7 @@ public class ReservationController {
             @RequestParam UUID merchantId,
             @Valid @RequestBody ReservationCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(mapToResponse(reservationService.createReservation(merchantId, request)));
+                .body(mapToResponse(reservationService.createReservation(merchantId, request)));
     }
 
     @GetMapping("/{id}")
@@ -44,24 +44,24 @@ public class ReservationController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<ReservationResponse>> getReservationsByMerchant(
             @RequestParam UUID merchantId) {
         List<Reservation> reservations = reservationService.getReservationsByMerchant(merchantId);
         List<ReservationResponse> responses = reservations.stream()
-            .map(this::mapToResponse)
-            .toList();
+                .map(this::mapToResponse)
+                .toList();
         return ResponseEntity.ok(responses);
     }
 
     @GetMapping("/paged")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<Page<ReservationResponse>> findAllReservationsByMerchant(
-        @RequestParam UUID merchantId,
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "10") int size,
-        @RequestParam(defaultValue = "startTime") String sortBy,
-        @RequestParam(defaultValue = "false") boolean ascending
+            @RequestParam UUID merchantId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "startTime") String sortBy,
+            @RequestParam(defaultValue = "false") boolean ascending
     ) {
         Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
@@ -71,28 +71,28 @@ public class ReservationController {
     }
 
     @GetMapping("/employee/{employeeId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<ReservationResponse>> getReservationsByEmployee(
             @PathVariable UUID employeeId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end) {
         List<Reservation> reservations = reservationService.getReservationsByEmployee(employeeId, start, end);
         List<ReservationResponse> responses = reservations.stream()
-            .map(this::mapToResponse)
-            .toList();
+                .map(this::mapToResponse)
+                .toList();
         return ResponseEntity.ok(responses);
     }
 
     @GetMapping("/employee/{employeeId}/paged")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<Page<ReservationResponse>> findAllReservationsByEmployee(
-        @PathVariable UUID employeeId,
-        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
-        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end,
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "10") int size,
-        @RequestParam(defaultValue = "startTime") String sortBy,
-        @RequestParam(defaultValue = "false") boolean ascending
+            @PathVariable UUID employeeId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "startTime") String sortBy,
+            @RequestParam(defaultValue = "false") boolean ascending
     ) {
         Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
@@ -102,7 +102,7 @@ public class ReservationController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<ReservationResponse> updateReservationStatus(
             @PathVariable UUID id,
             @Valid @RequestBody ReservationStatusUpdateRequest request) {
@@ -125,23 +125,23 @@ public class ReservationController {
     }
 
     @PostMapping("/{id}/generate-order")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<UUID> generateOrderFromReservation(@PathVariable UUID id) {
         return ResponseEntity.ok(reservationService.generateOrderFromReservation(id));
     }
 
     private ReservationResponse mapToResponse(Reservation reservation) {
         return ReservationResponse.builder()
-            .id(reservation.getId())
-            .merchantId(reservation.getMerchant().getId())
-            .serviceId(reservation.getService().getId())
-            .serviceName(reservation.getService().getName())
-            .employeeId(reservation.getEmployee().getId())
-            .employeeName(reservation.getEmployee().getFullName())
-            .customerContact(reservation.getCustomerContact())
-            .status(reservation.getStatus())
-            .startTime(reservation.getStartTime())
-            .endTime(reservation.getEndTime())
-            .build();
+                .id(reservation.getId())
+                .merchantId(reservation.getMerchant().getId())
+                .serviceId(reservation.getService().getId())
+                .serviceName(reservation.getService().getName())
+                .employeeId(reservation.getEmployee().getId())
+                .employeeName(reservation.getEmployee().getFullName())
+                .customerContact(reservation.getCustomerContact())
+                .status(reservation.getStatus())
+                .startTime(reservation.getStartTime())
+                .endTime(reservation.getEndTime())
+                .build();
     }
 }

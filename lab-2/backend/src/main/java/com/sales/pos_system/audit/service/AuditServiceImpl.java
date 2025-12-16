@@ -20,13 +20,13 @@ public class AuditServiceImpl implements AuditService {
     public void logAction(UUID actorUserId, String actionType, String targetType,
                           UUID targetId, Map<String, Object> dataBefore, Map<String, Object> dataAfter) {
         ActionLog log = ActionLog.builder()
-            .actorUserId(actorUserId)
-            .actionType(actionType)
-            .targetType(targetType)
-            .targetId(targetId)
-            .dataBefore(dataBefore)
-            .dataAfter(dataAfter)
-            .build();
+                .actorUserId(actorUserId)
+                .actionType(actionType)
+                .targetType(targetType)
+                .targetId(targetId)
+                .dataBefore(dataBefore)
+                .dataAfter(dataAfter)
+                .build();
 
         actionLogRepository.save(log);
     }

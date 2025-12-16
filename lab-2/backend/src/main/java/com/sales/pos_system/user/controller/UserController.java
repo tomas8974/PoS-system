@@ -1,5 +1,6 @@
 package com.sales.pos_system.user.controller;
 
+import com.sales.pos_system.common.enums.UserRole;
 import com.sales.pos_system.user.dto.UserCreateRequest;
 import com.sales.pos_system.user.dto.UserResponse;
 import com.sales.pos_system.user.dto.UserUpdateRequest;
@@ -15,7 +16,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+
+import com.sales.pos_system.config.JwtUserPrincipal;
 
 import java.util.List;
 import java.util.UUID;
@@ -28,45 +33,64 @@ public class UserController {
     private final UserService userService;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<UserResponse> createUser(@Valid @RequestBody UserCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(mapToResponse(userService.createUser(request)));
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<UserResponse> getUserById(@PathVariable UUID id) {
-        return ResponseEntity.ok(mapToResponse(userService.getUserById(id)));
+    public ResponseEntity<UserResponse> getUserById(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "false") boolean includeManagers) {
+        User user = userService.getUserById(id);
+        UserResponse response = includeManagers ? mapToResponseWithManagers(user) : mapToResponse(user);
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<List<UserResponse>> getUsersByMerchant(@RequestParam UUID merchantId) {
-        List<User> users = userService.getUsersByMerchant(merchantId);
+        // Get authenticated user to apply role-based filtering
+        User requestingUser = getCurrentUser();
+        List<User> users = userService.getUsersByMerchant(merchantId, requestingUser);
         List<UserResponse> responses = users.stream()
-            .map(this::mapToResponse)
-            .toList();
+                .map(this::mapToResponse)
+                .toList();
         return ResponseEntity.ok(responses);
     }
 
     @GetMapping("/paged")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<Page<UserResponse>> findAllUsersByMerchant(
-        @RequestParam UUID merchantId,
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "10") int size,
-        @RequestParam(defaultValue = "fullName") String sortBy,
-        @RequestParam(defaultValue = "true") boolean ascending
+            @RequestParam UUID merchantId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "fullName") String sortBy,
+            @RequestParam(defaultValue = "true") boolean ascending
     ) {
         Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
-        Page<User> users = userService.findAllUsersByMerchant(merchantId, pageable);
+        // Get authenticated user to apply role-based filtering
+        User requestingUser = getCurrentUser();
+        Page<User> users = userService.findAllUsersByMerchant(merchantId, requestingUser, pageable);
         Page<UserResponse> responses = users.map(this::mapToResponse);
         return ResponseEntity.ok(responses);
     }
 
+    /**
+     * Get the currently authenticated user from SecurityContext.
+     */
+    private User getCurrentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof JwtUserPrincipal principal) {
+            return userService.getUserByEmail(principal.email());
+        }
+        throw new RuntimeException("No authenticated user found");
+    }
+
     @PatchMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<UserResponse> updateUser(
             @PathVariable UUID id,
             @Valid @RequestBody UserUpdateRequest request) {
@@ -74,20 +98,108 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<Void> deleteUser(@PathVariable UUID id) {
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
     }
 
+    // ==================== Manager-Employee Relationship Endpoints ====================
+
+    /**
+     * Assign a manager to supervise an employee.
+     * - SUPER_ADMIN can supervise ADMIN, MANAGERS and EMPLOYEES
+     * - ADMIN can supervise MANAGERS and EMPLOYEES
+     * - MANAGER can supervise EMPLOYEES only
+     */
+    @PostMapping("/{employeeId}/managers/{managerId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
+    public ResponseEntity<Void> assignManager(
+            @PathVariable UUID employeeId,
+            @PathVariable UUID managerId) {
+        userService.assignManager(employeeId, managerId);
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    /**
+     * Remove a manager-employee relationship.
+     */
+    @DeleteMapping("/{employeeId}/managers/{managerId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
+    public ResponseEntity<Void> removeManager(
+            @PathVariable UUID employeeId,
+            @PathVariable UUID managerId) {
+        userService.removeManager(employeeId, managerId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Get all managers/supervisors for a user.
+     */
+    @GetMapping("/{userId}/managers")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<UserResponse>> getManagers(@PathVariable UUID userId) {
+        List<User> managers = userService.getManagers(userId);
+        List<UserResponse> responses = managers.stream()
+                .map(this::mapToResponse)
+                .toList();
+        return ResponseEntity.ok(responses);
+    }
+
+    /**
+     * Get all subordinates for a manager/admin.
+     */
+    @GetMapping("/{managerId}/subordinates")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    public ResponseEntity<List<UserResponse>> getSubordinates(@PathVariable UUID managerId) {
+        List<User> subordinates = userService.getSubordinates(managerId);
+        List<UserResponse> responses = subordinates.stream()
+                .map(this::mapToResponse)
+                .toList();
+        return ResponseEntity.ok(responses);
+    }
+
+    // ==================== Mappers ====================
+
     private UserResponse mapToResponse(User user) {
+        // Admins don't have employee_type
+        var employeeType = (user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.SUPER_ADMIN)
+                ? null
+                : user.getEmployeeType();
+
         return UserResponse.builder()
-            .id(user.getId())
-            .email(user.getEmail())
-            .fullName(user.getFullName())
-            .role(user.getRole())
-            .employeeType(user.getEmployeeType())
-            .status(user.getStatus())
-            .build();
+                .id(user.getId())
+                .email(user.getEmail())
+                .fullName(user.getFullName())
+                .role(user.getRole())
+                .employeeType(employeeType)
+                .status(user.getStatus())
+                .build();
+    }
+
+    private UserResponse mapToResponseWithManagers(User user) {
+        List<User> managers = userService.getManagers(user.getId());
+        List<UserResponse.ManagerInfo> managerInfos = managers.stream()
+                .map(m -> UserResponse.ManagerInfo.builder()
+                        .id(m.getId())
+                        .fullName(m.getFullName())
+                        .role(m.getRole())
+                        .build())
+                .toList();
+
+        // Admins don't have employee_type
+        var employeeType = (user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.SUPER_ADMIN)
+                ? null
+                : user.getEmployeeType();
+
+        return UserResponse.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .fullName(user.getFullName())
+                .role(user.getRole())
+                .employeeType(employeeType)
+                .status(user.getStatus())
+                .managers(managerInfos)
+                .build();
     }
 }

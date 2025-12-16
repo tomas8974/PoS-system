@@ -4,6 +4,8 @@ import com.sales.pos_system.auth.dto.LoginRequest;
 import com.sales.pos_system.auth.dto.LoginResponse;
 import com.sales.pos_system.auth.dto.RefreshTokenRequest;
 import com.sales.pos_system.auth.service.AuthService;
+import com.sales.pos_system.common.enums.EmployeeType;
+import com.sales.pos_system.common.enums.UserRole;
 import com.sales.pos_system.common.enums.UserStatus;
 import com.sales.pos_system.config.JwtTokenProvider;
 import com.sales.pos_system.user.entity.User;
@@ -28,10 +30,10 @@ public class AuthServiceImpl implements AuthService {
     public LoginResponse login(LoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED, "Invalid email or password"));
+                        HttpStatus.UNAUTHORIZED, "No account found with this username"));
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid password");
         }
 
         if (user.getStatus() != UserStatus.ACTIVE) {
@@ -46,13 +48,18 @@ public class AuthServiceImpl implements AuthService {
         );
         var refreshToken = jwtTokenProvider.generateRefreshToken(user.getId());
 
+        // Admins don't have employee_type
+        EmployeeType employeeType = (user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.SUPER_ADMIN)
+                ? null
+                : user.getEmployeeType();
+
         return LoginResponse.builder()
                 .id(user.getId())
                 .merchantId(user.getMerchant().getId())
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .role(user.getRole())
-                .employeeType(user.getEmployeeType())
+                .employeeType(employeeType)
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
                 .message("Login successful")
@@ -88,13 +95,18 @@ public class AuthServiceImpl implements AuthService {
         );
         var newRefreshToken = jwtTokenProvider.generateRefreshToken(user.getId());
 
+        // Admins don't have employee_type
+        EmployeeType employeeTypeRefresh = (user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.SUPER_ADMIN)
+                ? null
+                : user.getEmployeeType();
+
         return LoginResponse.builder()
                 .id(user.getId())
                 .merchantId(user.getMerchant().getId())
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .role(user.getRole())
-                .employeeType(user.getEmployeeType())
+                .employeeType(employeeTypeRefresh)
                 .accessToken(newAccessToken)
                 .refreshToken(newRefreshToken)
                 .message("Token refreshed successfully")

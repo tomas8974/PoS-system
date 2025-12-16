@@ -37,7 +37,7 @@ public class OrderMapper {
                 .closedAt(order.getClosedAt())
                 .build();
     }
-    
+
     public List<OrderResponse> toResponseList(List<Order> orders) {
         return orders.stream()
                 .map(this::toResponse)
@@ -57,6 +57,11 @@ public class OrderMapper {
                 .productId(line.getProduct() != null ? line.getProduct().getId() : null)
                 .serviceId(line.getService() != null ? line.getService().getId() : null)
                 .employeeId(line.getEmployee() != null ? line.getEmployee().getId() : null)
+                .taxRateId(line.getTaxRate() != null ? line.getTaxRate().getId() : null)
+                .discountId(line.getDiscount() != null ? line.getDiscount().getId() : null)
+                .variationId(line.getVariation() != null ? line.getVariation().getId() : null)
+                .variationName(line.getVariation() != null ? line.getVariation().getName() : null)
+                .variationPriceModifierCents(line.getVariation() != null ? line.getVariation().getPriceModifierCents() : null)
                 .itemName(itemName)
                 .quantity(line.getQuantity())
                 .unitPriceCents(line.getUnitPriceCents())

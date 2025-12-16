@@ -32,6 +32,7 @@ import AdminLayout from "../../components/layout/AdminLayout";
 import MerchantSelector from "../../components/common/MerchantSelector";
 import { fetchOrders, closeOrder, cancelOrder } from "../../api/orderApi";
 import { fetchReservationsByMerchant, cancelReservation, updateReservationStatus } from "../../api/reservationApi";
+import { formatApiError } from "../../utils/errorUtils";
 
 export default function OrderManagement() {
   const [selectedMerchantId, setSelectedMerchantId] = useState("");
@@ -149,7 +150,7 @@ export default function OrderManagement() {
         setOrderData(data.map(mapOrderData));
       } catch (err) {
         console.error("Failed to fetch orders:", err);
-        setError(err.response?.data?.message || err.message || "Failed to load orders");
+        setError(formatApiError(err, "Unable to load orders. Please refresh the page."));
       } finally {
         setLoadingOrders(false);
       }
@@ -252,7 +253,7 @@ export default function OrderManagement() {
       console.error("Failed to close order:", err);
       setSnackbar({
         open: true,
-        message: err.response?.data?.message || "Failed to close order",
+        message: formatApiError(err, "Unable to close order. Please try again."),
         severity: "error"
       });
     } finally {
@@ -275,7 +276,7 @@ export default function OrderManagement() {
       console.error("Failed to cancel order:", err);
       setSnackbar({
         open: true,
-        message: err.response?.data?.message || "Failed to cancel order",
+        message: formatApiError(err, "Unable to cancel order. Please try again."),
         severity: "error"
       });
     } finally {
@@ -314,7 +315,7 @@ export default function OrderManagement() {
       console.error("Failed to complete reservation:", err);
       setSnackbar({
         open: true,
-        message: err.response?.data?.message || "Failed to complete reservation",
+        message: formatApiError(err, "Failed to complete reservation"),
         severity: "error"
       });
     } finally {
@@ -337,7 +338,7 @@ export default function OrderManagement() {
       console.error("Failed to cancel reservation:", err);
       setSnackbar({
         open: true,
-        message: err.response?.data?.message || "Failed to cancel reservation",
+        message: formatApiError(err, "Failed to cancel reservation"),
         severity: "error"
       });
     } finally {

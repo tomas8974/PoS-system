@@ -28,8 +28,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Payment service handling card payments via Stripe and gift card payments.
+ * Payment service handling card and cash payments.
  * Integrates with Stripe as the third-party payment processor.
+ *
+ * Note: Gift card payments are now handled as discounts via PricingService.
  */
 @Service
 @RequiredArgsConstructor
@@ -54,9 +56,9 @@ public class PaymentServiceImpl implements PaymentService {
      */
     @Override
     public PaymentIntentResponse createPaymentIntent(PaymentIntentRequest request) {
-        log.info("Creating PaymentIntent for order: {}, amount: {} cents, method: {}", 
+        log.info("Creating PaymentIntent for order: {}, amount: {} cents, method: {}",
                 request.getOrderId(), request.getAmountCents(), request.getMethod());
-        
+
         Order order = orderRepository.findById(request.getOrderId())
                 .orElseThrow(() -> {
                     log.error("Order not found when creating payment intent: {}", request.getOrderId());
@@ -88,7 +90,7 @@ public class PaymentServiceImpl implements PaymentService {
      * This method is called by the webhook handler after Stripe confirms the payment.
      * Uses idempotency to prevent duplicate payment records.
      *
-     * @param payload the webhook payload from Stripe
+     * @param payload   the webhook payload from Stripe
      * @param signature the Stripe signature header for verification
      * @throws RuntimeException if signature verification fails
      */
@@ -118,62 +120,6 @@ public class PaymentServiceImpl implements PaymentService {
             log.error("Error processing Stripe webhook event {}: {}", event.getId(), e.getMessage(), e);
             // Don't rethrow - webhook should return 200 to avoid retry loops
         }
-    }
-
-    /**
-     * Records a gift card payment for an order.
-     * Deducts the amount from the gift card balance and creates a payment record.
-     *
-     * @param orderId the order ID
-     * @param request contains gift card code and amount
-     * @return PaymentResponse with payment details
-     */
-    @Override
-    public PaymentResponse recordGiftCardPayment(UUID orderId, GiftCardPaymentRequest request) {
-        log.info("Recording gift card payment for order: {}, giftCardCode: {}, amount: {} cents", 
-                orderId, maskGiftCardCode(request.getGiftCardCode()), request.getAmountCents());
-        
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> {
-                    log.error("Order not found for gift card payment: {}", orderId);
-                    return new ResourceNotFoundException("Order", orderId);
-                });
-        log.debug("Found order: {}, current payment status: {}", orderId, order.getPaymentStatus());
-
-        // Validate and deduct from gift card (implementation depends on your gift card service)
-        // For now, we assume the gift card is valid and has sufficient balance
-        // TODO: Integrate with GiftCardService for validation and balance deduction
-        log.debug("Validating gift card code for order: {}", orderId);
-
-        OrderPayment payment = OrderPayment.builder()
-                .order(order)
-                .paymentMethod(PaymentMethod.GIFT_CARD)
-                .amountCents(request.getAmountCents())
-                .status(PaymentTransactionStatus.CAPTURED)
-                .build();
-
-        log.debug("Saving gift card payment for order: {}", orderId);
-        OrderPayment savedPayment = paymentRepository.save(payment);
-        order.getPayments().add(savedPayment);
-
-        log.debug("Updating order {} payment status after gift card payment", orderId);
-        updateOrderPaymentStatus(order);
-        orderRepository.save(order);
-
-        log.info("Gift card payment recorded successfully - paymentId: {}, order: {}, amount: {} cents", 
-                savedPayment.getId(), orderId, request.getAmountCents());
-
-        // Audit log: gift card payment captured
-        auditService.logAction(
-                order.getCreatedBy().getId(),
-                "payment.captured",
-                "OrderPayment",
-                savedPayment.getId(),
-                null,
-                buildPaymentAuditData(savedPayment)
-        );
-
-        return mapToPaymentResponse(savedPayment);
     }
 
     /**
@@ -210,7 +156,7 @@ public class PaymentServiceImpl implements PaymentService {
         updateOrderPaymentStatus(order);
         orderRepository.save(order);
 
-        log.info("Cash payment recorded successfully - paymentId: {}, order: {}, amount: {} cents", 
+        log.info("Cash payment recorded successfully - paymentId: {}, order: {}, amount: {} cents",
                 savedPayment.getId(), orderId, request.getAmountCents());
 
         // Audit log: cash payment captured
@@ -242,7 +188,7 @@ public class PaymentServiceImpl implements PaymentService {
                     log.error("Payment not found: {}", paymentId);
                     return new ResourceNotFoundException("Payment", paymentId);
                 });
-        log.debug("Found payment: {}, method: {}, status: {}, amount: {} cents", 
+        log.debug("Found payment: {}, method: {}, status: {}, amount: {} cents",
                 paymentId, payment.getPaymentMethod(), payment.getStatus(), payment.getAmountCents());
         return mapToPaymentResponse(payment);
     }
@@ -293,7 +239,7 @@ public class PaymentServiceImpl implements PaymentService {
         try {
             UUID parsedOrderId = UUID.fromString(orderId);
             log.debug("Parsed orderId from metadata: {}", parsedOrderId);
-            
+
             Order order = orderRepository.findById(parsedOrderId)
                     .orElseThrow(() -> {
                         log.error("Order not found during payment processing: {}", parsedOrderId);
@@ -345,7 +291,7 @@ public class PaymentServiceImpl implements PaymentService {
         String orderId = paymentIntent.getMetadata().get("orderId");
         if (orderId == null) return;
 
-        log.warn("Payment intent {} failed for order {}: {}", 
+        log.warn("Payment intent {} failed for order {}: {}",
                 paymentIntent.getId(), orderId, paymentIntent.getLastPaymentError());
     }
 
@@ -392,7 +338,7 @@ public class PaymentServiceImpl implements PaymentService {
                 .mapToLong(OrderPayment::getAmountCents)
                 .sum();
 
-        log.debug("Order {} - Total captured payments: {} cents, payment count: {}", 
+        log.debug("Order {} - Total captured payments: {} cents, payment count: {}",
                 order.getId(), totalPaidCents, order.getPayments().size());
 
         if (totalPaidCents > 0) {
@@ -427,18 +373,4 @@ public class PaymentServiceImpl implements PaymentService {
         }
         return data;
     }
-
-    /**
-     * Masks gift card code for secure logging (shows last 4 characters only).
-     */
-    private String maskGiftCardCode(String code) {
-        if (code == null || code.length() <= 4) {
-            return "****";
-        }
-        return "****" + code.substring(code.length() - 4);
-    }
-
-    // ======================== CUSTOM EXCEPTIONS MOVED TO COMMON FOLDER ========================
-    // See: com.sales.pos_system.common.exception.PaymentProcessingException
-    // See: com.sales.pos_system.common.exception.PaymentWebhookException
 }

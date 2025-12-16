@@ -1,6 +1,7 @@
 // src/context/AuthContext.jsx
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { loginUser, mapRole } from "../api/authApi";
+import { formatApiError } from "../utils/errorUtils";
 
 const AuthContext = createContext(null);
 
@@ -47,7 +48,7 @@ export function AuthProvider({ children }) {
       setUser(u);
       return u;
     } catch (err) {
-      const errorMessage = err.response?.data?.message || err.message || "Login failed";
+      const errorMessage = formatApiError(err, "Login failed. Please check your credentials.");
       setError(errorMessage);
       throw new Error(errorMessage);
     } finally {

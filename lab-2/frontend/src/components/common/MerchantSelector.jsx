@@ -8,10 +8,11 @@ import {
   Alert,
   Box,
 } from "@mui/material";
-import { fetchMerchants } from "../../api/merchantApi";
+import { fetchAccessibleMerchants } from "../../api/merchantApi";
 
 /**
  * Reusable merchant selector dropdown for admin pages
+ * Uses /merchants/accessible to show only merchants the user can access
  * @param {string} value - Selected merchant ID
  * @param {function} onChange - Callback when selection changes
  * @param {boolean} disabled - Whether the selector is disabled
@@ -27,15 +28,16 @@ export default function MerchantSelector({ value, onChange, disabled = false, la
       try {
         setLoading(true);
         setError(null);
-        const data = await fetchMerchants();
+        // Use accessible merchants endpoint - returns only merchants user can access
+        const data = await fetchAccessibleMerchants();
         setMerchants(data);
-        
+
         // Auto-select first merchant if none selected
         if (data.length > 0 && !value) {
           onChange(data[0].id);
         }
       } catch (err) {
-        console.error("Failed to fetch merchants:", err);
+        console.error("Failed to fetch accessible merchants:", err);
         setError(err.response?.data?.message || "Failed to load businesses");
       } finally {
         setLoading(false);

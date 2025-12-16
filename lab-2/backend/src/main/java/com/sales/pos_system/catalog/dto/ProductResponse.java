@@ -4,6 +4,7 @@ import lombok.Builder;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -15,4 +16,15 @@ public class ProductResponse {
     private String description;
     private BigDecimal basePrice;
     private UUID taxRateId;
+    private UUID parentId;
+    private String parentName;
+    private List<ProductChildInfo> children;
+
+    @Data
+    @Builder
+    public static class ProductChildInfo {
+        private UUID id;
+        private String name;
+        private BigDecimal basePrice;
+    }
 }

@@ -8,19 +8,37 @@ import {
   Paper,
   Stack,
   Divider,
+  Tabs,
+  Tab,
+  TextField,
 } from "@mui/material";
+import CreditCardIcon from "@mui/icons-material/CreditCard";
+import CardGiftcardIcon from "@mui/icons-material/CardGiftcard";
+import LocalAtmIcon from "@mui/icons-material/LocalAtm";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Elements } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
 import StripePaymentForm from "../../components/forms/StripePaymentForm";
 import { STRIPE_CONFIG } from "../../config/stripe";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
+import { formatApiError } from "../../utils/errorUtils";
+import giftCardApi from "../../api/giftCardApi";
+import paymentApi from "../../api/paymentApi";
+import { useAuth } from "../../context/AuthContext";
 
 const stripePromise = loadStripe(STRIPE_CONFIG.publicKey);
 
 export default function PaymentFlow() {
+  const { user } = useAuth();
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState(0); // 0=Card, 1=GiftCard, 2=Cash
+  const [processing, setProcessing] = useState(false);
+
+  // Gift card state
+  const [giftCardCode, setGiftCardCode] = useState("");
+  const [giftCardBalance, setGiftCardBalance] = useState(null);
+  const [checkingBalance, setCheckingBalance] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -48,6 +66,12 @@ export default function PaymentFlow() {
   // Support both frontend mock format and backend API format
   const items = order.items || order.lines || [];
 
+  // Get tip and discount from order (passed from OrderManagement)
+  const tipCents = order.tipCents || 0;
+  const discountCents = order.discountCents || 0;
+  const discountId = order.discountId || null;
+  const discountName = order.discountName || null;
+
   // Calculate totals (handle both price formats)
   const subtotalCents = items.reduce((sum, item) => {
     const qty = item.quantity || item.qty || 1;
@@ -59,9 +83,10 @@ export default function PaymentFlow() {
     return sum + priceCents * qty;
   }, 0);
 
+  const afterDiscountCents = subtotalCents - discountCents;
   const taxRate = 0.08;
-  const taxCents = Math.round(subtotalCents * taxRate);
-  const totalCents = subtotalCents + taxCents;
+  const taxCents = Math.round(afterDiscountCents * taxRate);
+  const totalCents = afterDiscountCents + taxCents + tipCents;
 
   const handlePaymentSuccess = () => {
     setSuccess(true);
@@ -71,7 +96,60 @@ export default function PaymentFlow() {
   };
 
   const handlePaymentError = (err) => {
-    setError(err.message || "Payment failed");
+    setError(formatApiError(err, "Payment failed. Please try again or use a different payment method."));
+  };
+
+  const handleCheckGiftCardBalance = async () => {
+    if (!giftCardCode || !user?.merchantId) return;
+
+    setCheckingBalance(true);
+    setGiftCardBalance(null);
+    setError(null);
+    try {
+      const result = await giftCardApi.getGiftCardBalance(giftCardCode, user.merchantId);
+      setGiftCardBalance(result);
+    } catch (err) {
+      setError(formatApiError(err, "Gift card not found or invalid."));
+    } finally {
+      setCheckingBalance(false);
+    }
+  };
+
+  const handleGiftCardPayment = async () => {
+    if (!order?.id || !giftCardCode) return;
+
+    setProcessing(true);
+    setError(null);
+    try {
+      await giftCardApi.payWithGiftCard(order.id, giftCardCode, totalCents);
+      handlePaymentSuccess();
+    } catch (err) {
+      handlePaymentError(err);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleCashPayment = async () => {
+    if (!order?.id) return;
+
+    setProcessing(true);
+    setError(null);
+    try {
+      await paymentApi.recordCashPayment(order.id, totalCents);
+      handlePaymentSuccess();
+    } catch (err) {
+      handlePaymentError(err);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handlePaymentMethodChange = (event, newValue) => {
+    setPaymentMethod(newValue);
+    setError(null);
+    setGiftCardBalance(null);
+    setGiftCardCode("");
   };
 
   return (
@@ -150,6 +228,18 @@ export default function PaymentFlow() {
               <Typography>Subtotal:</Typography>
               <Typography>EUR {(subtotalCents / 100).toFixed(2)}</Typography>
             </Box>
+            {discountCents > 0 && (
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  color: "success.main",
+                }}
+              >
+                <Typography>Discount{discountName ? ` (${discountName})` : ""}:</Typography>
+                <Typography>-EUR {(discountCents / 100).toFixed(2)}</Typography>
+              </Box>
+            )}
             <Box
               sx={{
                 display: "flex",
@@ -160,6 +250,18 @@ export default function PaymentFlow() {
               <Typography>Tax (8%):</Typography>
               <Typography>EUR {(taxCents / 100).toFixed(2)}</Typography>
             </Box>
+            {tipCents > 0 && (
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  color: "primary.main",
+                }}
+              >
+                <Typography>Tip:</Typography>
+                <Typography>EUR {(tipCents / 100).toFixed(2)}</Typography>
+              </Box>
+            )}
             <Box
               sx={{
                 display: "flex",
@@ -177,22 +279,123 @@ export default function PaymentFlow() {
 
           <Divider sx={{ my: 3 }} />
 
-          {/* Stripe Payment Form */}
-          <Elements stripe={stripePromise}>
-            <StripePaymentForm
-              orderId={order.id}
-              amountCents={totalCents}
-              onSuccess={handlePaymentSuccess}
-              onError={handlePaymentError}
-            />
-          </Elements>
+          {/* Payment Method Tabs */}
+          <Typography variant="h6" sx={{ mb: 2, color: "text.secondary" }}>
+            Payment Method
+          </Typography>
+
+          <Tabs
+            value={paymentMethod}
+            onChange={handlePaymentMethodChange}
+            sx={{ mb: 3 }}
+            variant="fullWidth"
+          >
+            <Tab icon={<CreditCardIcon />} label="Card" disabled={success} />
+            <Tab icon={<CardGiftcardIcon />} label="Gift Card" disabled={success} />
+            <Tab icon={<LocalAtmIcon />} label="Cash" disabled={success} />
+          </Tabs>
+
+          {/* Card Payment */}
+          {paymentMethod === 0 && (
+            <Elements stripe={stripePromise}>
+              <StripePaymentForm
+                orderId={order.id}
+                amountCents={totalCents}
+                onSuccess={handlePaymentSuccess}
+                onError={handlePaymentError}
+              />
+            </Elements>
+          )}
+
+          {/* Gift Card Payment */}
+          {paymentMethod === 1 && (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <Box sx={{ display: "flex", gap: 2 }}>
+                <TextField
+                  label="Gift Card Code"
+                  value={giftCardCode}
+                  onChange={(e) => setGiftCardCode(e.target.value.toUpperCase())}
+                  fullWidth
+                  placeholder="e.g., GIFT25"
+                  disabled={success || processing}
+                />
+                <Button
+                  variant="outlined"
+                  onClick={handleCheckGiftCardBalance}
+                  disabled={!giftCardCode || checkingBalance || success}
+                  sx={{ minWidth: 120 }}
+                >
+                  {checkingBalance ? "Checking..." : "Check"}
+                </Button>
+              </Box>
+
+              {giftCardBalance && (
+                <Paper sx={{ p: 2, bgcolor: giftCardBalance.isValid ? "#e8f5e9" : "#ffebee" }}>
+                  <Typography variant="body2" color="text.secondary">
+                    Card: {giftCardBalance.code}
+                  </Typography>
+                  <Typography variant="h6" sx={{ fontWeight: "bold", color: giftCardBalance.isValid ? "success.main" : "error.main" }}>
+                    Balance: EUR {(giftCardBalance.balanceCents / 100).toFixed(2)}
+                  </Typography>
+                  {!giftCardBalance.isValid && (
+                    <Typography color="error" variant="body2">Card is invalid or expired</Typography>
+                  )}
+                  {giftCardBalance.isValid && giftCardBalance.balanceCents < totalCents && (
+                    <Typography color="warning.main" variant="body2">
+                      Insufficient balance. Need EUR {(totalCents / 100).toFixed(2)}
+                    </Typography>
+                  )}
+                </Paper>
+              )}
+
+              <Button
+                variant="contained"
+                fullWidth
+                onClick={handleGiftCardPayment}
+                disabled={
+                  !giftCardCode ||
+                  !giftCardBalance?.isValid ||
+                  giftCardBalance?.balanceCents < totalCents ||
+                  processing ||
+                  success
+                }
+                sx={{ py: 1.5 }}
+              >
+                {processing ? "Processing..." : `Pay EUR ${(totalCents / 100).toFixed(2)} with Gift Card`}
+              </Button>
+            </Box>
+          )}
+
+          {/* Cash Payment */}
+          {paymentMethod === 2 && (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <Paper sx={{ p: 3, bgcolor: "#f5f5f5", textAlign: "center" }}>
+                <Typography variant="h4" sx={{ fontWeight: "bold", color: "success.main" }}>
+                  EUR {(totalCents / 100).toFixed(2)}
+                </Typography>
+                <Typography color="text.secondary" sx={{ mt: 1 }}>
+                  Amount to collect in cash
+                </Typography>
+              </Paper>
+
+              <Button
+                variant="contained"
+                fullWidth
+                onClick={handleCashPayment}
+                disabled={processing || success}
+                sx={{ py: 1.5, bgcolor: "success.main", "&:hover": { bgcolor: "success.dark" } }}
+              >
+                {processing ? "Recording..." : "Confirm Cash Payment Received"}
+              </Button>
+            </Box>
+          )}
 
           {/* Cancel Button */}
           <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
             <Button
               variant="outlined"
               onClick={() => navigate("/employee/orders")}
-              disabled={success}
+              disabled={success || processing}
             >
               Cancel
             </Button>

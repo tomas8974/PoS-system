@@ -26,6 +26,7 @@ import { fetchServices, fetchProducts } from "../../api/catalogApi";
 import { createReservation } from "../../api/reservationApi";
 import { createOrder, addOrderLine } from "../../api/orderApi";
 import { fetchUsersByMerchant } from "../../api/userApi";
+import { formatApiError } from "../../utils/errorUtils";
 
 export default function NewBooking() {
   const navigate = useNavigate();
@@ -93,7 +94,8 @@ export default function NewBooking() {
         setAvailableItems(items);
       } catch (err) {
         console.error("Failed to fetch items:", err);
-        setError("Failed to load available items");
+        const itemType = isBeautySpa ? "services" : "products";
+        setError(formatApiError(err, `Unable to load ${itemType}. Please refresh the page.`));
       } finally {
         setLoadingItems(false);
       }
@@ -256,7 +258,8 @@ export default function NewBooking() {
       }, 2000);
     } catch (err) {
       console.error("Booking failed:", err);
-      setError(err.response?.data?.message || "Failed to create booking. Please try again.");
+      const entityType = isBeautySpa ? "booking" : "order";
+      setError(formatApiError(err, `Unable to create ${entityType}. Please verify all fields and try again.`));
     } finally {
       setLoading(false);
     }

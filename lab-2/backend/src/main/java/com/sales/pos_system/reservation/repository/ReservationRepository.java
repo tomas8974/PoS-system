@@ -27,8 +27,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     List<Reservation> findByEmployeeId(UUID employeeId);
 
     @Query("SELECT r FROM Reservation r WHERE r.employee.id = :employeeId " +
-           "AND r.status NOT IN ('CANCELLED', 'COMPLETED') " +
-           "AND ((r.startTime <= :endTime AND r.endTime >= :startTime))")
+            "AND r.status NOT IN ('CANCELLED', 'COMPLETED') " +
+            "AND ((r.startTime <= :endTime AND r.endTime >= :startTime))")
     List<Reservation> findConflictingReservations(UUID employeeId, LocalDateTime startTime, LocalDateTime endTime);
 
     @EntityGraph(attributePaths = {"service", "merchant", "employee"})
@@ -36,10 +36,10 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
 
     @EntityGraph(attributePaths = {"service", "merchant", "employee"})
     Page<Reservation> findAllReservationsByEmployeeIdAndStartTimeBetween(
-        UUID employeeId, 
-        LocalDateTime start, 
-        LocalDateTime end, 
-        Pageable pageable
+            UUID employeeId,
+            LocalDateTime start,
+            LocalDateTime end,
+            Pageable pageable
     );
 
     List<Reservation> findByMerchantIdAndStatus(UUID merchantId, ReservationStatus status);

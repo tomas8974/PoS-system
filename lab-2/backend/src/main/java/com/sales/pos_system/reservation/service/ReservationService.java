@@ -23,7 +23,7 @@ public interface ReservationService {
     List<Reservation> getReservationsByEmployee(UUID employeeId, LocalDateTime start, LocalDateTime end);
 
     Page<Reservation> findAllReservationsByEmployee(UUID employeeId, LocalDateTime start,
-                                                         LocalDateTime end, Pageable pageable);
+                                                    LocalDateTime end, Pageable pageable);
 
     Reservation updateReservationStatus(UUID id, ReservationStatusUpdateRequest request);
 

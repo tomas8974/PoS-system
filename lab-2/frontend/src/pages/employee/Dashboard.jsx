@@ -22,6 +22,7 @@ import { useAuth } from "../../context/AuthContext";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
 import { fetchOrders } from "../../api/orderApi";
 import { fetchReservationsByEmployee } from "../../api/reservationApi";
+import { formatApiError } from "../../utils/errorUtils";
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -152,7 +153,10 @@ export default function Dashboard() {
         }
       } catch (err) {
         console.error("Failed to fetch data:", err);
-        setError(err.response?.data?.message || err.message || "Failed to load data");
+        const fallbackMessage = isBeautySpa
+          ? "Unable to load your appointments. Please refresh the page."
+          : "Unable to load today's orders. Please refresh the page.";
+        setError(formatApiError(err, fallbackMessage));
       } finally {
         setLoading(false);
       }

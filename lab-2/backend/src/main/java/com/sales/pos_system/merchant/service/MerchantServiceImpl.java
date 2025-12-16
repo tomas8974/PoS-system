@@ -5,8 +5,10 @@ import com.sales.pos_system.common.exception.ResourceNotFoundException;
 import com.sales.pos_system.merchant.dto.MerchantCreateRequest;
 import com.sales.pos_system.merchant.dto.MerchantUpdateRequest;
 import com.sales.pos_system.merchant.entity.Merchant;
+import com.sales.pos_system.merchant.repository.AdminMerchantRepository;
 import com.sales.pos_system.merchant.repository.MerchantRepository;
 import com.sales.pos_system.user.dto.UserCreateRequest;
+import com.sales.pos_system.user.entity.User;
 import com.sales.pos_system.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 
@@ -24,6 +26,7 @@ import java.util.UUID;
 public class MerchantServiceImpl implements MerchantService {
 
     private final MerchantRepository merchantRepository;
+    private final AdminMerchantRepository adminMerchantRepository;
     private final UserService userService;
 
     @Override
@@ -53,7 +56,7 @@ public class MerchantServiceImpl implements MerchantService {
     @Transactional(readOnly = true)
     public Merchant getMerchantById(UUID id) {
         Merchant merchant = merchantRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Merchant", id));
+                .orElseThrow(() -> new ResourceNotFoundException("Merchant", id));
         return merchant;
     }
 
@@ -61,14 +64,14 @@ public class MerchantServiceImpl implements MerchantService {
     @Transactional(readOnly = true)
     public List<Merchant> getAllMerchants() {
         return merchantRepository.findAll().stream()
-            .toList();
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<Merchant> findAllMerchants(Pageable pageable){
+    public Page<Merchant> findAllMerchants(Pageable pageable) {
         return merchantRepository.findAll(pageable);
-    }  
+    }
 
     @Override
     public Merchant updateMerchant(UUID id, MerchantUpdateRequest request) {
@@ -93,9 +96,33 @@ public class MerchantServiceImpl implements MerchantService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Merchant> getAccessibleMerchants(User user) {
+        UserRole role = user.getRole();
+
+        // SUPER_ADMIN can see all merchants
+        if (role == UserRole.SUPER_ADMIN) {
+            return merchantRepository.findAll();
+        }
+
+        // ADMIN can only see merchants they're linked to via admin_merchants
+        if (role == UserRole.ADMIN) {
+            List<UUID> merchantIds = adminMerchantRepository.findMerchantIdsByAdminId(user.getId());
+            if (merchantIds.isEmpty()) {
+                // Fallback: if no admin_merchants entries, return their own merchant
+                return List.of(user.getMerchant());
+            }
+            return merchantRepository.findAllById(merchantIds);
+        }
+
+        // MANAGER and EMPLOYEE can only see their own merchant
+        return List.of(user.getMerchant());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean isInventoryEnabled(UUID merchantId) {
         Merchant merchant = merchantRepository.findById(merchantId)
-            .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
+                .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
         return merchant.isInventoryEnabled();
     }
 
@@ -103,7 +130,7 @@ public class MerchantServiceImpl implements MerchantService {
     @Transactional(readOnly = true)
     public boolean isSmsEnabled(UUID merchantId) {
         Merchant merchant = merchantRepository.findById(merchantId)
-            .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
+                .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
         return merchant.isSmsEnabled();
     }
 }
