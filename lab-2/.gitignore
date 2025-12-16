@@ -1,4 +1,5 @@
 # Environment files with secrets
+PLANS.md
 .env
 .env.local
 .env.*.local
