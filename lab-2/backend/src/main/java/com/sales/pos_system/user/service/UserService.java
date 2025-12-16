@@ -25,4 +25,29 @@ public interface UserService {
     User updateUser(UUID id, UserUpdateRequest request);
 
     void deleteUser(UUID id);
+
+    // ==================== Manager-Employee Relationship Methods ====================
+
+    /**
+     * Assign a manager/admin to supervise an employee/manager.
+     * Rules:
+     * - ADMIN can supervise MANAGERS and EMPLOYEES
+     * - MANAGER can supervise EMPLOYEES only
+     */
+    void assignManager(UUID employeeId, UUID managerId);
+
+    /**
+     * Remove a manager-employee relationship.
+     */
+    void removeManager(UUID employeeId, UUID managerId);
+
+    /**
+     * Get all managers/supervisors for a user.
+     */
+    List<User> getManagers(UUID userId);
+
+    /**
+     * Get all subordinates for a manager/admin.
+     */
+    List<User> getSubordinates(UUID managerId);
 }

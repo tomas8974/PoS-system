@@ -19,4 +19,14 @@ public interface ServiceRepository extends JpaRepository<Service, UUID> {
     Page<Service> findAllServicesByMerchantId(UUID merchantId, Pageable pageable);
 
     Optional<Service> findByIdAndMerchantId(UUID id, UUID merchantId);
+
+    /**
+     * Find root-level services (no parent) for a merchant.
+     */
+    List<Service> findByMerchantIdAndParentIsNull(UUID merchantId);
+
+    /**
+     * Find children of a specific parent service.
+     */
+    List<Service> findByParentId(UUID parentId);
 }

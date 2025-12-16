@@ -9,6 +9,7 @@ import OrderDetails from "../pages/admin/OrderDetails";
 import BusinessManagement from "../pages/admin/BusinessManagement";
 import CatalogueManagement from "../pages/admin/CatalogueManagement";
 import EmployeeManagement from "../pages/admin/EmployeeManagement";
+import GiftCardManagement from "../pages/admin/GiftCardManagement";
 import PaymentFlow from "../pages/employee/PaymentFlow";
 import OrderHistory from "../pages/employee/OrderHistory";
 import EmployeeOrderManagement from "../pages/employee/OrderManagement";
@@ -31,13 +32,14 @@ export default function AppRouter() {
         <Route path="/employee/history" element={<OrderHistory />} />
       </Route>
 
-      {/* Admin View */}
+      {/* Admin/Manager View - MANAGER role maps to 'admin' in mapRole() */}
       <Route element={<ProtectedRoute roles={["admin"]} />}>
         <Route path="/admin/employee-management" element={<EmployeeManagement />} />
         <Route path="/admin/business-management" element={<BusinessManagement />} />
         <Route path="/admin/order-management" element={<OrderManagement />} />
         <Route path="/admin/order-management/:orderId" element={<OrderDetails />} />
         <Route path="/admin/catalogue-management" element={<CatalogueManagement />} />
+        <Route path="/admin/gift-cards" element={<GiftCardManagement />} />
       </Route>
 
       {/* Fallback */}

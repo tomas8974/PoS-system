@@ -154,6 +154,17 @@ public class CatalogController {
     }
 
     private ProductResponse mapToProductResponse(Product product) {
+        List<ProductResponse.ProductChildInfo> children = null;
+        if (product.getChildren() != null && !product.getChildren().isEmpty()) {
+            children = product.getChildren().stream()
+                    .map(child -> ProductResponse.ProductChildInfo.builder()
+                            .id(child.getId())
+                            .name(child.getName())
+                            .basePrice(child.getBasePrice())
+                            .build())
+                    .toList();
+        }
+
         return ProductResponse.builder()
                 .id(product.getId())
                 .name(product.getName())
@@ -161,10 +172,24 @@ public class CatalogController {
                 .description(product.getDescription())
                 .basePrice(product.getBasePrice())
                 .taxRateId(product.getTaxRate() != null ? product.getTaxRate().getId() : null)
+                .parentId(product.getParent() != null ? product.getParent().getId() : null)
+                .parentName(product.getParent() != null ? product.getParent().getName() : null)
+                .children(children)
                 .build();
     }
 
     private ServiceResponse mapToServiceResponse(Service service) {
+        List<ServiceResponse.ServiceChildInfo> children = null;
+        if (service.getChildren() != null && !service.getChildren().isEmpty()) {
+            children = service.getChildren().stream()
+                    .map(child -> ServiceResponse.ServiceChildInfo.builder()
+                            .id(child.getId())
+                            .name(child.getName())
+                            .basePrice(child.getBasePrice())
+                            .build())
+                    .toList();
+        }
+
         return ServiceResponse.builder()
                 .id(service.getId())
                 .name(service.getName())
@@ -172,6 +197,10 @@ public class CatalogController {
                 .durationMinutes(service.getDurationMinutes())
                 .basePrice(service.getBasePrice())
                 .taxRateId(service.getTaxRate() != null ? service.getTaxRate().getId() : null)
+                .isFee(service.getIsFee())
+                .parentId(service.getParent() != null ? service.getParent().getId() : null)
+                .parentName(service.getParent() != null ? service.getParent().getName() : null)
+                .children(children)
                 .build();
     }
 }

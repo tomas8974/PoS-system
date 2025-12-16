@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sales.pos_system.audit.service.AuditService;
 import com.sales.pos_system.catalog.entity.Product;
+import com.sales.pos_system.catalog.entity.ProductVariation;
+import com.sales.pos_system.catalog.repository.ProductVariationRepository;
 import com.sales.pos_system.catalog.service.CatalogService;
 import com.sales.pos_system.common.enums.OrderStatus;
 import com.sales.pos_system.common.enums.PaymentStatus;
@@ -52,6 +54,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final OrderLineRepository orderLineRepository;
     private final CatalogService catalogService;
+    private final ProductVariationRepository productVariationRepository;
     private final InventoryService inventoryService;
     private final MerchantService merchantService;
     private final UserService userService;
@@ -507,6 +510,7 @@ public class OrderServiceImpl implements OrderService {
         User employee = null;
         TaxRate taxRate = null;
         Integer unitPriceCents = null;
+        ProductVariation variation = null;
 
         Product product = item.getProductId() != null
                 ? catalogService.getProductById(item.getProductId())
@@ -518,17 +522,32 @@ public class OrderServiceImpl implements OrderService {
 
         if (product != null) {
             taxRate = product.getTaxRate();
-            unitPriceCents = product.getBasePrice().intValue();
+            unitPriceCents = product.getBasePrice().multiply(BigDecimal.valueOf(100)).intValue();
+
+            // Handle variation if provided
+            if (item.getVariationId() != null) {
+                variation = productVariationRepository.findById(item.getVariationId())
+                        .orElseThrow(() -> new ResourceNotFoundException("ProductVariation", item.getVariationId()));
+                // Validate variation belongs to this product
+                if (!variation.getProduct().getId().equals(product.getId())) {
+                    throw new BusinessException("Variation does not belong to the specified product");
+                }
+                // Add price modifier to unit price
+                if (variation.getPriceModifierCents() != null) {
+                    unitPriceCents += variation.getPriceModifierCents();
+                }
+            }
         } else if (service != null) {
             taxRate = service.getTaxRate();
             employee = userService.getUserById(item.getEmployeeId());
-            unitPriceCents = service.getBasePrice().intValue();
+            unitPriceCents = service.getBasePrice().multiply(BigDecimal.valueOf(100)).intValue();
         }
         Integer lineTotal = unitPriceCents * item.getQuantity(); // TEMPORARY MUST BE CHANGED
         OrderLine orderLine = OrderLine.builder()
                 .order(order)
                 .product(product)
                 .service(service)
+                .variation(variation)
                 .employee(employee)
                 .quantity(item.getQuantity())
                 .unitPriceCents(unitPriceCents)

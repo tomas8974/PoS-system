@@ -14,7 +14,9 @@ export async function fetchUserById(userId) {
 
 // Fetch users by merchant
 export async function fetchUsersByMerchant(merchantId) {
-    const response = await apiClient.get(`/users/merchant/${merchantId}`);
+    const response = await apiClient.get('/users', {
+        params: { merchantId }
+    });
     return response.data;
 }
 
@@ -34,4 +36,30 @@ export async function updateUser(userId, userData) {
 export async function deleteUser(userId) {
     await apiClient.delete(`/users/${userId}`);
     return true;
+}
+
+// ==================== MANAGER HIERARCHY ====================
+
+// Assign a manager to an employee
+export async function assignManager(employeeId, managerId) {
+    await apiClient.post(`/users/${employeeId}/managers/${managerId}`);
+    return true;
+}
+
+// Remove a manager from an employee
+export async function removeManager(employeeId, managerId) {
+    await apiClient.delete(`/users/${employeeId}/managers/${managerId}`);
+    return true;
+}
+
+// Get all managers for an employee
+export async function getManagers(userId) {
+    const response = await apiClient.get(`/users/${userId}/managers`);
+    return response.data;
+}
+
+// Get all subordinates for a manager
+export async function getSubordinates(managerId) {
+    const response = await apiClient.get(`/users/${managerId}/subordinates`);
+    return response.data;
 }

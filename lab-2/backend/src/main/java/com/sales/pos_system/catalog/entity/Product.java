@@ -41,4 +41,33 @@ public class Product extends BaseEntity {
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<ProductVariation> variations = new ArrayList<>();
+
+    /**
+     * Self-reference for hierarchical product variants.
+     * e.g., "Chocolate Milkshake" has parent "Milkshake"
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_id")
+    private Product parent;
+
+    /**
+     * Child products (sub-variants) of this product.
+     */
+    @OneToMany(mappedBy = "parent", cascade = CascadeType.ALL)
+    @Builder.Default
+    private List<Product> children = new ArrayList<>();
+
+    /**
+     * Returns true if this is a root-level product (no parent).
+     */
+    public boolean isRootProduct() {
+        return parent == null;
+    }
+
+    /**
+     * Returns true if this product has sub-variants (children).
+     */
+    public boolean hasChildren() {
+        return children != null && !children.isEmpty();
+    }
 }
