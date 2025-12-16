@@ -8,7 +8,7 @@
 *.iws
 *.ipr
 .DS_Store
-supabase
+supabase/.temp
 .*
 .temp
 
