@@ -13,6 +13,7 @@ import GiftCardManagement from "../pages/admin/GiftCardManagement";
 import PaymentFlow from "../pages/employee/PaymentFlow";
 import OrderHistory from "../pages/employee/OrderHistory";
 import EmployeeOrderManagement from "../pages/employee/OrderManagement";
+import EmployeeReservationManagement from "../pages/employee/ReservationManagement"
 import ProtectedRoute from "./ProtectedRoute";
 import NewBooking from "../pages/employee/NewBooking";
 
@@ -28,6 +29,7 @@ export default function AppRouter() {
         <Route path="/employee/dashboard" element={<Dashboard />} />
         <Route path="/employee/new-booking" element={<NewBooking />} /> 
         <Route path="/employee/orders" element={<EmployeeOrderManagement />} />
+        <Route path="/employee/reservations" element={<EmployeeReservationManagement />} />
         <Route path="/employee/payment" element={<PaymentFlow />} />
         <Route path="/employee/history" element={<OrderHistory />} />
       </Route>

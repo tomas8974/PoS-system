@@ -106,7 +106,6 @@ export default function Dashboard() {
             itemDate.setHours(0, 0, 0, 0);
             return itemDate.getTime() > today.getTime();
           });
-
           setTodayItems(todayOrders);
           setFutureItems(futureOrders);
         } else {
@@ -117,7 +116,6 @@ export default function Dashboard() {
           const futureEndStr = futureEnd.toISOString().split('T')[0] + "T23:59:59";
 
           const reservations = await fetchReservationsByEmployee(user.id, todayStart, futureEndStr);
-          
           // Map reservations
           const mappedReservations = reservations
             .filter(r => r.status !== "CANCELLED" && r.status !== "COMPLETED")
@@ -264,7 +262,17 @@ export default function Dashboard() {
             variant="outlined"
             size="small"
             sx={{ borderColor: config.color, color: config.color }}
-            onClick={() => navigate("/employee/orders", { state: { order: item.rawOrder || item.rawReservation || item } })}
+            onClick={() => {
+                if(isBeautySpa)
+                {
+                  navigate("/employee/reservations", { state: { reservation: item.rawReservation || item } })
+                }
+                else
+                {
+                  navigate("/employee/orders", { state: { order: item.rawOrder || item } })
+                }
+              }
+            }
           >
             View Details
           </Button>
