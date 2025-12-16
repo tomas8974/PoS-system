@@ -81,6 +81,47 @@ export default function OrderManagement() {
     loadPricingData();
   }, [rawOrder?.merchantId, user?.merchantId]);
 
+  useEffect(() => {
+    if (!rawOrder || !availableDiscounts.length || !availableTaxRates.length) return;
+
+    // Get discountId
+    const discountId = rawOrder.discountId
+      ? rawOrder.discountId
+      : rawOrder.lines?.find(line => line.discountId)?.discountId;
+      
+    if (!discountId) return;
+
+    // Find discount from availableDiscounts
+    const discountFromServer = availableDiscounts.find(
+      d => d.id === discountId
+    );
+
+    if (!discountFromServer) return;
+
+    setSelectedDiscount(discountFromServer);
+  }, [rawOrder, availableDiscounts]);
+
+  useEffect(() => {
+    if (!rawOrder || !availableTaxRates.length) return;
+
+    // Get taxRateId
+    const taxRateId = rawOrder.taxRateId
+      ? rawOrder.taxRateId
+      : rawOrder.lines?.find(line => line.taxRateId)?.taxRateId;
+      
+    if (!taxRateId) return;
+
+    // Find taxRate from availableTaxRates
+    const taxRateFromServer = availableTaxRates.find(
+      tr => tr.id === taxRateId
+    );
+
+    if (!taxRateFromServer) return;
+
+    setSelectedTaxRate(taxRateFromServer);
+  }, [rawOrder, availableTaxRates]);
+
+
   // Initialize order data
   useEffect(() => {
     if (rawOrder) {
@@ -99,12 +140,12 @@ export default function OrderManagement() {
         status: rawOrder.status,
         paymentStatus: rawOrder.paymentStatus,
         tip: rawOrder.tipCents ? rawOrder.tipCents / 100 : 0,
-        discount: rawOrder.discountCents ? rawOrder.discountCents / 100 : 0,
+        discount: selectedDiscount?.value || 0
       };
       setOrderData(mapped);
       setTipAmount(mapped.tip);
     }
-  }, [rawOrder]);
+  }, [rawOrder, selectedDiscount]);
 
   // If no order provided, show error
   if (!rawOrder) {
@@ -229,6 +270,7 @@ export default function OrderManagement() {
         tipCents: Math.round(tipValue * 100),
         discountCents: Math.round(discountValue * 100),
         discountId: selectedDiscount?.id || null,
+        taxRateId: selectedTaxRate?.id || null,
         items: orderData.items.map(item => ({
           id: item.id,
           quantity: item.qty,
@@ -316,7 +358,7 @@ export default function OrderManagement() {
           <Typography variant="h5" sx={{ fontWeight: "bold" }}>
             Digital receipt
           </Typography>
-          {orderData.status === "OPEN" && !editMode && (
+          {(orderData.status === "OPEN" || orderData.status === "BOOKED") && !editMode && (
             <Button
               variant="outlined"
               startIcon={<EditIcon />}
