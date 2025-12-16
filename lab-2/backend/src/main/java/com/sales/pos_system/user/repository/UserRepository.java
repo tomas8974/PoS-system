@@ -18,6 +18,7 @@ import java.util.UUID;
 @Repository
 public interface UserRepository extends JpaRepository<User, UUID> {
 
+    @EntityGraph(attributePaths = {"merchant", "employee", "employee.merchant", "manager", "manager.merchant", "admin"})
     Optional<User> findByEmail(String email);
 
     boolean existsByEmail(String email);
@@ -29,6 +30,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     /**
      * Find user by username.
      */
+    @EntityGraph(attributePaths = {"merchant", "employee", "employee.merchant", "manager", "manager.merchant", "admin"})
     Optional<User> findByUsername(String username);
 
     /**
@@ -40,6 +42,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      * Find user by email OR username (for flexible login).
      * Allows users to log in with either their email or username.
      */
+    @EntityGraph(attributePaths = {"merchant", "employee", "employee.merchant", "manager", "manager.merchant", "admin"})
     @Query("SELECT u FROM User u WHERE u.email = :identifier OR u.username = :identifier")
     Optional<User> findByEmailOrUsername(@Param("identifier") String identifier);
 
@@ -49,21 +52,27 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("SELECT u FROM User u WHERE u.username = 'root'")
     Optional<User> findSuperAdmin();
 
-    @EntityGraph(attributePaths = {"merchant"})
+    @EntityGraph(attributePaths = {"merchant", "employee", "employee.merchant", "manager", "manager.merchant", "admin"})
     List<User> findByMerchantId(UUID merchantId);
 
+    @EntityGraph(attributePaths = {"merchant", "employee", "employee.merchant", "manager", "manager.merchant", "admin"})
     Page<User> findAllUsersByMerchantId(UUID merchantId, Pageable pageable);
 
     // Exclude specific role (used to hide ADMINs from employee management)
+    @EntityGraph(attributePaths = {"merchant", "employee", "employee.merchant", "manager", "manager.merchant", "admin"})
     Page<User> findByMerchantIdAndRoleNot(UUID merchantId, UserRole role, Pageable pageable);
 
     // Exclude multiple roles
+    @EntityGraph(attributePaths = {"merchant", "employee", "employee.merchant", "manager", "manager.merchant", "admin"})
     Page<User> findByMerchantIdAndRoleNotIn(UUID merchantId, List<UserRole> roles, Pageable pageable);
 
     // Include only specific roles
+    @EntityGraph(attributePaths = {"merchant", "employee", "employee.merchant", "manager", "manager.merchant", "admin"})
     List<User> findByMerchantIdAndRoleIn(UUID merchantId, List<UserRole> roles);
 
+    @EntityGraph(attributePaths = {"merchant", "employee", "employee.merchant", "manager", "manager.merchant", "admin"})
     Page<User> findByMerchantIdAndRoleIn(UUID merchantId, List<UserRole> roles, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"merchant", "employee", "employee.merchant", "manager", "manager.merchant", "admin"})
     List<User> findByMerchantIdAndRole(UUID merchantId, UserRole role);
 }

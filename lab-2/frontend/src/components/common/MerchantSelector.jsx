@@ -31,6 +31,7 @@ export default function MerchantSelector({ value, onChange, disabled = false, la
         // Use accessible merchants endpoint - returns only merchants user can access
         const data = await fetchAccessibleMerchants();
         setMerchants(data);
+        console.log(data);
 
         // Auto-select first merchant if none selected
         if (data.length > 0 && !value) {

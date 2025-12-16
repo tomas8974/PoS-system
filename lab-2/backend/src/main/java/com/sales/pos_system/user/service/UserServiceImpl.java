@@ -125,7 +125,7 @@ public class UserServiceImpl implements UserService {
 
     /**
      * Determines if requester can view the target user based on role hierarchy.
-     * - SUPER_ADMIN can see everyone
+     * - Super admin (root) can see everyone
      * - ADMIN can see MANAGER and EMPLOYEE only
      * - MANAGER can see EMPLOYEE only
      * - EMPLOYEE can see other EMPLOYEEs and MANAGERs (for staff selection in bookings)
@@ -134,8 +134,8 @@ public class UserServiceImpl implements UserService {
         UserRole requesterRole = requester.getRole();
         UserRole targetRole = target.getRole();
 
-        // SUPER_ADMIN can see everyone
-        if (requesterRole == UserRole.SUPER_ADMIN) return true;
+        // Super admin (root) can see everyone
+        if (requester.isSuperAdmin()) return true;
 
         // ADMIN can see MANAGER and EMPLOYEE only
         if (requesterRole == UserRole.ADMIN) {
