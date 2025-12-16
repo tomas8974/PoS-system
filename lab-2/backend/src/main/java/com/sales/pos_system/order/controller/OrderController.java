@@ -33,7 +33,7 @@ public class OrderController {
     private final OrderMapper orderMapper;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> createOrder(
             @RequestParam UUID merchantId,
             @RequestParam UUID userId,
@@ -46,7 +46,7 @@ public class OrderController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> getOrderById(@PathVariable UUID id) {
         log.info("GET /api/orders/{} - Retrieving order", id);
         OrderResponse response = orderMapper.toResponse(orderService.getOrderById(id));
@@ -55,7 +55,7 @@ public class OrderController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<OrderResponse>> getOrdersByMerchant(@RequestParam UUID merchantId) {
         log.info("GET /api/orders - Retrieving orders for merchant: {}", merchantId);
         List<Order> orders = orderService.getOrdersByMerchant(merchantId);
@@ -65,7 +65,7 @@ public class OrderController {
     }
 
     @GetMapping("/paged")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<Page<OrderResponse>> findAllOrdersByMerchant(
             @RequestParam UUID merchantId,
             @RequestParam(defaultValue = "0") int page,
@@ -81,7 +81,7 @@ public class OrderController {
     }
 
     @PostMapping("/{merchantId}/{orderId}/lines")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> addLineToOrder(
             @PathVariable UUID orderId,
             @PathVariable UUID merchantId,
@@ -94,7 +94,7 @@ public class OrderController {
     }
 
     @DeleteMapping("/{orderId}/lines/{lineId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> removeLineFromOrder(
             @PathVariable UUID orderId,
             @PathVariable UUID lineId) {
@@ -105,7 +105,7 @@ public class OrderController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> updateOrder(
             @PathVariable UUID id,
             @Valid @RequestBody OrderUpdateRequest request) {
@@ -117,7 +117,7 @@ public class OrderController {
     }
 
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> updateOrderStatus(
             @PathVariable UUID id,
             @Valid @RequestBody OrderStatusUpdateRequest request) {
@@ -128,7 +128,7 @@ public class OrderController {
     }
 
     @PostMapping("/{id}/close")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> closeOrder(@PathVariable UUID id) {
         log.info("POST /api/orders/{}/close - Closing order", id);
         OrderResponse response = orderMapper.toResponse(orderService.closeOrder(id));
@@ -146,7 +146,7 @@ public class OrderController {
     }
 
     @PostMapping("/{orderId}/payment")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<PaymentIntentResponse> initiatePayment(
             @PathVariable UUID orderId,
             @Valid @RequestBody InitiatePaymentRequest request) {

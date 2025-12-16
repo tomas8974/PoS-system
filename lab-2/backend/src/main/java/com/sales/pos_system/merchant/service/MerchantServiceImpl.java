@@ -5,8 +5,10 @@ import com.sales.pos_system.common.exception.ResourceNotFoundException;
 import com.sales.pos_system.merchant.dto.MerchantCreateRequest;
 import com.sales.pos_system.merchant.dto.MerchantUpdateRequest;
 import com.sales.pos_system.merchant.entity.Merchant;
+import com.sales.pos_system.merchant.repository.AdminMerchantRepository;
 import com.sales.pos_system.merchant.repository.MerchantRepository;
 import com.sales.pos_system.user.dto.UserCreateRequest;
+import com.sales.pos_system.user.entity.User;
 import com.sales.pos_system.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 
@@ -24,6 +26,7 @@ import java.util.UUID;
 public class MerchantServiceImpl implements MerchantService {
 
     private final MerchantRepository merchantRepository;
+    private final AdminMerchantRepository adminMerchantRepository;
     private final UserService userService;
 
     @Override
@@ -89,6 +92,30 @@ public class MerchantServiceImpl implements MerchantService {
         Merchant merchant = merchantRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Merchant", id));
         merchantRepository.delete(merchant);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Merchant> getAccessibleMerchants(User user) {
+        UserRole role = user.getRole();
+
+        // SUPER_ADMIN can see all merchants
+        if (role == UserRole.SUPER_ADMIN) {
+            return merchantRepository.findAll();
+        }
+
+        // ADMIN can only see merchants they're linked to via admin_merchants
+        if (role == UserRole.ADMIN) {
+            List<UUID> merchantIds = adminMerchantRepository.findMerchantIdsByAdminId(user.getId());
+            if (merchantIds.isEmpty()) {
+                // Fallback: if no admin_merchants entries, return their own merchant
+                return List.of(user.getMerchant());
+            }
+            return merchantRepository.findAllById(merchantIds);
+        }
+
+        // MANAGER and EMPLOYEE can only see their own merchant
+        return List.of(user.getMerchant());
     }
 
     @Override

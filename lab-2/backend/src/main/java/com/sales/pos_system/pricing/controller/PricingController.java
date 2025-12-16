@@ -125,7 +125,7 @@ public class PricingController {
     }
 
     @PostMapping("/discounts")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<DiscountResponse> createDiscount(
             @RequestParam UUID merchantId,
             @Valid @RequestBody DiscountCreateRequest request) {
@@ -145,7 +145,7 @@ public class PricingController {
     }
 
     @DeleteMapping("/discounts/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<Void> deactivateDiscount(@PathVariable UUID id) {
         log.info("DELETE /api/pricing/discounts/{} - Deactivating discount", id);
         pricingService.deactivateDiscount(id);
@@ -155,7 +155,7 @@ public class PricingController {
 
     // Gift Cards (non-reusable FIXED_AMOUNT discounts)
     @GetMapping("/gift-cards")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<List<DiscountResponse>> getGiftCards(@RequestParam UUID merchantId) {
         log.info("GET /api/pricing/gift-cards - Fetching gift cards for merchant: {}", merchantId);
         List<Discount> giftCards = pricingService.getGiftCards(merchantId);

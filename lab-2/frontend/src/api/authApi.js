@@ -18,6 +18,7 @@ export async function registerUser(userData) {
 // Map backend role to frontend role
 export function mapRole(backendRole) {
     const roleMap = {
+        'SUPER_ADMIN': 'admin',  // Super admin has admin privileges
         'ADMIN': 'admin',
         'MANAGER': 'admin',
         'EMPLOYEE': 'employee',

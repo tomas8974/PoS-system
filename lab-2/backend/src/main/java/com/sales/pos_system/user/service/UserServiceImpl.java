@@ -90,17 +90,84 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(readOnly = true)
     public List<User> getUsersByMerchant(UUID merchantId) {
-        // Filter out ADMIN users - they shouldn't appear in employee management
+        // Default: exclude ADMIN and SUPER_ADMIN users (backwards compatibility)
         return userRepository.findByMerchantId(merchantId).stream()
-                .filter(user -> user.getRole() != UserRole.ADMIN)
+                .filter(user -> user.getRole() != UserRole.ADMIN && user.getRole() != UserRole.SUPER_ADMIN)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<User> getUsersByMerchant(UUID merchantId, User requestingUser) {
+        List<User> allUsers = userRepository.findByMerchantId(merchantId);
+
+        // Filter based on requesting user's role
+        return allUsers.stream()
+                .filter(user -> canViewUser(requestingUser, user))
                 .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<User> findAllUsersByMerchant(UUID merchantId, Pageable pageable) {
-        // Exclude ADMIN users from employee management list
-        return userRepository.findByMerchantIdAndRoleNot(merchantId, UserRole.ADMIN, pageable);
+        // Default: exclude ADMIN and SUPER_ADMIN users
+        return userRepository.findByMerchantIdAndRoleNotIn(merchantId,
+                List.of(UserRole.ADMIN, UserRole.SUPER_ADMIN), pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<User> findAllUsersByMerchant(UUID merchantId, User requestingUser, Pageable pageable) {
+        // Get roles that the requesting user can view
+        List<UserRole> viewableRoles = getViewableRoles(requestingUser);
+        return userRepository.findByMerchantIdAndRoleIn(merchantId, viewableRoles, pageable);
+    }
+
+    /**
+     * Determines if requester can view the target user based on role hierarchy.
+     * - SUPER_ADMIN can see everyone
+     * - ADMIN can see MANAGER and EMPLOYEE only
+     * - MANAGER can see EMPLOYEE only
+     */
+    private boolean canViewUser(User requester, User target) {
+        UserRole requesterRole = requester.getRole();
+        UserRole targetRole = target.getRole();
+
+        // SUPER_ADMIN can see everyone
+        if (requesterRole == UserRole.SUPER_ADMIN) return true;
+
+        // ADMIN can see MANAGER and EMPLOYEE only
+        if (requesterRole == UserRole.ADMIN) {
+            return targetRole == UserRole.MANAGER || targetRole == UserRole.EMPLOYEE;
+        }
+
+        // MANAGER can see EMPLOYEE only
+        if (requesterRole == UserRole.MANAGER) {
+            return targetRole == UserRole.EMPLOYEE;
+        }
+
+        return false;
+    }
+
+    /**
+     * Returns the list of roles that the requesting user can view.
+     */
+    private List<UserRole> getViewableRoles(User requester) {
+        UserRole requesterRole = requester.getRole();
+
+        if (requesterRole == UserRole.SUPER_ADMIN) {
+            return List.of(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.EMPLOYEE);
+        }
+
+        if (requesterRole == UserRole.ADMIN) {
+            return List.of(UserRole.MANAGER, UserRole.EMPLOYEE);
+        }
+
+        if (requesterRole == UserRole.MANAGER) {
+            return List.of(UserRole.EMPLOYEE);
+        }
+
+        return List.of();
     }
 
     @Override
@@ -275,8 +342,8 @@ public class UserServiceImpl implements UserService {
 
     /**
      * Validates that the manager assignment follows role hierarchy:
-     * - SUPER-ADMIN can supervise ADMINs, MANAGERS and EMPLOYEES
-     * - Regular ADMIN can supervise MANAGERS and EMPLOYEES only
+     * - SUPER_ADMIN can supervise ADMINs, MANAGERS and EMPLOYEES
+     * - ADMIN can supervise MANAGERS and EMPLOYEES only
      * - MANAGER can supervise EMPLOYEES only
      * - EMPLOYEE cannot supervise anyone
      */
@@ -294,11 +361,21 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException("A MANAGER can only supervise EMPLOYEES, not " + employeeRole);
         }
 
-        // ADMIN handling: super-admins can supervise other admins, regular admins cannot
-        if (managerRole == UserRole.ADMIN && employeeRole == UserRole.ADMIN) {
-            if (!manager.canManageAdmins()) {
-                throw new BusinessException("Only a super-admin can supervise another ADMIN");
+        // ADMIN can only supervise MANAGERS and EMPLOYEES
+        if (managerRole == UserRole.ADMIN) {
+            if (employeeRole == UserRole.ADMIN || employeeRole == UserRole.SUPER_ADMIN) {
+                throw new BusinessException("An ADMIN can only supervise MANAGERS and EMPLOYEES, not " + employeeRole);
             }
+        }
+
+        // Only SUPER_ADMIN can supervise ADMIN users
+        if (employeeRole == UserRole.ADMIN && managerRole != UserRole.SUPER_ADMIN) {
+            throw new BusinessException("Only a SUPER_ADMIN can supervise an ADMIN");
+        }
+
+        // No one can supervise SUPER_ADMIN
+        if (employeeRole == UserRole.SUPER_ADMIN) {
+            throw new BusinessException("A SUPER_ADMIN cannot have a supervisor");
         }
     }
 }

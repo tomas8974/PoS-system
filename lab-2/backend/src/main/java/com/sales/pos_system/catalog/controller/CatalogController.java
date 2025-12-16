@@ -29,7 +29,7 @@ public class CatalogController {
 
     // Products
     @PostMapping("/products")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<ProductResponse> createProduct(
             @RequestParam UUID merchantId,
             @Valid @RequestBody ProductCreateRequest request
@@ -76,7 +76,7 @@ public class CatalogController {
     }
 
     @PatchMapping("/products/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<ProductResponse> updateProduct(
             @PathVariable UUID id,
             @Valid @RequestBody ProductUpdateRequest request
@@ -92,7 +92,7 @@ public class CatalogController {
 
     // Services
     @PostMapping("/services")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<ServiceResponse> createService(
             @RequestParam UUID merchantId,
             @Valid @RequestBody ServiceCreateRequest request
@@ -139,7 +139,7 @@ public class CatalogController {
     }
 
     @PatchMapping("/services/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<ServiceResponse> updateService(
             @PathVariable UUID id,
             @Valid @RequestBody ServiceUpdateRequest request

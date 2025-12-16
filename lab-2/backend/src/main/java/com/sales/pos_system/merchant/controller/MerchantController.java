@@ -1,10 +1,13 @@
 package com.sales.pos_system.merchant.controller;
 
+import com.sales.pos_system.config.JwtUserPrincipal;
 import com.sales.pos_system.merchant.dto.MerchantCreateRequest;
 import com.sales.pos_system.merchant.dto.MerchantResponse;
 import com.sales.pos_system.merchant.dto.MerchantUpdateRequest;
 import com.sales.pos_system.merchant.entity.Merchant;
 import com.sales.pos_system.merchant.service.MerchantService;
+import com.sales.pos_system.user.entity.User;
+import com.sales.pos_system.user.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -15,6 +18,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -26,6 +31,7 @@ import java.util.UUID;
 public class MerchantController {
 
     private final MerchantService merchantService;
+    private final UserService userService;
 
     @PostMapping
     public ResponseEntity<MerchantResponse> createMerchant(
@@ -48,6 +54,31 @@ public class MerchantController {
                 .map(this::mapToResponse)
                 .toList();
         return ResponseEntity.ok(responses);
+    }
+
+    /**
+     * Returns merchants accessible to the current user based on their role:
+     * - SUPER_ADMIN: all merchants
+     * - ADMIN: only merchants linked in admin_merchants table
+     * - MANAGER/EMPLOYEE: only their own merchant
+     */
+    @GetMapping("/accessible")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<MerchantResponse>> getAccessibleMerchants() {
+        User currentUser = getCurrentUser();
+        List<Merchant> merchants = merchantService.getAccessibleMerchants(currentUser);
+        List<MerchantResponse> responses = merchants.stream()
+                .map(this::mapToResponse)
+                .toList();
+        return ResponseEntity.ok(responses);
+    }
+
+    private User getCurrentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof JwtUserPrincipal principal) {
+            return userService.getUserByEmail(principal.email());
+        }
+        throw new RuntimeException("No authenticated user found");
     }
 
     @GetMapping("/paged")
@@ -73,7 +104,7 @@ public class MerchantController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<Void> deleteMerchant(@PathVariable UUID id) {
         merchantService.deleteMerchant(id);
         return ResponseEntity.noContent().build();

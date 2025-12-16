@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   Typography,
   Box,
-  Button,
   Table,
   TableHead,
   TableBody,
@@ -25,31 +23,38 @@ import {
   ListItemText,
   CircularProgress,
   Chip,
+  Button,
 } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
-import PaymentIcon from "@mui/icons-material/Payment";
 import AdminLayout from "../../components/layout/AdminLayout";
-import { useAuth } from "../../context/AuthContext";
+import MerchantSelector from "../../components/common/MerchantSelector";
 import { fetchOrders, closeOrder, cancelOrder } from "../../api/orderApi";
+import { fetchReservationsByMerchant, cancelReservation, updateReservationStatus } from "../../api/reservationApi";
 import { formatApiError } from "../../utils/errorUtils";
 
 export default function OrderManagement() {
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedMerchantId, setSelectedMerchantId] = useState("");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [reservationSearch, setReservationSearch] = useState("");
 
   // Data state
   const [orderData, setOrderData] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [reservationData, setReservationData] = useState([]);
+  const [loadingOrders, setLoadingOrders] = useState(false);
+  const [loadingReservations, setLoadingReservations] = useState(false);
   const [error, setError] = useState(null);
 
   // Modal states
-  const [viewDialogOpen, setViewDialogOpen] = useState(false);
-  const [closeDialogOpen, setCloseDialogOpen] = useState(false);
-  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [viewOrderOpen, setViewOrderOpen] = useState(false);
+  const [viewReservationOpen, setViewReservationOpen] = useState(false);
+  const [closeOrderOpen, setCloseOrderOpen] = useState(false);
+  const [cancelOrderOpen, setCancelOrderOpen] = useState(false);
+  const [cancelReservationOpen, setCancelReservationOpen] = useState(false);
+  const [completeReservationOpen, setCompleteReservationOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [selectedReservation, setSelectedReservation] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
 
   // Snackbar
@@ -57,11 +62,9 @@ export default function OrderManagement() {
 
   // Map backend order data to frontend format
   const mapOrderData = (order) => {
-    // Calculate total from lines
     const totalCents = order.lines?.reduce((sum, line) => sum + (line.lineTotalCents || 0), 0) || 0;
     const total = (totalCents / 100).toFixed(2);
 
-    // Map status
     let displayStatus = "Pending";
     if (order.status === "CLOSED") {
       displayStatus = "Completed";
@@ -95,26 +98,81 @@ export default function OrderManagement() {
     };
   };
 
-  // Fetch orders on mount
-  useEffect(() => {
-    const loadOrders = async () => {
-      if (!user?.merchantId) return;
+  // Map backend reservation data to frontend format
+  const mapReservationData = (reservation) => {
+    const service = reservation.service || {};
+    const customer = reservation.customerContact || {};
+    const totalCents = service.basePrice || 0;
+    const total = (totalCents / 100).toFixed(2);
 
+    let displayStatus = "Pending";
+    if (reservation.status === "COMPLETED") {
+      displayStatus = "Completed";
+    } else if (reservation.status === "CANCELLED") {
+      displayStatus = "Cancelled";
+    } else if (reservation.status === "IN_PROGRESS") {
+      displayStatus = "In Progress";
+    } else if (reservation.status === "CONFIRMED") {
+      displayStatus = "Confirmed";
+    } else if (reservation.status === "BOOKED") {
+      displayStatus = "Booked";
+    }
+
+    return {
+      id: reservation.id,
+      customer: customer.name || "Unknown",
+      customerPhone: customer.phone || "-",
+      customerEmail: customer.email || "-",
+      service: service.name || "Unknown Service",
+      serviceDuration: service.durationMinutes || 0,
+      total: `$${total}`,
+      totalCents,
+      status: displayStatus,
+      backendStatus: reservation.status,
+      employee: reservation.employee?.fullName || "Unassigned",
+      date: reservation.startTime ? new Date(reservation.startTime).toISOString().split("T")[0] : "N/A",
+      time: reservation.startTime ? new Date(reservation.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "-",
+    };
+  };
+
+  // Fetch data when merchant changes
+  useEffect(() => {
+    if (!selectedMerchantId) {
+      setOrderData([]);
+      setReservationData([]);
+      return;
+    }
+
+    const loadOrders = async () => {
       try {
-        setLoading(true);
-        setError(null);
-        const data = await fetchOrders(user.merchantId);
+        setLoadingOrders(true);
+        const data = await fetchOrders(selectedMerchantId);
         setOrderData(data.map(mapOrderData));
       } catch (err) {
         console.error("Failed to fetch orders:", err);
         setError(formatApiError(err, "Unable to load orders. Please refresh the page."));
       } finally {
-        setLoading(false);
+        setLoadingOrders(false);
+      }
+    };
+
+    const loadReservations = async () => {
+      try {
+        setLoadingReservations(true);
+        const data = await fetchReservationsByMerchant(selectedMerchantId);
+        setReservationData(data.map(mapReservationData));
+      } catch (err) {
+        console.error("Failed to fetch reservations:", err);
+        // Don't set error if reservations fail - just log it
+        console.log("No reservations or error loading reservations");
+      } finally {
+        setLoadingReservations(false);
       }
     };
 
     loadOrders();
-  }, [user?.merchantId]);
+    loadReservations();
+  }, [selectedMerchantId]);
 
   // Status styling
   const getStatusStyle = (status) => {
@@ -129,6 +187,7 @@ export default function OrderManagement() {
           fontWeight: 600,
         };
       case "Paid":
+      case "Confirmed":
         return {
           backgroundColor: "#e3f2fd",
           color: "#1565c0",
@@ -138,7 +197,9 @@ export default function OrderManagement() {
           fontWeight: 600,
         };
       case "Open":
+      case "Booked":
       case "Partial Payment":
+      case "In Progress":
         return {
           backgroundColor: "#fff8e1",
           color: "#f9a825",
@@ -161,23 +222,23 @@ export default function OrderManagement() {
     }
   };
 
-  // Handlers
-  const handleView = (order) => {
+  // ORDER Handlers
+  const handleViewOrder = (order) => {
     setSelectedOrder(order);
-    setViewDialogOpen(true);
+    setViewOrderOpen(true);
   };
 
-  const handleClose = (order) => {
+  const handleCloseOrder = (order) => {
     setSelectedOrder(order);
-    setCloseDialogOpen(true);
+    setCloseOrderOpen(true);
   };
 
-  const handleCancel = (order) => {
+  const handleCancelOrder = (order) => {
     setSelectedOrder(order);
-    setCancelDialogOpen(true);
+    setCancelOrderOpen(true);
   };
 
-  const handleConfirmClose = async () => {
+  const handleConfirmCloseOrder = async () => {
     if (!selectedOrder) return;
 
     setActionLoading(true);
@@ -186,7 +247,7 @@ export default function OrderManagement() {
       setOrderData(prev =>
         prev.map(o => o.id === selectedOrder.id ? mapOrderData(updated) : o)
       );
-      setCloseDialogOpen(false);
+      setCloseOrderOpen(false);
       setSnackbar({ open: true, message: "Order closed successfully!", severity: "success" });
     } catch (err) {
       console.error("Failed to close order:", err);
@@ -200,7 +261,7 @@ export default function OrderManagement() {
     }
   };
 
-  const handleConfirmCancel = async () => {
+  const handleConfirmCancelOrder = async () => {
     if (!selectedOrder) return;
 
     setActionLoading(true);
@@ -209,7 +270,7 @@ export default function OrderManagement() {
       setOrderData(prev =>
         prev.map(o => o.id === selectedOrder.id ? mapOrderData(updated) : o)
       );
-      setCancelDialogOpen(false);
+      setCancelOrderOpen(false);
       setSnackbar({ open: true, message: "Order cancelled successfully!", severity: "info" });
     } catch (err) {
       console.error("Failed to cancel order:", err);
@@ -223,154 +284,310 @@ export default function OrderManagement() {
     }
   };
 
-  // Search filter
+  // RESERVATION Handlers
+  const handleViewReservation = (reservation) => {
+    setSelectedReservation(reservation);
+    setViewReservationOpen(true);
+  };
+
+  const handleCompleteReservation = (reservation) => {
+    setSelectedReservation(reservation);
+    setCompleteReservationOpen(true);
+  };
+
+  const handleCancelReservation = (reservation) => {
+    setSelectedReservation(reservation);
+    setCancelReservationOpen(true);
+  };
+
+  const handleConfirmCompleteReservation = async () => {
+    if (!selectedReservation) return;
+
+    setActionLoading(true);
+    try {
+      await updateReservationStatus(selectedReservation.id, "COMPLETED");
+      // Refresh reservations
+      const data = await fetchReservationsByMerchant(selectedMerchantId);
+      setReservationData(data.map(mapReservationData));
+      setCompleteReservationOpen(false);
+      setSnackbar({ open: true, message: "Reservation completed successfully!", severity: "success" });
+    } catch (err) {
+      console.error("Failed to complete reservation:", err);
+      setSnackbar({
+        open: true,
+        message: formatApiError(err, "Failed to complete reservation"),
+        severity: "error"
+      });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleConfirmCancelReservation = async () => {
+    if (!selectedReservation) return;
+
+    setActionLoading(true);
+    try {
+      await cancelReservation(selectedReservation.id);
+      // Refresh reservations
+      const data = await fetchReservationsByMerchant(selectedMerchantId);
+      setReservationData(data.map(mapReservationData));
+      setCancelReservationOpen(false);
+      setSnackbar({ open: true, message: "Reservation cancelled successfully!", severity: "info" });
+    } catch (err) {
+      console.error("Failed to cancel reservation:", err);
+      setSnackbar({
+        open: true,
+        message: formatApiError(err, "Failed to cancel reservation"),
+        severity: "error"
+      });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Search filters
   const filteredOrders = orderData.filter(
     (ord) =>
-      (ord.id?.toString() || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (ord.customer || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (ord.status || "").toLowerCase().includes(searchTerm.toLowerCase())
+      (ord.id?.toString() || "").toLowerCase().includes(orderSearch.toLowerCase()) ||
+      (ord.customer || "").toLowerCase().includes(orderSearch.toLowerCase()) ||
+      (ord.status || "").toLowerCase().includes(orderSearch.toLowerCase())
   );
 
-  // Loading state
-  if (loading) {
-    return (
-      <AdminLayout>
-        <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: 400 }}>
-          <CircularProgress />
-        </Box>
-      </AdminLayout>
-    );
-  }
+  const filteredReservations = reservationData.filter(
+    (res) =>
+      (res.id?.toString() || "").toLowerCase().includes(reservationSearch.toLowerCase()) ||
+      (res.customer || "").toLowerCase().includes(reservationSearch.toLowerCase()) ||
+      (res.service || "").toLowerCase().includes(reservationSearch.toLowerCase()) ||
+      (res.status || "").toLowerCase().includes(reservationSearch.toLowerCase())
+  );
 
-  // Error state
-  if (error) {
-    return (
-      <AdminLayout>
-        <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>
-      </AdminLayout>
-    );
-  }
+  // Determine if tables should be shown
+  const showOrders = orderData.length > 0;
+  const showReservations = reservationData.length > 0;
 
   return (
     <AdminLayout>
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          mb: 3,
-        }}
-      >
-        <Typography variant="h5" sx={{ fontWeight: "bold" }}>
-          Order Management
-        </Typography>
-      </Box>
+      <Typography variant="h5" sx={{ fontWeight: "bold", mb: 3 }}>
+        Order Management
+      </Typography>
 
-      <TextField
-        fullWidth
-        placeholder="Search by ID, customer, or status"
-        value={searchTerm}
-        onChange={(e) => setSearchTerm(e.target.value)}
-        sx={{ mb: 2 }}
-        size="medium"
+      {/* Merchant Selector */}
+      <MerchantSelector
+        value={selectedMerchantId}
+        onChange={setSelectedMerchantId}
+        label="Select Business"
       />
 
-      <TableContainer
-        component={Paper}
-        sx={{
-          borderRadius: 2,
-          boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
-          maxHeight: 550,
-          overflowY: "auto",
-        }}
-      >
-        <Table stickyHeader>
-          <TableHead>
-            <TableRow sx={{ bgcolor: "#f5f5f5" }}>
-              {["Order ID", "Customer", "Total", "Status", "Payment", "Date", "Actions"].map((head) => (
-                <TableCell key={head} sx={{ fontWeight: "bold", color: "text.primary" }}>
-                  {head}
-                </TableCell>
-              ))}
-            </TableRow>
-          </TableHead>
+      {selectedMerchantId && (
+        <>
+          {/* ORDERS TABLE - Only show if there are orders */}
+          {(showOrders || loadingOrders) && (
+            <Box sx={{ mb: 6 }}>
+              <Typography variant="h6" sx={{ fontWeight: "bold", mb: 2 }}>
+                Orders (Food Service)
+              </Typography>
 
-          <TableBody>
-            {filteredOrders.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
-                  <Typography color="text.secondary">No orders found</Typography>
-                </TableCell>
-              </TableRow>
-            ) : filteredOrders.map((order) => (
-              <TableRow 
-                key={order.id} 
-                hover 
-                onClick={() => navigate(`/admin/order-management/${order.id}`)}
-                sx={{ cursor: "pointer" }}
-              >
-                <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
-                  {order.id?.substring(0, 8)}...
-                </TableCell>
-                <TableCell>{order.customer}</TableCell>
-                <TableCell>{order.total}</TableCell>
-                <TableCell>
-                  <Box component="span" sx={getStatusStyle(order.status)}>
-                    {order.status}
-                  </Box>
-                </TableCell>
-                <TableCell>
-                  <Chip
-                    label={order.paymentStatus}
-                    size="small"
-                    color={order.paymentStatus === "PAID" ? "success" : order.paymentStatus === "PARTIALLY_PAID" ? "warning" : "default"}
-                    variant="outlined"
-                  />
-                </TableCell>
-                <TableCell>{order.date}</TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>
-                  <Box sx={{ display: "flex", gap: 1 }}>
-                    <IconButton 
-                      sx={{ color: "#1976d2" }} 
-                      onClick={() => navigate(`/admin/order-management/${order.id}`)} 
-                      title="View Details & Pay"
-                    >
-                      <VisibilityIcon />
-                    </IconButton>
-                    <IconButton
-                      sx={{ color: "#4caf50" }}
-                      onClick={() => navigate(`/admin/order-management/${order.id}`)}
-                      title="Process Payment"
-                      disabled={order.backendStatus !== "OPEN" || order.paymentStatus === "PAID"}
-                    >
-                      <PaymentIcon />
-                    </IconButton>
-                    <IconButton
-                      sx={{ color: "#2e7d32" }}
-                      onClick={() => handleClose(order)}
-                      title="Close Order"
-                      disabled={order.backendStatus !== "OPEN" || order.paymentStatus !== "PAID"}
-                    >
-                      <CheckCircleIcon />
-                    </IconButton>
-                    <IconButton
-                      sx={{ color: "#d32f2f" }}
-                      onClick={() => handleCancel(order)}
-                      title="Cancel Order"
-                      disabled={order.backendStatus !== "OPEN"}
-                    >
-                      <CancelIcon />
-                    </IconButton>
-                  </Box>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
+              <TextField
+                fullWidth
+                placeholder="Search by ID, customer, or status"
+                value={orderSearch}
+                onChange={(e) => setOrderSearch(e.target.value)}
+                sx={{ mb: 2 }}
+                size="medium"
+              />
 
-      {/* View Dialog */}
-      <Dialog open={viewDialogOpen} onClose={() => setViewDialogOpen(false)} maxWidth="sm" fullWidth>
+              {loadingOrders ? (
+                <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+                  <CircularProgress />
+                </Box>
+              ) : (
+                <TableContainer
+                  component={Paper}
+                  sx={{
+                    borderRadius: 2,
+                    boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
+                    maxHeight: 400,
+                    overflowY: "auto",
+                  }}
+                >
+                  <Table stickyHeader>
+                    <TableHead>
+                      <TableRow sx={{ bgcolor: "#f5f5f5" }}>
+                        {["Order ID", "Customer", "Total", "Status", "Payment", "Date", "Actions"].map((head) => (
+                          <TableCell key={head} sx={{ fontWeight: "bold", color: "text.primary" }}>
+                            {head}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {filteredOrders.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
+                            <Typography color="text.secondary">No orders found for this business</Typography>
+                          </TableCell>
+                        </TableRow>
+                      ) : filteredOrders.map((order) => (
+                        <TableRow key={order.id} hover>
+                          <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
+                            {order.id?.substring(0, 8)}...
+                          </TableCell>
+                          <TableCell>{order.customer}</TableCell>
+                          <TableCell>{order.total}</TableCell>
+                          <TableCell>
+                            <Box component="span" sx={getStatusStyle(order.status)}>
+                              {order.status}
+                            </Box>
+                          </TableCell>
+                          <TableCell>
+                            <Chip
+                              label={order.paymentStatus}
+                              size="small"
+                              color={order.paymentStatus === "PAID" ? "success" : order.paymentStatus === "PARTIALLY_PAID" ? "warning" : "default"}
+                              variant="outlined"
+                            />
+                          </TableCell>
+                          <TableCell>{order.date}</TableCell>
+                          <TableCell>
+                            <Box sx={{ display: "flex", gap: 1 }}>
+                              <IconButton sx={{ color: "#1976d2" }} onClick={() => handleViewOrder(order)} title="View Details">
+                                <VisibilityIcon />
+                              </IconButton>
+                              <IconButton
+                                sx={{ color: "#2e7d32" }}
+                                onClick={() => handleCloseOrder(order)}
+                                title="Close Order"
+                                disabled={order.backendStatus !== "OPEN" || order.paymentStatus !== "PAID"}
+                              >
+                                <CheckCircleIcon />
+                              </IconButton>
+                              <IconButton
+                                sx={{ color: "#d32f2f" }}
+                                onClick={() => handleCancelOrder(order)}
+                                title="Cancel Order"
+                                disabled={order.backendStatus !== "OPEN"}
+                              >
+                                <CancelIcon />
+                              </IconButton>
+                            </Box>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </Box>
+          )}
+
+          {/* RESERVATIONS TABLE - Only show if there are reservations */}
+          {(showReservations || loadingReservations) && (
+            <Box>
+              <Typography variant="h6" sx={{ fontWeight: "bold", mb: 2 }}>
+                Reservations (Beauty/Spa Services)
+              </Typography>
+
+              <TextField
+                fullWidth
+                placeholder="Search by ID, customer, service, or status"
+                value={reservationSearch}
+                onChange={(e) => setReservationSearch(e.target.value)}
+                sx={{ mb: 2 }}
+                size="medium"
+              />
+
+              {loadingReservations ? (
+                <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+                  <CircularProgress />
+                </Box>
+              ) : (
+                <TableContainer
+                  component={Paper}
+                  sx={{
+                    borderRadius: 2,
+                    boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
+                    maxHeight: 400,
+                    overflowY: "auto",
+                  }}
+                >
+                  <Table stickyHeader>
+                    <TableHead>
+                      <TableRow sx={{ bgcolor: "#f5f5f5" }}>
+                        {["Reservation ID", "Customer", "Service", "Employee", "Date", "Time", "Status", "Actions"].map((head) => (
+                          <TableCell key={head} sx={{ fontWeight: "bold", color: "text.primary" }}>
+                            {head}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {filteredReservations.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
+                            <Typography color="text.secondary">No reservations found for this business</Typography>
+                          </TableCell>
+                        </TableRow>
+                      ) : filteredReservations.map((res) => (
+                        <TableRow key={res.id} hover>
+                          <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
+                            {res.id?.substring(0, 8)}...
+                          </TableCell>
+                          <TableCell>{res.customer}</TableCell>
+                          <TableCell>{res.service}</TableCell>
+                          <TableCell>{res.employee}</TableCell>
+                          <TableCell>{res.date}</TableCell>
+                          <TableCell>{res.time}</TableCell>
+                          <TableCell>
+                            <Box component="span" sx={getStatusStyle(res.status)}>
+                              {res.status}
+                            </Box>
+                          </TableCell>
+                          <TableCell>
+                            <Box sx={{ display: "flex", gap: 1 }}>
+                              <IconButton sx={{ color: "#1976d2" }} onClick={() => handleViewReservation(res)} title="View Details">
+                                <VisibilityIcon />
+                              </IconButton>
+                              <IconButton
+                                sx={{ color: "#2e7d32" }}
+                                onClick={() => handleCompleteReservation(res)}
+                                title="Complete"
+                                disabled={res.backendStatus === "COMPLETED" || res.backendStatus === "CANCELLED"}
+                              >
+                                <CheckCircleIcon />
+                              </IconButton>
+                              <IconButton
+                                sx={{ color: "#d32f2f" }}
+                                onClick={() => handleCancelReservation(res)}
+                                title="Cancel"
+                                disabled={res.backendStatus === "COMPLETED" || res.backendStatus === "CANCELLED"}
+                              >
+                                <CancelIcon />
+                              </IconButton>
+                            </Box>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </Box>
+          )}
+
+          {/* Empty state - no orders or reservations */}
+          {!showOrders && !showReservations && !loadingOrders && !loadingReservations && (
+            <Box sx={{ py: 8, textAlign: "center" }}>
+              <Typography color="text.secondary" variant="h6">
+                No orders or reservations found for this business
+              </Typography>
+            </Box>
+          )}
+        </>
+      )}
+
+      {/* View Order Dialog */}
+      <Dialog open={viewOrderOpen} onClose={() => setViewOrderOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Order Details</DialogTitle>
         <DialogContent>
           {selectedOrder && (
@@ -402,12 +619,39 @@ export default function OrderManagement() {
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setViewDialogOpen(false)}>Close</Button>
+          <Button onClick={() => setViewOrderOpen(false)}>Close</Button>
         </DialogActions>
       </Dialog>
 
-      {/* Close Confirmation Dialog */}
-      <Dialog open={closeDialogOpen} onClose={() => setCloseDialogOpen(false)}>
+      {/* View Reservation Dialog */}
+      <Dialog open={viewReservationOpen} onClose={() => setViewReservationOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Reservation Details</DialogTitle>
+        <DialogContent>
+          {selectedReservation && (
+            <Box sx={{ mt: 2 }}>
+              <Typography variant="body1" sx={{ mb: 1 }}><strong>Reservation ID:</strong> {selectedReservation.id}</Typography>
+              <Typography variant="body1" sx={{ mb: 1 }}><strong>Customer:</strong> {selectedReservation.customer}</Typography>
+              <Typography variant="body1" sx={{ mb: 1 }}><strong>Phone:</strong> {selectedReservation.customerPhone}</Typography>
+              <Typography variant="body1" sx={{ mb: 1 }}><strong>Email:</strong> {selectedReservation.customerEmail}</Typography>
+              <Divider sx={{ my: 2 }} />
+              <Typography variant="body1" sx={{ mb: 1 }}><strong>Service:</strong> {selectedReservation.service}</Typography>
+              <Typography variant="body1" sx={{ mb: 1 }}><strong>Duration:</strong> {selectedReservation.serviceDuration} minutes</Typography>
+              <Typography variant="body1" sx={{ mb: 1 }}><strong>Employee:</strong> {selectedReservation.employee}</Typography>
+              <Typography variant="body1" sx={{ mb: 1 }}><strong>Date:</strong> {selectedReservation.date}</Typography>
+              <Typography variant="body1" sx={{ mb: 1 }}><strong>Time:</strong> {selectedReservation.time}</Typography>
+              <Typography variant="body1" sx={{ mb: 1 }}><strong>Status:</strong> {selectedReservation.status}</Typography>
+              <Divider sx={{ my: 2 }} />
+              <Typography variant="h6" sx={{ fontWeight: "bold" }}>Total: {selectedReservation.total}</Typography>
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setViewReservationOpen(false)}>Close</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Close Order Dialog */}
+      <Dialog open={closeOrderOpen} onClose={() => setCloseOrderOpen(false)}>
         <DialogTitle>Close Order</DialogTitle>
         <DialogContent>
           <Typography>
@@ -415,15 +659,15 @@ export default function OrderManagement() {
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setCloseDialogOpen(false)} disabled={actionLoading}>Cancel</Button>
-          <Button onClick={handleConfirmClose} color="success" variant="contained" disabled={actionLoading}>
+          <Button onClick={() => setCloseOrderOpen(false)} disabled={actionLoading}>Cancel</Button>
+          <Button onClick={handleConfirmCloseOrder} color="success" variant="contained" disabled={actionLoading}>
             {actionLoading ? "Closing..." : "Close Order"}
           </Button>
         </DialogActions>
       </Dialog>
 
-      {/* Cancel Confirmation Dialog */}
-      <Dialog open={cancelDialogOpen} onClose={() => setCancelDialogOpen(false)}>
+      {/* Cancel Order Dialog */}
+      <Dialog open={cancelOrderOpen} onClose={() => setCancelOrderOpen(false)}>
         <DialogTitle>Cancel Order</DialogTitle>
         <DialogContent>
           <Typography>
@@ -431,9 +675,41 @@ export default function OrderManagement() {
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setCancelDialogOpen(false)} disabled={actionLoading}>Keep Order</Button>
-          <Button onClick={handleConfirmCancel} color="error" variant="contained" disabled={actionLoading}>
+          <Button onClick={() => setCancelOrderOpen(false)} disabled={actionLoading}>Keep Order</Button>
+          <Button onClick={handleConfirmCancelOrder} color="error" variant="contained" disabled={actionLoading}>
             {actionLoading ? "Cancelling..." : "Cancel Order"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Complete Reservation Dialog */}
+      <Dialog open={completeReservationOpen} onClose={() => setCompleteReservationOpen(false)}>
+        <DialogTitle>Complete Reservation</DialogTitle>
+        <DialogContent>
+          <Typography>
+            Mark this reservation as completed? This will update the reservation status.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCompleteReservationOpen(false)} disabled={actionLoading}>Cancel</Button>
+          <Button onClick={handleConfirmCompleteReservation} color="success" variant="contained" disabled={actionLoading}>
+            {actionLoading ? "Completing..." : "Complete"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Cancel Reservation Dialog */}
+      <Dialog open={cancelReservationOpen} onClose={() => setCancelReservationOpen(false)}>
+        <DialogTitle>Cancel Reservation</DialogTitle>
+        <DialogContent>
+          <Typography>
+            Are you sure you want to cancel this reservation? The customer will be notified via SMS if enabled.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCancelReservationOpen(false)} disabled={actionLoading}>Keep Reservation</Button>
+          <Button onClick={handleConfirmCancelReservation} color="error" variant="contained" disabled={actionLoading}>
+            {actionLoading ? "Cancelling..." : "Cancel Reservation"}
           </Button>
         </DialogActions>
       </Dialog>

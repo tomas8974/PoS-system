@@ -44,7 +44,7 @@ public class ReservationController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<ReservationResponse>> getReservationsByMerchant(
             @RequestParam UUID merchantId) {
         List<Reservation> reservations = reservationService.getReservationsByMerchant(merchantId);
@@ -55,7 +55,7 @@ public class ReservationController {
     }
 
     @GetMapping("/paged")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<Page<ReservationResponse>> findAllReservationsByMerchant(
             @RequestParam UUID merchantId,
             @RequestParam(defaultValue = "0") int page,
@@ -71,7 +71,7 @@ public class ReservationController {
     }
 
     @GetMapping("/employee/{employeeId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<ReservationResponse>> getReservationsByEmployee(
             @PathVariable UUID employeeId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
@@ -84,7 +84,7 @@ public class ReservationController {
     }
 
     @GetMapping("/employee/{employeeId}/paged")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<Page<ReservationResponse>> findAllReservationsByEmployee(
             @PathVariable UUID employeeId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
@@ -102,7 +102,7 @@ public class ReservationController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<ReservationResponse> updateReservationStatus(
             @PathVariable UUID id,
             @Valid @RequestBody ReservationStatusUpdateRequest request) {
@@ -125,7 +125,7 @@ public class ReservationController {
     }
 
     @PostMapping("/{id}/generate-order")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<UUID> generateOrderFromReservation(@PathVariable UUID id) {
         return ResponseEntity.ok(reservationService.generateOrderFromReservation(id));
     }

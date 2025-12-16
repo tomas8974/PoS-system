@@ -54,19 +54,18 @@ public class User extends BaseEntity {
     private UserStatus status = UserStatus.ACTIVE;
 
     /**
-     * Super-admin flag: true = can manage other ADMINs, false = can only manage MANAGER/EMPLOYEE.
-     * Only applicable when role = ADMIN.
-     */
-    @Column(name = "is_super_admin", nullable = false)
-    @Builder.Default
-    private Boolean isSuperAdmin = false;
-
-    /**
      * Returns true if this user can manage other ADMIN accounts.
-     * Only super-admins with ADMIN role can manage other admins.
+     * Only SUPER_ADMIN role can manage other admins.
      */
     public boolean canManageAdmins() {
-        return role == UserRole.ADMIN && Boolean.TRUE.equals(isSuperAdmin);
+        return role == UserRole.SUPER_ADMIN;
+    }
+
+    /**
+     * Returns true if this user is a SUPER_ADMIN.
+     */
+    public boolean isSuperAdmin() {
+        return role == UserRole.SUPER_ADMIN;
     }
 
     /**

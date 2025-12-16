@@ -15,10 +15,9 @@ public class UserResponse {
     private UUID id;
     private String email;
     private String fullName;
-    private UserRole role;
+    private UserRole role;  // SUPER_ADMIN, ADMIN, MANAGER, or EMPLOYEE
     private EmployeeType employeeType;
     private UserStatus status;
-    private Boolean isSuperAdmin;
 
     // Manager info (populated when requested)
     private List<ManagerInfo> managers;

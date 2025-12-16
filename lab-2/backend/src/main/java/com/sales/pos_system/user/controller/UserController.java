@@ -1,5 +1,6 @@
 package com.sales.pos_system.user.controller;
 
+import com.sales.pos_system.common.enums.UserRole;
 import com.sales.pos_system.user.dto.UserCreateRequest;
 import com.sales.pos_system.user.dto.UserResponse;
 import com.sales.pos_system.user.dto.UserUpdateRequest;
@@ -15,7 +16,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+
+import com.sales.pos_system.config.JwtUserPrincipal;
 
 import java.util.List;
 import java.util.UUID;
@@ -28,7 +33,7 @@ public class UserController {
     private final UserService userService;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<UserResponse> createUser(@Valid @RequestBody UserCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(mapToResponse(userService.createUser(request)));
     }
@@ -44,9 +49,11 @@ public class UserController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<List<UserResponse>> getUsersByMerchant(@RequestParam UUID merchantId) {
-        List<User> users = userService.getUsersByMerchant(merchantId);
+        // Get authenticated user to apply role-based filtering
+        User requestingUser = getCurrentUser();
+        List<User> users = userService.getUsersByMerchant(merchantId, requestingUser);
         List<UserResponse> responses = users.stream()
                 .map(this::mapToResponse)
                 .toList();
@@ -54,7 +61,7 @@ public class UserController {
     }
 
     @GetMapping("/paged")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<Page<UserResponse>> findAllUsersByMerchant(
             @RequestParam UUID merchantId,
             @RequestParam(defaultValue = "0") int page,
@@ -64,13 +71,26 @@ public class UserController {
     ) {
         Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
-        Page<User> users = userService.findAllUsersByMerchant(merchantId, pageable);
+        // Get authenticated user to apply role-based filtering
+        User requestingUser = getCurrentUser();
+        Page<User> users = userService.findAllUsersByMerchant(merchantId, requestingUser, pageable);
         Page<UserResponse> responses = users.map(this::mapToResponse);
         return ResponseEntity.ok(responses);
     }
 
+    /**
+     * Get the currently authenticated user from SecurityContext.
+     */
+    private User getCurrentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof JwtUserPrincipal principal) {
+            return userService.getUserByEmail(principal.email());
+        }
+        throw new RuntimeException("No authenticated user found");
+    }
+
     @PatchMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<UserResponse> updateUser(
             @PathVariable UUID id,
             @Valid @RequestBody UserUpdateRequest request) {
@@ -78,7 +98,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<Void> deleteUser(@PathVariable UUID id) {
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
@@ -88,11 +108,12 @@ public class UserController {
 
     /**
      * Assign a manager to supervise an employee.
+     * - SUPER_ADMIN can supervise ADMIN, MANAGERS and EMPLOYEES
      * - ADMIN can supervise MANAGERS and EMPLOYEES
      * - MANAGER can supervise EMPLOYEES only
      */
     @PostMapping("/{employeeId}/managers/{managerId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<Void> assignManager(
             @PathVariable UUID employeeId,
             @PathVariable UUID managerId) {
@@ -104,7 +125,7 @@ public class UserController {
      * Remove a manager-employee relationship.
      */
     @DeleteMapping("/{employeeId}/managers/{managerId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<Void> removeManager(
             @PathVariable UUID employeeId,
             @PathVariable UUID managerId) {
@@ -129,7 +150,7 @@ public class UserController {
      * Get all subordinates for a manager/admin.
      */
     @GetMapping("/{managerId}/subordinates")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<List<UserResponse>> getSubordinates(@PathVariable UUID managerId) {
         List<User> subordinates = userService.getSubordinates(managerId);
         List<UserResponse> responses = subordinates.stream()
@@ -141,14 +162,18 @@ public class UserController {
     // ==================== Mappers ====================
 
     private UserResponse mapToResponse(User user) {
+        // Admins don't have employee_type
+        var employeeType = (user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.SUPER_ADMIN)
+                ? null
+                : user.getEmployeeType();
+
         return UserResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .role(user.getRole())
-                .employeeType(user.getEmployeeType())
+                .employeeType(employeeType)
                 .status(user.getStatus())
-                .isSuperAdmin(user.getIsSuperAdmin())
                 .build();
     }
 
@@ -162,14 +187,18 @@ public class UserController {
                         .build())
                 .toList();
 
+        // Admins don't have employee_type
+        var employeeType = (user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.SUPER_ADMIN)
+                ? null
+                : user.getEmployeeType();
+
         return UserResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .role(user.getRole())
-                .employeeType(user.getEmployeeType())
+                .employeeType(employeeType)
                 .status(user.getStatus())
-                .isSuperAdmin(user.getIsSuperAdmin())
                 .managers(managerInfos)
                 .build();
     }
