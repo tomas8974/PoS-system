@@ -23,7 +23,4 @@ public interface ManagerRepository extends JpaRepository<Manager, UUID> {
 
     @Query("SELECT m FROM Manager m JOIN m.subordinates e WHERE e.id = :employeeId")
     List<Manager> findManagersOfEmployee(@Param("employeeId") UUID employeeId);
-
-    @Query("SELECT m FROM Manager m JOIN m.supervisors a WHERE a.id = :adminId")
-    List<Manager> findBySupervisorAdminId(@Param("adminId") UUID adminId);
 }

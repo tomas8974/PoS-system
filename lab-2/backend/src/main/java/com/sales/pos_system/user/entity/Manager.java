@@ -60,11 +60,4 @@ public class Manager {
     @Builder.Default
     private Set<Employee> subordinates = new HashSet<>();
 
-    /**
-     * Admins who supervise this manager.
-     * Can be from different merchants (cross-merchant supervision).
-     */
-    @ManyToMany(mappedBy = "supervisedManagers")
-    @Builder.Default
-    private Set<Admin> supervisors = new HashSet<>();
 }
