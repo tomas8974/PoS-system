@@ -13,4 +13,6 @@ public interface PaymentService {
     PaymentResponse getPaymentById(UUID paymentId);
 
     PaymentResponse recordCashPayment(UUID orderId, CashPaymentRequest request);
+
+    PaymentResponse recordGiftCardPayment(UUID orderId, GiftCardPaymentRequest request, UUID merchantId);
 }

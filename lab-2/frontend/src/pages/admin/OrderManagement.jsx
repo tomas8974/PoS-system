@@ -66,7 +66,9 @@ export default function OrderManagement() {
     const total = (totalCents / 100).toFixed(2);
 
     let displayStatus = "Pending";
-    if (order.status === "CLOSED") {
+    if (order.status === "REFUNDED") {
+      displayStatus = "Refunded";
+    } else if (order.status === "CLOSED") {
       displayStatus = "Completed";
     } else if (order.status === "CANCELLED") {
       displayStatus = "Cancelled";
@@ -83,7 +85,7 @@ export default function OrderManagement() {
     return {
       id: order.id,
       customer: order.createdBy?.fullName || "Unknown",
-      total: `$${total}`,
+      total: `EUR ${total}`,
       totalCents,
       status: displayStatus,
       backendStatus: order.status,
@@ -92,8 +94,8 @@ export default function OrderManagement() {
       items: order.lines?.map(line => ({
         name: line.product?.name || line.service?.name || "Unknown Item",
         quantity: line.quantity,
-        price: `$${((line.lineTotalCents || 0) / 100).toFixed(2)}`,
-        unitPrice: `$${((line.unitPriceCents || 0) / 100).toFixed(2)}`,
+        price: `EUR ${((line.lineTotalCents || 0) / 100).toFixed(2)}`,
+        unitPrice: `EUR ${((line.unitPriceCents || 0) / 100).toFixed(2)}`,
       })) || [],
     };
   };
@@ -125,7 +127,7 @@ export default function OrderManagement() {
       customerEmail: customer.email || "-",
       service: service.name || "Unknown Service",
       serviceDuration: service.durationMinutes || 0,
-      total: `$${total}`,
+      total: `EUR ${total}`,
       totalCents,
       status: displayStatus,
       backendStatus: reservation.status,

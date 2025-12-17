@@ -251,52 +251,53 @@ BEGIN
         (gen_random_uuid(), 'Spa Tax', 5.50, '2024-01-01', spa_id, NOW(), NOW(), 0);
 
     -- ============================================================
-    -- PRODUCTS (CPS Food) - Hierarchical: 5 parents + 15 children
+    -- PRODUCTS (CPS Food) - Hierarchical: 5 parents + 15 variants
+    -- Parents are orderable (default option), variants are specific options
     -- ============================================================
 
-    -- Parent categories (not directly orderable)
+    -- Parent products (orderable with real prices)
     INSERT INTO products (id, name, description, base_price, sku, merchant_id, parent_id, created_at, updated_at, version)
     VALUES
-        (burgers_id, 'Burgers', 'Our selection of delicious burgers', 0.00, 'CAT-BURGER', cps_food_id, NULL, NOW(), NOW(), 0),
-        (pizza_id, 'Pizza', 'Fresh baked pizzas', 0.00, 'CAT-PIZZA', cps_food_id, NULL, NOW(), NOW(), 0),
-        (drinks_id, 'Drinks', 'Refreshing beverages', 0.00, 'CAT-DRINKS', cps_food_id, NULL, NOW(), NOW(), 0),
-        (sides_id, 'Sides', 'Perfect accompaniments', 0.00, 'CAT-SIDES', cps_food_id, NULL, NOW(), NOW(), 0),
-        (desserts_id, 'Desserts', 'Sweet treats to finish', 0.00, 'CAT-DESSERTS', cps_food_id, NULL, NOW(), NOW(), 0);
+        (burgers_id, 'Burger', 'Classic beef burger', 10.99, 'BURGER', cps_food_id, NULL, NOW(), NOW(), 0),
+        (pizza_id, 'Pizza', 'Fresh baked pizza', 14.99, 'PIZZA', cps_food_id, NULL, NOW(), NOW(), 0),
+        (drinks_id, 'Drink', 'Refreshing beverage', 2.99, 'DRINK', cps_food_id, NULL, NOW(), NOW(), 0),
+        (sides_id, 'Side', 'Perfect accompaniment', 4.99, 'SIDE', cps_food_id, NULL, NOW(), NOW(), 0),
+        (desserts_id, 'Dessert', 'Sweet treat', 5.99, 'DESSERT', cps_food_id, NULL, NOW(), NOW(), 0);
 
-    -- Burger children
+    -- Burger variants
     INSERT INTO products (id, name, description, base_price, sku, merchant_id, parent_id, created_at, updated_at, version)
     VALUES
-        (classic_burger_id, 'Classic Burger', 'Classic beef burger with lettuce and tomato', 10.99, 'BURGER001', cps_food_id, burgers_id, NOW(), NOW(), 0),
-        (spicy_burger_id, 'Spicy Burger', 'Beef burger with jalapenos and spicy sauce', 11.99, 'BURGER002', cps_food_id, burgers_id, NOW(), NOW(), 0),
-        (cheese_burger_id, 'Cheese Burger', 'Double cheese beef burger', 12.49, 'BURGER003', cps_food_id, burgers_id, NOW(), NOW(), 0);
+        (classic_burger_id, 'Classic', 'Original recipe with lettuce and tomato', 10.99, 'BURGER-CLASSIC', cps_food_id, burgers_id, NOW(), NOW(), 0),
+        (spicy_burger_id, 'Spicy', 'With jalapenos and spicy sauce', 11.99, 'BURGER-SPICY', cps_food_id, burgers_id, NOW(), NOW(), 0),
+        (cheese_burger_id, 'Cheese', 'Double cheese beef burger', 12.49, 'BURGER-CHEESE', cps_food_id, burgers_id, NOW(), NOW(), 0);
 
-    -- Pizza children
+    -- Pizza variants
     INSERT INTO products (id, name, description, base_price, sku, merchant_id, parent_id, created_at, updated_at, version)
     VALUES
-        (margherita_id, 'Margherita', 'Classic margherita with fresh basil', 14.99, 'PIZZA001', cps_food_id, pizza_id, NOW(), NOW(), 0),
-        (pepperoni_id, 'Pepperoni', 'Loaded with pepperoni slices', 16.99, 'PIZZA002', cps_food_id, pizza_id, NOW(), NOW(), 0),
-        (veggie_pizza_id, 'Veggie', 'Fresh vegetables and mozzarella', 15.99, 'PIZZA003', cps_food_id, pizza_id, NOW(), NOW(), 0);
+        (margherita_id, 'Margherita', 'Classic with fresh basil', 14.99, 'PIZZA-MARGHERITA', cps_food_id, pizza_id, NOW(), NOW(), 0),
+        (pepperoni_id, 'Pepperoni', 'Loaded with pepperoni slices', 16.99, 'PIZZA-PEPPERONI', cps_food_id, pizza_id, NOW(), NOW(), 0),
+        (veggie_pizza_id, 'Veggie', 'Fresh vegetables and mozzarella', 15.99, 'PIZZA-VEGGIE', cps_food_id, pizza_id, NOW(), NOW(), 0);
 
-    -- Drinks children
+    -- Drink variants
     INSERT INTO products (id, name, description, base_price, sku, merchant_id, parent_id, created_at, updated_at, version)
     VALUES
-        (soda_id, 'Soda', 'Refreshing cola drink', 2.99, 'DRINK001', cps_food_id, drinks_id, NOW(), NOW(), 0),
-        (coffee_id, 'Coffee', 'Freshly brewed coffee', 3.99, 'DRINK002', cps_food_id, drinks_id, NOW(), NOW(), 0),
-        (beer_id, 'Beer', 'Draft lager beer', 5.99, 'DRINK003', cps_food_id, drinks_id, NOW(), NOW(), 0),
-        (milkshake_id, 'Milkshake', 'Creamy vanilla milkshake', 4.99, 'DRINK004', cps_food_id, drinks_id, NOW(), NOW(), 0);
+        (soda_id, 'Soda', 'Refreshing cola drink', 2.99, 'DRINK-SODA', cps_food_id, drinks_id, NOW(), NOW(), 0),
+        (coffee_id, 'Coffee', 'Freshly brewed coffee', 3.99, 'DRINK-COFFEE', cps_food_id, drinks_id, NOW(), NOW(), 0),
+        (beer_id, 'Beer', 'Draft lager beer', 5.99, 'DRINK-BEER', cps_food_id, drinks_id, NOW(), NOW(), 0),
+        (milkshake_id, 'Milkshake', 'Creamy vanilla milkshake', 4.99, 'DRINK-SHAKE', cps_food_id, drinks_id, NOW(), NOW(), 0);
 
-    -- Sides children
+    -- Side variants
     INSERT INTO products (id, name, description, base_price, sku, merchant_id, parent_id, created_at, updated_at, version)
     VALUES
-        (fries_id, 'Fries', 'Crispy golden french fries', 4.99, 'SIDE001', cps_food_id, sides_id, NOW(), NOW(), 0),
-        (nachos_id, 'Nachos', 'Loaded nachos with cheese and jalapenos', 9.99, 'SIDE002', cps_food_id, sides_id, NOW(), NOW(), 0),
-        (salad_id, 'Salad', 'Fresh garden salad', 8.99, 'SIDE003', cps_food_id, sides_id, NOW(), NOW(), 0);
+        (fries_id, 'Fries', 'Crispy golden french fries', 4.99, 'SIDE-FRIES', cps_food_id, sides_id, NOW(), NOW(), 0),
+        (nachos_id, 'Nachos', 'Loaded with cheese and jalapenos', 9.99, 'SIDE-NACHOS', cps_food_id, sides_id, NOW(), NOW(), 0),
+        (salad_id, 'Salad', 'Fresh garden salad', 8.99, 'SIDE-SALAD', cps_food_id, sides_id, NOW(), NOW(), 0);
 
-    -- Desserts children
+    -- Dessert variants
     INSERT INTO products (id, name, description, base_price, sku, merchant_id, parent_id, created_at, updated_at, version)
     VALUES
-        (ice_cream_id, 'Ice Cream', 'Vanilla ice cream sundae', 5.99, 'DESSERT001', cps_food_id, desserts_id, NOW(), NOW(), 0),
-        (cheesecake_id, 'Cheesecake', 'New York style cheesecake', 6.99, 'DESSERT002', cps_food_id, desserts_id, NOW(), NOW(), 0);
+        (ice_cream_id, 'Ice Cream', 'Vanilla ice cream sundae', 5.99, 'DESSERT-ICE', cps_food_id, desserts_id, NOW(), NOW(), 0),
+        (cheesecake_id, 'Cheesecake', 'New York style cheesecake', 6.99, 'DESSERT-CAKE', cps_food_id, desserts_id, NOW(), NOW(), 0);
 
     -- Products for Restaurant Classic - 8 items
     INSERT INTO products (id, name, description, base_price, sku, merchant_id, created_at, updated_at, version)
@@ -311,36 +312,37 @@ BEGIN
         (gen_random_uuid(), 'Tiramisu', 'Italian tiramisu dessert', 9.99, 'TIRAMISU001', resto_id, NOW(), NOW(), 0);
 
     -- ============================================================
-    -- SERVICES (CPS Beauty) - Hierarchical: 3 parents + 10 children
+    -- SERVICES (CPS Beauty) - Hierarchical: 3 parents + 10 variants
+    -- Parents are bookable (default option), variants are specific options
     -- ============================================================
 
-    -- Parent categories (not directly bookable)
+    -- Parent services (bookable with real prices and durations)
     INSERT INTO services (id, name, description, base_price, duration_minutes, is_fee, merchant_id, parent_id, created_at, updated_at, version)
     VALUES
-        (hair_services_id, 'Hair Services', 'Professional hair care services', 0.00, 0, false, cps_beauty_id, NULL, NOW(), NOW(), 0),
-        (nail_services_id, 'Nail Services', 'Manicure and pedicure services', 0.00, 0, false, cps_beauty_id, NULL, NOW(), NOW(), 0),
-        (body_treatments_id, 'Body Treatments', 'Relaxing body treatments', 0.00, 0, false, cps_beauty_id, NULL, NOW(), NOW(), 0);
+        (hair_services_id, 'Hair', 'Professional hair service', 25.00, 30, false, cps_beauty_id, NULL, NOW(), NOW(), 0),
+        (nail_services_id, 'Nails', 'Professional nail care', 35.00, 45, false, cps_beauty_id, NULL, NOW(), NOW(), 0),
+        (body_treatments_id, 'Body', 'Relaxing body treatment', 60.00, 60, false, cps_beauty_id, NULL, NOW(), NOW(), 0);
 
-    -- Hair Services children
+    -- Hair service variants
     INSERT INTO services (id, name, description, base_price, duration_minutes, is_fee, merchant_id, parent_id, created_at, updated_at, version)
     VALUES
         (haircut_id, 'Haircut', 'Professional haircut and styling', 25.00, 30, false, cps_beauty_id, hair_services_id, NOW(), NOW(), 0),
-        (hair_coloring_id, 'Hair Coloring', 'Full hair coloring service', 75.00, 90, false, cps_beauty_id, hair_services_id, NOW(), NOW(), 0),
+        (hair_coloring_id, 'Coloring', 'Full hair coloring service', 75.00, 90, false, cps_beauty_id, hair_services_id, NOW(), NOW(), 0),
         (balayage_id, 'Balayage', 'Hand-painted balayage highlights', 120.00, 120, false, cps_beauty_id, hair_services_id, NOW(), NOW(), 0),
         (beard_trim_id, 'Beard Trim', 'Professional beard shaping and trim', 15.00, 15, false, cps_beauty_id, hair_services_id, NOW(), NOW(), 0);
 
-    -- Nail Services children
+    -- Nail service variants
     INSERT INTO services (id, name, description, base_price, duration_minutes, is_fee, merchant_id, parent_id, created_at, updated_at, version)
     VALUES
         (manicure_id, 'Manicure', 'Classic manicure with polish', 35.00, 45, false, cps_beauty_id, nail_services_id, NOW(), NOW(), 0),
         (pedicure_id, 'Pedicure', 'Spa pedicure treatment', 45.00, 60, false, cps_beauty_id, nail_services_id, NOW(), NOW(), 0),
         (gel_nails_id, 'Gel Nails', 'Long-lasting gel nail application', 50.00, 60, false, cps_beauty_id, nail_services_id, NOW(), NOW(), 0);
 
-    -- Body Treatments children
+    -- Body treatment variants
     INSERT INTO services (id, name, description, base_price, duration_minutes, is_fee, merchant_id, parent_id, created_at, updated_at, version)
     VALUES
         (massage_id, 'Massage', 'Relaxing full body massage', 60.00, 60, false, cps_beauty_id, body_treatments_id, NOW(), NOW(), 0),
-        (deep_tissue_id, 'Deep Tissue Massage', 'Therapeutic deep tissue massage', 80.00, 75, false, cps_beauty_id, body_treatments_id, NOW(), NOW(), 0),
+        (deep_tissue_id, 'Deep Tissue', 'Therapeutic deep tissue massage', 80.00, 75, false, cps_beauty_id, body_treatments_id, NOW(), NOW(), 0),
         (facial_id, 'Facial', 'Deep cleansing facial', 55.00, 45, false, cps_beauty_id, body_treatments_id, NOW(), NOW(), 0);
 
     -- Services for Spa Classic - 8 items
@@ -356,30 +358,39 @@ BEGIN
         (gen_random_uuid(), 'Sauna Session', 'Private sauna session', 25.00, 30, false, spa_id, NOW(), NOW(), 0);
 
     -- ============================================================
-    -- STOCK ITEMS (for child products only, not parent categories)
+    -- STOCK ITEMS (for all orderable products - parents AND variants)
     -- ============================================================
 
-    -- Create stock items for CPS Food child products (not parent categories)
+    -- Stock for parent products (orderable as default option)
     INSERT INTO stock_items (id, product_id, merchant_id, quantity_on_hand, reserved_quantity, created_at, updated_at, version)
     VALUES
-        -- Burgers
+        (gen_random_uuid(), burgers_id, cps_food_id, 100, 0, NOW(), NOW(), 0),
+        (gen_random_uuid(), pizza_id, cps_food_id, 75, 0, NOW(), NOW(), 0),
+        (gen_random_uuid(), drinks_id, cps_food_id, 300, 0, NOW(), NOW(), 0),
+        (gen_random_uuid(), sides_id, cps_food_id, 150, 0, NOW(), NOW(), 0),
+        (gen_random_uuid(), desserts_id, cps_food_id, 60, 0, NOW(), NOW(), 0);
+
+    -- Stock for variant products
+    INSERT INTO stock_items (id, product_id, merchant_id, quantity_on_hand, reserved_quantity, created_at, updated_at, version)
+    VALUES
+        -- Burger variants
         (gen_random_uuid(), classic_burger_id, cps_food_id, 50, 0, NOW(), NOW(), 0),
         (gen_random_uuid(), spicy_burger_id, cps_food_id, 35, 0, NOW(), NOW(), 0),
         (gen_random_uuid(), cheese_burger_id, cps_food_id, 25, 0, NOW(), NOW(), 0),
-        -- Pizza
+        -- Pizza variants
         (gen_random_uuid(), margherita_id, cps_food_id, 30, 0, NOW(), NOW(), 0),
         (gen_random_uuid(), pepperoni_id, cps_food_id, 25, 0, NOW(), NOW(), 0),
         (gen_random_uuid(), veggie_pizza_id, cps_food_id, 20, 0, NOW(), NOW(), 0),
-        -- Drinks
+        -- Drink variants
         (gen_random_uuid(), soda_id, cps_food_id, 200, 0, NOW(), NOW(), 0),
         (gen_random_uuid(), coffee_id, cps_food_id, 150, 0, NOW(), NOW(), 0),
         (gen_random_uuid(), beer_id, cps_food_id, 80, 0, NOW(), NOW(), 0),
         (gen_random_uuid(), milkshake_id, cps_food_id, 60, 0, NOW(), NOW(), 0),
-        -- Sides
+        -- Side variants
         (gen_random_uuid(), fries_id, cps_food_id, 100, 0, NOW(), NOW(), 0),
         (gen_random_uuid(), nachos_id, cps_food_id, 45, 0, NOW(), NOW(), 0),
         (gen_random_uuid(), salad_id, cps_food_id, 25, 0, NOW(), NOW(), 0),
-        -- Desserts
+        -- Dessert variants
         (gen_random_uuid(), ice_cream_id, cps_food_id, 40, 0, NOW(), NOW(), 0),
         (gen_random_uuid(), cheesecake_id, cps_food_id, 20, 0, NOW(), NOW(), 0);
 

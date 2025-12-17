@@ -133,7 +133,7 @@ export default function OrderManagement() {
   // Load existing refunds for the order
   useEffect(() => {
     const loadRefunds = async () => {
-      if (rawOrder?.id && rawOrder.status === "CLOSED") {
+      if (rawOrder?.id && (rawOrder.status === "CLOSED" || rawOrder.status === "REFUNDED")) {
         try {
           const refunds = await getRefundsByOrder(rawOrder.id);
           setOrderRefunds(refunds);
@@ -161,6 +161,7 @@ export default function OrderManagement() {
           note: line.note || "",
           taxRateId: line.taxRateId || null,
           discountId: line.discountId || null,
+          isFee: line.isFee || false,
         })) || rawOrder.items || [],
         status: rawOrder.status,
         paymentStatus: rawOrder.paymentStatus,
@@ -407,6 +408,7 @@ export default function OrderManagement() {
           note: line.note || "",
           taxRateId: line.taxRateId || null,
           discountId: line.discountId || null,
+          isFee: line.isFee || false,
         })) || rawOrder.items || [],
         status: rawOrder.status,
         paymentStatus: rawOrder.paymentStatus,
@@ -487,8 +489,8 @@ export default function OrderManagement() {
                           </IconButton>
                         </Box>
                       )}
-                      <Typography sx={{ fontSize: "1rem", color: "text.primary" }}>
-                        {!editMode && `${item.qty}x `}{item.name}
+                      <Typography sx={{ fontSize: "1rem", color: "text.primary", fontStyle: item.isFee ? "italic" : "normal" }}>
+                        {!editMode && `${item.qty}x `}{item.name}{item.isFee ? " (Fee)" : ""}
                       </Typography>
                     </Box>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -824,12 +826,18 @@ export default function OrderManagement() {
             )}
           </Box>
 
-          {/* Status indicator and refund section for closed orders */}
-          {orderData.status === "CLOSED" && (
+          {/* Status indicator and refund section for closed/refunded orders */}
+          {(orderData.status === "CLOSED" || orderData.status === "REFUNDED") && (
             <Box sx={{ mt: 4 }}>
-              <Typography color="success.main" sx={{ fontWeight: "bold", mb: 2 }}>
-                Order Completed
-              </Typography>
+              {orderData.status === "REFUNDED" ? (
+                <Typography color="warning.main" sx={{ fontWeight: "bold", mb: 2 }}>
+                  Order Refunded
+                </Typography>
+              ) : (
+                <Typography color="success.main" sx={{ fontWeight: "bold", mb: 2 }}>
+                  Order Completed
+                </Typography>
+              )}
 
               {/* Refund history */}
               {orderRefunds.length > 0 && (
@@ -843,7 +851,7 @@ export default function OrderManagement() {
                         Refund: {refund.reason}
                       </Typography>
                       <Typography variant="body2">
-                        -€{(refund.amountCents / 100).toFixed(2)}
+                        -EUR {(refund.amountCents / 100).toFixed(2)}
                       </Typography>
                     </Box>
                   ))}
@@ -851,21 +859,23 @@ export default function OrderManagement() {
                   <Box sx={{ display: "flex", justifyContent: "space-between", fontWeight: "bold" }}>
                     <Typography>Total Refunded:</Typography>
                     <Typography color="error.main">
-                      -€{(orderRefunds.reduce((sum, r) => sum + r.amountCents, 0) / 100).toFixed(2)}
+                      -EUR {(orderRefunds.reduce((sum, r) => sum + r.amountCents, 0) / 100).toFixed(2)}
                     </Typography>
                   </Box>
                 </Box>
               )}
 
-              {/* Refund button */}
-              <Button
-                variant="outlined"
-                color="error"
-                onClick={handleOpenRefundDialog}
-                sx={{ mt: 1 }}
-              >
-                Issue Refund
-              </Button>
+              {/* Refund button - only show for CLOSED orders (not already fully refunded) */}
+              {orderData.status === "CLOSED" && (
+                <Button
+                  variant="outlined"
+                  color="error"
+                  onClick={handleOpenRefundDialog}
+                  sx={{ mt: 1 }}
+                >
+                  Issue Refund
+                </Button>
+              )}
             </Box>
           )}
         </Paper>

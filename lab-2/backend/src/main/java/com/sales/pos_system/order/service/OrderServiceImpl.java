@@ -127,9 +127,37 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("Cannot initiate payment for an empty order");
         }
         log.debug("Computing order total for order: {}", orderId);
-        PricingResponse orderTotal = pricingService.computeTotals(merchant.getId(), order.getLines());
+        PricingResponse pricing = pricingService.computeTotals(merchant.getId(), order.getLines());
 
-        int totalCents = orderTotal.getTotalCents().multiply(BigDecimal.valueOf(100)).intValue();
+        // Calculate final amount: subtotal + tax + tip - discount
+        int subtotalCents = pricing.getSubtotalCents().intValue();
+        int taxCents = pricing.getTaxCents().intValue();
+        int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
+        int discountCents = 0;
+
+        // Calculate discount if order has one
+        if (order.getDiscount() != null) {
+            discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+        }
+
+        int totalCents = Math.max(0, subtotalCents + taxCents + tipCents - discountCents);
+
+        log.info("Initiating payment for order: {} with amount: {} cents (subtotal: {}, tax: {}, tip: {}, discount: {})",
+                orderId, totalCents, subtotalCents, taxCents, tipCents, discountCents);
+
+        // Handle zero-amount payment (fully covered by discount/gift card)
+        if (totalCents == 0) {
+            log.info("Order {} fully covered by discount, marking as paid without payment gateway", orderId);
+            // Create a zero-amount payment record to track that order was "paid"
+            order.setPaymentStatus(PaymentStatus.PAID);
+            orderRepository.save(order);
+
+            return PaymentIntentResponse.builder()
+                    .id("FREE_ORDER_" + orderId)
+                    .clientSecret(null)
+                    .status("succeeded")
+                    .build();
+        }
 
         PaymentIntentRequest paymentRequest = PaymentIntentRequest.builder()
                 .orderId(orderId)
@@ -137,7 +165,6 @@ public class OrderServiceImpl implements OrderService {
                 .method(request.getMethod())
                 .build();
 
-        log.info("Initiating payment for order: {} with amount: {} cents", orderId, totalCents);
         return paymentService.createPaymentIntent(paymentRequest);
     }
 
@@ -396,11 +423,40 @@ public class OrderServiceImpl implements OrderService {
         if (merchantService.isInventoryEnabled(order.getMerchant().getId())) {
             commitStock(order.getLines());
         }
+
+        // Compute and persist order totals
+        PricingResponse pricing = pricingService.computeTotals(order.getMerchant().getId(), order.getLines());
+        int subtotalCents = pricing.getSubtotalCents().intValue();
+        int taxCents = pricing.getTaxCents().intValue();
+        int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
+
+        // Calculate discount if present
+        int discountCents = 0;
+        if (order.getDiscount() != null) {
+            discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+            log.info("Order {} discount: {} cents", orderId, discountCents);
+
+            // Auto-deduct gift card balance if non-reusable (gift card)
+            if (order.getDiscount().isGiftCard() && discountCents > 0) {
+                BigDecimal deductAmount = BigDecimal.valueOf(discountCents).divide(BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
+                pricingService.deductFromDiscount(order.getDiscount().getId(), deductAmount);
+                log.info("Gift card {} balance deducted by {} EUR", order.getDiscount().getId(), deductAmount);
+            }
+        }
+
+        int totalCents = subtotalCents + taxCents + tipCents - discountCents;
+
+        // Persist order-level totals
+        order.setSubtotalCents(subtotalCents);
+        order.setTaxCents(taxCents);
+        order.setDiscountCents(discountCents);
+        order.setTotalCents(totalCents);
+
         order.setStatus(OrderStatus.CLOSED);
         order.setUpdatedAt(LocalDateTime.now());
         order.setClosedAt(order.getUpdatedAt());
         var savedOrder = orderRepository.save(order);
-        log.info("Order {} closed successfully at {}", orderId, savedOrder.getClosedAt());
+        log.info("Order {} closed successfully at {} with total {} cents", orderId, savedOrder.getClosedAt(), totalCents);
 
         // Audit log: order closed
         auditService.logAction(
@@ -420,9 +476,9 @@ public class OrderServiceImpl implements OrderService {
         log.info("Cancelling order: {}", orderId);
         Order order = getOrderOrThrow(orderId);
 
-        if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.CLOSED) {
-            log.error("Order {} is already cancelled or closed: status={}", orderId, order.getStatus());
-            throw new BusinessException("Order is already cancelled or closed.");
+        if (order.getStatus() != OrderStatus.OPEN) {
+            log.error("Cannot cancel order {}: status={}", orderId, order.getStatus());
+            throw new BusinessException("Can only cancel open orders. Order is " + order.getStatus());
         }
 
         Map<String, Object> dataBefore = buildOrderAuditData(order);
@@ -480,6 +536,73 @@ public class OrderServiceImpl implements OrderService {
         orderRepository.save(order);
         log.info("Successfully recorded payment for order: {}", orderId);
     }
+
+    @Override
+    public Order applyTip(UUID orderId, Integer tipCents) {
+        log.info("Applying tip of {} cents to order: {}", tipCents, orderId);
+        Order order = getOrderOrThrow(orderId);
+
+        if (order.getStatus() != OrderStatus.OPEN) {
+            log.error("Cannot apply tip to non-open order {}: status={}", orderId, order.getStatus());
+            throw new BusinessException("Cannot modify a closed, cancelled or refunded order");
+        }
+
+        order.setTipCents(tipCents);
+        order.setUpdatedAt(LocalDateTime.now());
+        var savedOrder = orderRepository.save(order);
+        log.info("Tip of {} cents applied to order: {}", tipCents, orderId);
+
+        return savedOrder;
+    }
+
+    @Override
+    public Order applyDiscount(UUID orderId, UUID discountId) {
+        log.info("Applying discount {} to order: {}", discountId, orderId);
+        Order order = getOrderOrThrow(orderId);
+
+        if (order.getStatus() != OrderStatus.OPEN) {
+            log.error("Cannot apply discount to non-open order {}: status={}", orderId, order.getStatus());
+            throw new BusinessException("Cannot modify a closed, cancelled or refunded order");
+        }
+
+        com.sales.pos_system.pricing.entity.Discount discount = pricingService.getDiscountById(discountId);
+
+        // Validate discount is valid (active, within date range)
+        if (!discount.isValid()) {
+            log.error("Discount {} is not valid", discountId);
+            throw new BusinessException("Discount is not valid or has expired");
+        }
+
+        // Validate discount applies to at least one item in the order
+        boolean applies = false;
+        if (discount.appliesToAllItems()) {
+            applies = true;
+        } else {
+            for (OrderLine line : order.getLines()) {
+                if (line.getProduct() != null && discount.appliesToProduct(line.getProduct().getId())) {
+                    applies = true;
+                    break;
+                }
+                if (line.getService() != null && discount.appliesToService(line.getService().getId())) {
+                    applies = true;
+                    break;
+                }
+            }
+        }
+
+        if (!applies) {
+            log.error("Discount {} does not apply to any items in order {}", discountId, orderId);
+            throw new BusinessException("Discount does not apply to any items in this order");
+        }
+
+        order.setDiscount(discount);
+        order.setUpdatedAt(LocalDateTime.now());
+        var savedOrder = orderRepository.save(order);
+        log.info("Discount {} applied to order: {}", discountId, orderId);
+
+        return savedOrder;
+    }
+
     /* ----- PRIVATE HELPER FUNCTIONS ----- */
 
     private void reserveStock(List<OrderLineCreateRequest> items) {
@@ -603,5 +726,50 @@ public class OrderServiceImpl implements OrderService {
             data.put("serviceId", line.getService().getId().toString());
         }
         return data;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Order> getActiveOrders(UUID merchantId, Pageable pageable) {
+        log.info("Fetching active (OPEN) orders for merchant: {}", merchantId);
+        return orderRepository.findByMerchantIdAndStatus(merchantId, OrderStatus.OPEN, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Order> getOrderHistory(UUID merchantId, Pageable pageable) {
+        log.info("Fetching order history (CLOSED, CANCELLED, REFUNDED) for merchant: {}", merchantId);
+        return orderRepository.findByMerchantIdAndStatusIn(merchantId,
+                List.of(OrderStatus.CLOSED, OrderStatus.CANCELLED, OrderStatus.REFUNDED), pageable);
+    }
+
+    @Override
+    public Order refundOrder(UUID orderId) {
+        log.info("Refunding order: {}", orderId);
+        Order order = getOrderOrThrow(orderId);
+
+        if (order.getStatus() != OrderStatus.CLOSED) {
+            log.error("Cannot refund order {}: status={}, expected CLOSED", orderId, order.getStatus());
+            throw new BusinessException("Can only refund closed orders. Current status: " + order.getStatus());
+        }
+
+        Map<String, Object> dataBefore = buildOrderAuditData(order);
+
+        order.setStatus(OrderStatus.REFUNDED);
+        order.setUpdatedAt(LocalDateTime.now());
+        var savedOrder = orderRepository.save(order);
+        log.info("Order {} refunded successfully", orderId);
+
+        // Audit log: order refunded
+        auditService.logAction(
+                order.getCreatedBy().getId(),
+                "order.refunded",
+                "Order",
+                savedOrder.getId(),
+                dataBefore,
+                buildOrderAuditData(savedOrder)
+        );
+
+        return savedOrder;
     }
 }

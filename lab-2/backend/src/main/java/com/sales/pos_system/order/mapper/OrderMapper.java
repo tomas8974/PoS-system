@@ -24,7 +24,23 @@ public class OrderMapper {
         if (order == null) {
             return null;
         }
-        PricingResponse total = pricingService.computeTotals(order.getMerchant().getId(), order.getLines());
+        PricingResponse computed = pricingService.computeTotals(order.getMerchant().getId(), order.getLines());
+
+        // Use persisted totals if available (closed orders), otherwise use computed values
+        Integer subtotalCents = order.getSubtotalCents() != null
+                ? order.getSubtotalCents()
+                : computed.getSubtotalCents().intValue();
+        Integer taxCents = order.getTaxCents() != null
+                ? order.getTaxCents()
+                : computed.getTaxCents().intValue();
+        Integer tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
+        Integer discountCents = order.getDiscountCents() != null ? order.getDiscountCents() : 0;
+
+        // Use persisted total or compute: subtotal + tax + tip - discount
+        java.math.BigDecimal totalCents = order.getTotalCents() != null
+                ? java.math.BigDecimal.valueOf(order.getTotalCents())
+                : java.math.BigDecimal.valueOf(subtotalCents + taxCents + tipCents - discountCents);
+
         return OrderResponse.builder()
                 .id(order.getId())
                 .merchantId(order.getMerchant().getId())
@@ -32,11 +48,15 @@ public class OrderMapper {
                 .status(order.getStatus())
                 .paymentStatus(order.getPaymentStatus())
                 .lines(mapLines(order.getLines()))
-                .totalCents(total.getTotalCents())
+                .totalCents(totalCents)
                 .createdAt(order.getCreatedAt())
                 .closedAt(order.getClosedAt())
                 .discountId(order.getDiscount() != null ? order.getDiscount().getId() : null)
                 .taxRateId(order.getTaxRate() != null ? order.getTaxRate().getId() : null)
+                .tipCents(tipCents)
+                .subtotalCents(subtotalCents)
+                .taxCents(taxCents)
+                .discountCents(discountCents)
                 .build();
     }
 
@@ -54,6 +74,7 @@ public class OrderMapper {
 
     private OrderLineResponse mapLine(OrderLine line) {
         String itemName = getItemName(line);
+        Boolean isFee = line.getService() != null ? line.getService().getIsFee() : null;
         return OrderLineResponse.builder()
                 .id(line.getId())
                 .productId(line.getProduct() != null ? line.getProduct().getId() : null)
@@ -68,6 +89,7 @@ public class OrderMapper {
                 .quantity(line.getQuantity())
                 .unitPriceCents(line.getUnitPriceCents())
                 .lineTotalCents(line.getLineTotalCents())
+                .isFee(isFee)
                 .build();
     }
 

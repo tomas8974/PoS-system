@@ -47,19 +47,6 @@ public class Admin {
     private LocalDateTime updatedAt;
 
     /**
-     * Managers this admin supervises.
-     * Can be from different merchants (cross-merchant supervision).
-     */
-    @ManyToMany
-    @JoinTable(
-        name = "manager_admins",
-        joinColumns = @JoinColumn(name = "admin_id"),
-        inverseJoinColumns = @JoinColumn(name = "manager_id")
-    )
-    @Builder.Default
-    private Set<Manager> supervisedManagers = new HashSet<>();
-
-    /**
      * Merchants this admin can access.
      * Super admin (root) can access all merchants regardless of this collection.
      */

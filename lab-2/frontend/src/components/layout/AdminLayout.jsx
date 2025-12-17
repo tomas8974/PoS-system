@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { label: "Order", path: "/admin/order-management" },
   { label: "Catalogue", path: "/admin/catalogue-management" },
   { label: "Gift Cards", path: "/admin/gift-cards" },
+  { label: "Logs", path: "/admin/action-logs" },
 ];
 
 export default function AdminLayout({ children }) {

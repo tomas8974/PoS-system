@@ -1,20 +1,18 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Box,
   Typography,
-  Accordion,
-  AccordionSummary,
-  AccordionDetails,
   Radio,
-  FormControlLabel,
-  Stack,
   Chip,
+  IconButton,
+  Collapse,
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 
 /**
- * Groups services by their parent category.
+ * Groups services by their parent.
  * Returns array of { parent, children } objects.
  */
 function groupServicesByParent(services) {
@@ -41,115 +39,157 @@ function formatDuration(minutes) {
 }
 
 /**
- * ServiceMenu - Accordion-style service menu with radio selection
+ * Single service row (used for both parents and variants)
+ */
+function ServiceRow({ service, selectedService, onSelectService, isVariant = false }) {
+  const isSelected = selectedService?.id === service.id;
+
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        py: 1.5,
+        px: 2,
+        pl: isVariant ? 5 : 2,
+        bgcolor: isSelected ? "action.selected" : isVariant ? "grey.50" : "transparent",
+        borderBottom: "1px solid",
+        borderColor: "divider",
+        cursor: "pointer",
+        "&:hover": { bgcolor: isSelected ? "action.selected" : "action.hover" },
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelectService(service);
+      }}
+    >
+      {/* Radio button */}
+      <Radio
+        checked={isSelected}
+        onChange={() => onSelectService(service)}
+        size="small"
+        sx={{ p: 0.5 }}
+      />
+
+      {/* Service name */}
+      <Box sx={{ flex: 1, ml: 1, minWidth: 0 }}>
+        <Typography fontWeight={isVariant ? "normal" : "bold"} noWrap>
+          {isVariant && "└─ "}{service.name}
+        </Typography>
+      </Box>
+
+      {/* Price */}
+      <Typography
+        variant="body2"
+        fontWeight="bold"
+        color="primary"
+        sx={{ minWidth: 65, textAlign: "right", mr: 1 }}
+      >
+        EUR {service.basePrice?.toFixed(2) || "0.00"}
+      </Typography>
+
+      {/* Duration chip */}
+      {service.durationMinutes > 0 && (
+        <Chip
+          icon={<AccessTimeIcon sx={{ fontSize: 14 }} />}
+          label={formatDuration(service.durationMinutes)}
+          size="small"
+          variant="outlined"
+          sx={{ minWidth: 80 }}
+        />
+      )}
+    </Box>
+  );
+}
+
+/**
+ * ServiceMenu - Service list with expandable variants
  *
- * @param {Object[]} services - All services from API (includes hierarchy info)
- * @param {Object|null} selectedService - Currently selected service
- * @param {Function} onSelectService - Callback when service selected
+ * Parents are selectable (default option), can expand to see variants.
  */
 export default function ServiceMenu({
   services = [],
   selectedService = null,
   onSelectService,
 }) {
-  // Group services by parent category
+  // Track which items are expanded
+  const [expanded, setExpanded] = useState({});
+
+  // Group services by parent
   const groupedServices = useMemo(
     () => groupServicesByParent(services),
     [services]
   );
 
+  const toggleExpand = (parentId) => {
+    setExpanded((prev) => ({
+      ...prev,
+      [parentId]: !prev[parentId],
+    }));
+  };
+
+  if (groupedServices.length === 0) {
+    return (
+      <Typography color="text.secondary" sx={{ p: 2 }}>
+        No services available
+      </Typography>
+    );
+  }
+
   return (
     <Box>
-      {groupedServices.length === 0 ? (
-        <Typography color="text.secondary" sx={{ p: 2 }}>
-          No services available
-        </Typography>
-      ) : (
-        groupedServices.map(({ parent, children }) => (
-          <Accordion key={parent.id} defaultExpanded={false}>
-            <AccordionSummary
-              expandIcon={<ExpandMoreIcon />}
-              sx={{ bgcolor: "grey.50" }}
+      {groupedServices.map(({ parent, children }) => {
+        const hasVariants = children.length > 0;
+        const isExpanded = expanded[parent.id] || false;
+
+        return (
+          <Box key={parent.id} sx={{ borderBottom: "2px solid", borderColor: "divider" }}>
+            {/* Parent row */}
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                cursor: hasVariants ? "pointer" : "default",
+              }}
+              onClick={() => hasVariants && toggleExpand(parent.id)}
             >
-              <Typography fontWeight="bold">{parent.name}</Typography>
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ ml: 2 }}
-              >
-                ({children.length} services)
-              </Typography>
-            </AccordionSummary>
-            <AccordionDetails sx={{ p: 0 }}>
-              {children.length === 0 ? (
-                <Typography color="text.secondary" sx={{ p: 2 }}>
-                  No services in this category
-                </Typography>
+              {/* Expand icon */}
+              {hasVariants ? (
+                <IconButton size="small" sx={{ ml: 1 }}>
+                  {isExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                </IconButton>
               ) : (
-                children.map((service) => {
-                  const isSelected = selectedService?.id === service.id;
-
-                  return (
-                    <Box
-                      key={service.id}
-                      sx={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        p: 2,
-                        borderBottom: "1px solid",
-                        borderColor: "divider",
-                        bgcolor: isSelected ? "action.selected" : "transparent",
-                        cursor: "pointer",
-                        "&:hover": { bgcolor: "action.hover" },
-                        "&:last-child": { borderBottom: "none" },
-                      }}
-                      onClick={() => onSelectService(service)}
-                    >
-                      {/* Radio button */}
-                      <FormControlLabel
-                        control={
-                          <Radio
-                            checked={isSelected}
-                            onChange={() => onSelectService(service)}
-                            size="small"
-                          />
-                        }
-                        label=""
-                        sx={{ mr: 0, ml: -1 }}
-                      />
-
-                      {/* Service info */}
-                      <Box sx={{ flex: 1, ml: 1 }}>
-                        <Typography fontWeight="medium">
-                          {service.name}
-                        </Typography>
-                        <Stack direction="row" spacing={1} alignItems="center" mt={0.5}>
-                          <Typography
-                            variant="body2"
-                            fontWeight="bold"
-                            color="primary"
-                          >
-                            ${service.basePrice?.toFixed(2) || "0.00"}
-                          </Typography>
-                          {service.durationMinutes > 0 && (
-                            <Chip
-                              icon={<AccessTimeIcon sx={{ fontSize: 14 }} />}
-                              label={formatDuration(service.durationMinutes)}
-                              size="small"
-                              variant="outlined"
-                            />
-                          )}
-                        </Stack>
-                      </Box>
-                    </Box>
-                  );
-                })
+                <Box sx={{ width: 40 }} /> // Spacer when no variants
               )}
-            </AccordionDetails>
-          </Accordion>
-        ))
-      )}
+
+              {/* Parent service row */}
+              <Box sx={{ flex: 1 }}>
+                <ServiceRow
+                  service={parent}
+                  selectedService={selectedService}
+                  onSelectService={onSelectService}
+                  isVariant={false}
+                />
+              </Box>
+            </Box>
+
+            {/* Variants (collapsible) */}
+            {hasVariants && (
+              <Collapse in={isExpanded}>
+                {children.map((variant) => (
+                  <ServiceRow
+                    key={variant.id}
+                    service={variant}
+                    selectedService={selectedService}
+                    onSelectService={onSelectService}
+                    isVariant={true}
+                  />
+                ))}
+              </Collapse>
+            )}
+          </Box>
+        );
+      })}
     </Box>
   );
 }

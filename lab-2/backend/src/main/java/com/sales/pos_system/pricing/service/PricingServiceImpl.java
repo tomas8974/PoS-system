@@ -339,6 +339,21 @@ public class PricingServiceImpl implements PricingService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Discount getGiftCardByCode(String code, UUID merchantId) {
+        log.debug("Getting gift card by code: {} for merchant: {}", code, merchantId);
+        Discount discount = discountRepository.findByCodeAndMerchantId(code, merchantId)
+                .orElse(null);
+
+        if (discount == null || !discount.isGiftCard()) {
+            log.warn("Gift card not found or not a gift card: {} for merchant: {}", code, merchantId);
+            return null;
+        }
+
+        return discount;
+    }
+
+    @Override
     public Discount deductFromDiscount(UUID discountId, BigDecimal amount) {
         log.debug("Deducting {} from discount: {}", amount, discountId);
         Discount discount = discountRepository.findById(discountId)

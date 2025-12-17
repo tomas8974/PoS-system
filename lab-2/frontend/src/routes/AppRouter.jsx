@@ -10,6 +10,7 @@ import BusinessManagement from "../pages/admin/BusinessManagement";
 import CatalogueManagement from "../pages/admin/CatalogueManagement";
 import EmployeeManagement from "../pages/admin/EmployeeManagement";
 import GiftCardManagement from "../pages/admin/GiftCardManagement";
+import ActionLogs from "../pages/admin/ActionLogs";
 import PaymentFlow from "../pages/employee/PaymentFlow";
 import OrderHistory from "../pages/employee/OrderHistory";
 import EmployeeOrderManagement from "../pages/employee/OrderManagement";
@@ -44,6 +45,7 @@ export default function AppRouter() {
         <Route path="/admin/order-management/:orderId" element={<OrderDetails />} />
         <Route path="/admin/catalogue-management" element={<CatalogueManagement />} />
         <Route path="/admin/gift-cards" element={<GiftCardManagement />} />
+        <Route path="/admin/action-logs" element={<ActionLogs />} />
       </Route>
 
       {/* Fallback */}
