@@ -1,0 +1,311 @@
+-- Seed data for CPS POS System
+-- All passwords: 123
+
+-- Bcrypt hash for password '123' (work factor 10)
+
+DO $$
+DECLARE
+    password_hash TEXT := '$2b$10$zq.IQX2RJsDO3R9p54ls7uFAoZY0XxMYtit3KPv057jdfIpf3aueK';
+
+    -- Merchant IDs
+    cps_food_id UUID := gen_random_uuid();
+    cps_beauty_id UUID := gen_random_uuid();
+    resto_id UUID := gen_random_uuid();
+    spa_id UUID := gen_random_uuid();
+
+    -- User IDs
+    root_id UUID := gen_random_uuid();
+    food_admin_id UUID := gen_random_uuid();
+    beauty_admin_id UUID := gen_random_uuid();
+    both_admin_id UUID := gen_random_uuid();
+    food_manager_id UUID := gen_random_uuid();
+    beauty_manager_id UUID := gen_random_uuid();
+    employee_id UUID := gen_random_uuid();
+    stylist_id UUID := gen_random_uuid();
+    localtest_id UUID := gen_random_uuid();
+
+    -- Restaurant Classic users
+    resto_admin_id UUID := gen_random_uuid();
+    resto_manager1_id UUID := gen_random_uuid();
+    resto_manager2_id UUID := gen_random_uuid();
+    resto_emp1_id UUID := gen_random_uuid();
+    resto_emp2_id UUID := gen_random_uuid();
+    resto_emp3_id UUID := gen_random_uuid();
+
+    -- Spa Classic users
+    spa_admin_id UUID := gen_random_uuid();
+    spa_manager1_id UUID := gen_random_uuid();
+    spa_manager2_id UUID := gen_random_uuid();
+    spa_emp1_id UUID := gen_random_uuid();
+    spa_emp2_id UUID := gen_random_uuid();
+    spa_emp3_id UUID := gen_random_uuid();
+
+BEGIN
+    -- ============================================================
+    -- MERCHANTS
+    -- ============================================================
+
+    INSERT INTO merchants (id, name, phone, email, plan, created_at, updated_at, version)
+    VALUES
+        (cps_food_id, 'CPS Food', '+1-555-1001', 'food@cps.test', 'PRO', NOW(), NOW(), 0),
+        (cps_beauty_id, 'CPS Beauty', '+1-555-1002', 'beauty@cps.test', 'PRO', NOW(), NOW(), 0),
+        (resto_id, 'Restaurant Classic', '+1-555-0101', 'contact@resto-classic.test', 'PRO', NOW(), NOW(), 0),
+        (spa_id, 'Spa Classic', '+1-555-0102', 'contact@spa-classic.test', 'PRO', NOW(), NOW(), 0);
+
+    -- ============================================================
+    -- CPS USERS
+    -- ============================================================
+
+    -- Root (Super Admin) - username='root' makes this the super admin
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES (root_id, 'root', 'root', 'Root Administrator', password_hash, 'ADMIN', 'FOOD_SERVICE', 'ACTIVE', cps_food_id, NOW(), NOW(), 0);
+
+    INSERT INTO admins (id, created_at, updated_at)
+    VALUES (root_id, NOW(), NOW());
+
+    -- Food Admin
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES (food_admin_id, 'food_admin', 'food_admin', 'Food Admin', password_hash, 'ADMIN', 'FOOD_SERVICE', 'ACTIVE', cps_food_id, NOW(), NOW(), 0);
+
+    INSERT INTO admins (id, created_at, updated_at)
+    VALUES (food_admin_id, NOW(), NOW());
+
+    -- Beauty Admin
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES (beauty_admin_id, 'beauty_admin', 'beauty_admin', 'Beauty Admin', password_hash, 'ADMIN', 'BEAUTY_SPA', 'ACTIVE', cps_beauty_id, NOW(), NOW(), 0);
+
+    INSERT INTO admins (id, created_at, updated_at)
+    VALUES (beauty_admin_id, NOW(), NOW());
+
+    -- Both Admin (can see CPS Food and CPS Beauty)
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES (both_admin_id, 'both_admin', 'both_admin', 'Both Admin', password_hash, 'ADMIN', 'FOOD_SERVICE', 'ACTIVE', cps_food_id, NOW(), NOW(), 0);
+
+    INSERT INTO admins (id, created_at, updated_at)
+    VALUES (both_admin_id, NOW(), NOW());
+
+    -- Food Manager
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES (food_manager_id, 'food_manager', 'food_manager', 'Food Manager', password_hash, 'MANAGER', 'FOOD_SERVICE', 'ACTIVE', cps_food_id, NOW(), NOW(), 0);
+
+    INSERT INTO managers (id, merchant_id, created_at, updated_at)
+    VALUES (food_manager_id, cps_food_id, NOW(), NOW());
+
+    -- Beauty Manager
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES (beauty_manager_id, 'beauty_manager', 'beauty_manager', 'Beauty Manager', password_hash, 'MANAGER', 'BEAUTY_SPA', 'ACTIVE', cps_beauty_id, NOW(), NOW(), 0);
+
+    INSERT INTO managers (id, merchant_id, created_at, updated_at)
+    VALUES (beauty_manager_id, cps_beauty_id, NOW(), NOW());
+
+    -- Employee (Food)
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES (employee_id, 'employee', 'employee', 'Food Employee', password_hash, 'EMPLOYEE', 'FOOD_SERVICE', 'ACTIVE', cps_food_id, NOW(), NOW(), 0);
+
+    INSERT INTO employees (id, merchant_id, service_role, status, created_at, updated_at)
+    VALUES (employee_id, cps_food_id, 'FOOD_SERVICE', 'ACTIVE', NOW(), NOW());
+
+    -- Stylist (Beauty)
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES (stylist_id, 'stylist', 'stylist', 'Stylist', password_hash, 'EMPLOYEE', 'BEAUTY_SPA', 'ACTIVE', cps_beauty_id, NOW(), NOW(), 0);
+
+    INSERT INTO employees (id, merchant_id, service_role, status, created_at, updated_at)
+    VALUES (stylist_id, cps_beauty_id, 'BEAUTY_SPA', 'ACTIVE', NOW(), NOW());
+
+    -- Local Test User (for local docker testing only)
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES (localtest_id, 'localtest', 'localtest', 'Local Test User', password_hash, 'EMPLOYEE', 'FOOD_SERVICE', 'ACTIVE', cps_food_id, NOW(), NOW(), 0);
+
+    INSERT INTO employees (id, merchant_id, service_role, status, created_at, updated_at)
+    VALUES (localtest_id, cps_food_id, 'FOOD_SERVICE', 'ACTIVE', NOW(), NOW());
+
+    -- ============================================================
+    -- RESTAURANT CLASSIC USERS
+    -- ============================================================
+
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES (resto_admin_id, 'resto_admin1', 'resto_admin1', 'Resto Admin One', password_hash, 'ADMIN', 'FOOD_SERVICE', 'ACTIVE', resto_id, NOW(), NOW(), 0);
+    INSERT INTO admins (id) VALUES (resto_admin_id);
+
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES
+        (resto_manager1_id, 'resto_manager1', 'resto_manager1', 'Resto Manager One', password_hash, 'MANAGER', 'FOOD_SERVICE', 'ACTIVE', resto_id, NOW(), NOW(), 0),
+        (resto_manager2_id, 'resto_manager2', 'resto_manager2', 'Resto Manager Two', password_hash, 'MANAGER', 'FOOD_SERVICE', 'ACTIVE', resto_id, NOW(), NOW(), 0);
+    INSERT INTO managers (id, merchant_id) VALUES (resto_manager1_id, resto_id), (resto_manager2_id, resto_id);
+
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES
+        (resto_emp1_id, 'resto_emp1', 'resto_emp1', 'Resto Employee One', password_hash, 'EMPLOYEE', 'FOOD_SERVICE', 'ACTIVE', resto_id, NOW(), NOW(), 0),
+        (resto_emp2_id, 'resto_emp2', 'resto_emp2', 'Resto Employee Two', password_hash, 'EMPLOYEE', 'FOOD_SERVICE', 'ACTIVE', resto_id, NOW(), NOW(), 0),
+        (resto_emp3_id, 'resto_emp3', 'resto_emp3', 'Resto Employee Three', password_hash, 'EMPLOYEE', 'FOOD_SERVICE', 'ACTIVE', resto_id, NOW(), NOW(), 0);
+    INSERT INTO employees (id, merchant_id, service_role, status) VALUES
+        (resto_emp1_id, resto_id, 'FOOD_SERVICE', 'ACTIVE'),
+        (resto_emp2_id, resto_id, 'FOOD_SERVICE', 'ACTIVE'),
+        (resto_emp3_id, resto_id, 'FOOD_SERVICE', 'ACTIVE');
+
+    -- ============================================================
+    -- SPA CLASSIC USERS
+    -- ============================================================
+
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES (spa_admin_id, 'spa_admin1', 'spa_admin1', 'Spa Admin One', password_hash, 'ADMIN', 'BEAUTY_SPA', 'ACTIVE', spa_id, NOW(), NOW(), 0);
+    INSERT INTO admins (id) VALUES (spa_admin_id);
+
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES
+        (spa_manager1_id, 'spa_manager1', 'spa_manager1', 'Spa Manager One', password_hash, 'MANAGER', 'BEAUTY_SPA', 'ACTIVE', spa_id, NOW(), NOW(), 0),
+        (spa_manager2_id, 'spa_manager2', 'spa_manager2', 'Spa Manager Two', password_hash, 'MANAGER', 'BEAUTY_SPA', 'ACTIVE', spa_id, NOW(), NOW(), 0);
+    INSERT INTO managers (id, merchant_id) VALUES (spa_manager1_id, spa_id), (spa_manager2_id, spa_id);
+
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES
+        (spa_emp1_id, 'spa_emp1', 'spa_emp1', 'Spa Employee One', password_hash, 'EMPLOYEE', 'BEAUTY_SPA', 'ACTIVE', spa_id, NOW(), NOW(), 0),
+        (spa_emp2_id, 'spa_emp2', 'spa_emp2', 'Spa Employee Two', password_hash, 'EMPLOYEE', 'BEAUTY_SPA', 'ACTIVE', spa_id, NOW(), NOW(), 0),
+        (spa_emp3_id, 'spa_emp3', 'spa_emp3', 'Spa Employee Three', password_hash, 'EMPLOYEE', 'BEAUTY_SPA', 'ACTIVE', spa_id, NOW(), NOW(), 0);
+    INSERT INTO employees (id, merchant_id, service_role, status) VALUES
+        (spa_emp1_id, spa_id, 'BEAUTY_SPA', 'ACTIVE'),
+        (spa_emp2_id, spa_id, 'BEAUTY_SPA', 'ACTIVE'),
+        (spa_emp3_id, spa_id, 'BEAUTY_SPA', 'ACTIVE');
+
+    -- ============================================================
+    -- ADMIN MERCHANT VISIBILITY
+    -- ============================================================
+
+    -- food_admin can see CPS Food only
+    INSERT INTO admin_merchants (admin_id, merchant_id) VALUES (food_admin_id, cps_food_id);
+
+    -- beauty_admin can see CPS Beauty only
+    INSERT INTO admin_merchants (admin_id, merchant_id) VALUES (beauty_admin_id, cps_beauty_id);
+
+    -- both_admin can see both CPS Food and CPS Beauty
+    INSERT INTO admin_merchants (admin_id, merchant_id) VALUES (both_admin_id, cps_food_id);
+    INSERT INTO admin_merchants (admin_id, merchant_id) VALUES (both_admin_id, cps_beauty_id);
+
+    -- resto_admin1 can see Restaurant Classic
+    INSERT INTO admin_merchants (admin_id, merchant_id) VALUES (resto_admin_id, resto_id);
+
+    -- spa_admin1 can see Spa Classic
+    INSERT INTO admin_merchants (admin_id, merchant_id) VALUES (spa_admin_id, spa_id);
+
+    -- ============================================================
+    -- GIFT CARDS (Discounts with reusable=false)
+    -- ============================================================
+
+    INSERT INTO discounts (id, name, code, discount_type, discount_value, is_active, reusable, merchant_id, created_at, updated_at, version)
+    VALUES
+        (gen_random_uuid(), 'Gift Card $10', 'GIFT10', 'FIXED_AMOUNT', 10.00, true, false, cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Gift Card $25', 'GIFT25', 'FIXED_AMOUNT', 25.00, true, false, cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Gift Card $50', 'GIFT50', 'FIXED_AMOUNT', 50.00, true, false, cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Gift Card $100', 'GIFT100', 'FIXED_AMOUNT', 100.00, true, false, cps_food_id, NOW(), NOW(), 0);
+
+    -- ============================================================
+    -- TAX RATES
+    -- ============================================================
+
+    INSERT INTO tax_rates (id, name, rate_percent, effective_from, merchant_id, created_at, updated_at, version)
+    VALUES
+        (gen_random_uuid(), 'Sales Tax', 8.50, '2024-01-01', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Service Tax', 6.00, '2024-01-01', cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Standard Tax', 7.00, '2024-01-01', resto_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Spa Tax', 5.50, '2024-01-01', spa_id, NOW(), NOW(), 0);
+
+    -- ============================================================
+    -- PRODUCTS (CPS Food)
+    -- ============================================================
+
+    INSERT INTO products (id, name, description, base_price, sku, merchant_id, created_at, updated_at, version)
+    VALUES
+        (gen_random_uuid(), 'Burger', 'Classic beef burger with lettuce and tomato', 10.99, 'BURGER001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Pizza', 'Margherita pizza with fresh basil', 15.99, 'PIZZA001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Fries', 'Crispy golden french fries', 4.99, 'FRIES001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Soda', 'Refreshing cola drink', 2.99, 'SODA001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Salad', 'Fresh garden salad', 8.99, 'SALAD001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Ice Cream', 'Vanilla ice cream sundae', 5.99, 'ICE001', cps_food_id, NOW(), NOW(), 0);
+
+    -- Products for Restaurant Classic
+    INSERT INTO products (id, name, description, base_price, sku, merchant_id, created_at, updated_at, version)
+    VALUES
+        (gen_random_uuid(), 'Steak', 'Prime ribeye steak', 29.99, 'STEAK001', resto_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Pasta', 'Spaghetti carbonara', 16.99, 'PASTA001', resto_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Wine', 'House red wine (glass)', 9.99, 'WINE001', resto_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Dessert', 'Chocolate lava cake', 8.99, 'DESSERT001', resto_id, NOW(), NOW(), 0);
+
+    -- ============================================================
+    -- SERVICES (CPS Beauty)
+    -- ============================================================
+
+    INSERT INTO services (id, name, description, base_price, duration_minutes, is_fee, merchant_id, created_at, updated_at, version)
+    VALUES
+        (gen_random_uuid(), 'Haircut', 'Professional haircut and styling', 25.00, 30, false, cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Hair Coloring', 'Full hair coloring service', 75.00, 90, false, cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Massage', 'Relaxing full body massage', 60.00, 60, false, cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Manicure', 'Classic manicure with polish', 35.00, 45, false, cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Pedicure', 'Spa pedicure treatment', 45.00, 60, false, cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Facial', 'Deep cleansing facial', 55.00, 45, false, cps_beauty_id, NOW(), NOW(), 0);
+
+    -- Services for Spa Classic
+    INSERT INTO services (id, name, description, base_price, duration_minutes, is_fee, merchant_id, created_at, updated_at, version)
+    VALUES
+        (gen_random_uuid(), 'Swedish Massage', 'Traditional Swedish massage', 80.00, 60, false, spa_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Hot Stone', 'Hot stone therapy massage', 95.00, 75, false, spa_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Body Wrap', 'Detoxifying body wrap', 70.00, 60, false, spa_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Aromatherapy', 'Aromatherapy massage session', 85.00, 60, false, spa_id, NOW(), NOW(), 0);
+
+    -- ============================================================
+    -- SAMPLE ORDERS (CPS Food)
+    -- ============================================================
+
+    -- Order 1: Closed and paid
+    INSERT INTO orders (id, status, payment_status, created_by, merchant_id, closed_at, created_at, updated_at, version)
+    VALUES (gen_random_uuid(), 'CLOSED', 'PAID', employee_id, cps_food_id, NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day', NOW(), 0);
+
+    -- Order 2: Open
+    INSERT INTO orders (id, status, payment_status, created_by, merchant_id, created_at, updated_at, version)
+    VALUES (gen_random_uuid(), 'OPEN', 'UNPAID', employee_id, cps_food_id, NOW(), NOW(), 0);
+
+    -- Order 3: Closed and paid (Restaurant Classic)
+    INSERT INTO orders (id, status, payment_status, created_by, merchant_id, closed_at, created_at, updated_at, version)
+    VALUES (gen_random_uuid(), 'CLOSED', 'PAID', resto_emp1_id, resto_id, NOW() - INTERVAL '2 hours', NOW() - INTERVAL '3 hours', NOW(), 0);
+
+END $$;
+
+-- ============================================================
+-- SUMMARY
+-- ============================================================
+--
+-- Merchants:
+--   - CPS Food (PRO)
+--   - CPS Beauty (PRO)
+--   - Restaurant Classic (PRO)
+--   - Spa Classic (PRO)
+--
+-- Users (all passwords: 123):
+--   root           - Super Admin (username='root') - sees ALL merchants
+--   food_admin     - ADMIN, CPS Food
+--   beauty_admin   - ADMIN, CPS Beauty
+--   both_admin     - ADMIN, CPS Food + CPS Beauty
+--   food_manager   - MANAGER, CPS Food
+--   beauty_manager - MANAGER, CPS Beauty
+--   employee       - EMPLOYEE, CPS Food
+--   stylist        - EMPLOYEE, CPS Beauty
+--   localtest      - EMPLOYEE, CPS Food (local testing only)
+--   resto_admin1   - ADMIN, Restaurant Classic
+--   resto_manager1 - MANAGER, Restaurant Classic
+--   resto_manager2 - MANAGER, Restaurant Classic
+--   resto_emp1-3   - EMPLOYEE, Restaurant Classic
+--   spa_admin1     - ADMIN, Spa Classic
+--   spa_manager1   - MANAGER, Spa Classic
+--   spa_manager2   - MANAGER, Spa Classic
+--   spa_emp1-3     - EMPLOYEE, Spa Classic
+--
+-- Gift Cards: GIFT10, GIFT25, GIFT50, GIFT100
+--
+-- Tax Rates: Sales Tax (8.5%), Service Tax (6%), Standard Tax (7%), Spa Tax (5.5%)
+--
+-- Products (CPS Food): Burger, Pizza, Fries, Soda, Salad, Ice Cream
+-- Products (Resto): Steak, Pasta, Wine, Dessert
+--
+-- Services (CPS Beauty): Haircut, Hair Coloring, Massage, Manicure, Pedicure, Facial
+-- Services (Spa): Swedish Massage, Hot Stone, Body Wrap, Aromatherapy
+--
+-- Sample Orders: 3 orders (2 CPS Food, 1 Restaurant Classic)

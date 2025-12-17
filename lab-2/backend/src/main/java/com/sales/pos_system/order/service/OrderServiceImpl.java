@@ -271,6 +271,10 @@ public class OrderServiceImpl implements OrderService {
                 ? pricingService.getDiscountById(request.getDiscountId())
                 : null;
 
+        // Persist order-level discount and tax rate
+        order.setDiscount(orderDiscount);
+        order.setTaxRate(orderTaxRate);
+
         // Update line quantities, tax rates, and discounts if provided
         if (request.getItems() != null) {
             for (OrderUpdateRequest.OrderLineUpdateRequest itemUpdate : request.getItems()) {
@@ -290,7 +294,7 @@ public class OrderServiceImpl implements OrderService {
                             if (itemUpdate.getTaxRateId() != null) {
                                 TaxRate lineTaxRate = pricingService.getTaxRateById(itemUpdate.getTaxRateId());
                                 line.setTaxRate(lineTaxRate);
-                            } else if (orderTaxRate != null) {
+                            } else {
                                 line.setTaxRate(orderTaxRate);
                             }
 
@@ -303,7 +307,7 @@ public class OrderServiceImpl implements OrderService {
                                 } catch (Exception e) {
                                     log.warn("Discount {} not found for line {}", itemUpdate.getDiscountId(), line.getId());
                                 }
-                            } else if (orderDiscount != null) {
+                            } else {
                                 discountToApply = orderDiscount;
                                 line.setDiscount(orderDiscount);
                             }

@@ -97,12 +97,12 @@ public class MerchantServiceImpl implements MerchantService {
     @Override
     @Transactional(readOnly = true)
     public List<Merchant> getAccessibleMerchants(User user) {
-        UserRole role = user.getRole();
-
-        // SUPER_ADMIN can see all merchants
-        if (role == UserRole.SUPER_ADMIN) {
+        // Super admin (root user) can see all merchants
+        if (user.isSuperAdmin()) {
             return merchantRepository.findAll();
         }
+
+        UserRole role = user.getRole();
 
         // ADMIN can only see merchants they're linked to via admin_merchants
         if (role == UserRole.ADMIN) {

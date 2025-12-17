@@ -81,6 +81,47 @@ export default function OrderManagement() {
     loadPricingData();
   }, [rawOrder?.merchantId, user?.merchantId]);
 
+  useEffect(() => {
+    if (!rawOrder || !availableDiscounts.length || !availableTaxRates.length) return;
+
+    // Get discountId
+    const discountId = rawOrder.discountId
+      ? rawOrder.discountId
+      : rawOrder.lines?.find(line => line.discountId)?.discountId;
+      
+    if (!discountId) return;
+
+    // Find discount from availableDiscounts
+    const discountFromServer = availableDiscounts.find(
+      d => d.id === discountId
+    );
+
+    if (!discountFromServer) return;
+
+    setSelectedDiscount(discountFromServer);
+  }, [rawOrder, availableDiscounts]);
+
+  useEffect(() => {
+    if (!rawOrder || !availableTaxRates.length) return;
+
+    // Get taxRateId
+    const taxRateId = rawOrder.taxRateId
+      ? rawOrder.taxRateId
+      : rawOrder.lines?.find(line => line.taxRateId)?.taxRateId;
+      
+    if (!taxRateId) return;
+
+    // Find taxRate from availableTaxRates
+    const taxRateFromServer = availableTaxRates.find(
+      tr => tr.id === taxRateId
+    );
+
+    if (!taxRateFromServer) return;
+
+    setSelectedTaxRate(taxRateFromServer);
+  }, [rawOrder, availableTaxRates]);
+
+
   // Initialize order data
   useEffect(() => {
     if (rawOrder) {
@@ -95,16 +136,18 @@ export default function OrderManagement() {
           price: (line.lineTotalCents || line.unitPriceCents || line.price * 100 || 0) / 100,
           unitPrice: (line.unitPriceCents || line.price * 100 || 0) / 100,
           note: line.note || "",
+          taxRateId: line.taxRateId || null,
+          discountId: line.discountId || null,
         })) || rawOrder.items || [],
         status: rawOrder.status,
         paymentStatus: rawOrder.paymentStatus,
         tip: rawOrder.tipCents ? rawOrder.tipCents / 100 : 0,
-        discount: rawOrder.discountCents ? rawOrder.discountCents / 100 : 0,
+        discount: selectedDiscount?.value || 0
       };
       setOrderData(mapped);
       setTipAmount(mapped.tip);
     }
-  }, [rawOrder]);
+  }, [rawOrder, selectedDiscount]);
 
   // If no order provided, show error
   if (!rawOrder) {
@@ -229,10 +272,13 @@ export default function OrderManagement() {
         tipCents: Math.round(tipValue * 100),
         discountCents: Math.round(discountValue * 100),
         discountId: selectedDiscount?.id || null,
+        taxRateId: selectedTaxRate?.id || null,
         items: orderData.items.map(item => ({
           id: item.id,
           quantity: item.qty,
           note: item.note,
+          taxRateId: item.taxRateId || null,
+          discountId: item.discountId || null,
         })),
       };
 
@@ -298,6 +344,8 @@ export default function OrderManagement() {
           price: (line.lineTotalCents || line.unitPriceCents || line.price * 100 || 0) / 100,
           unitPrice: (line.unitPriceCents || line.price * 100 || 0) / 100,
           note: line.note || "",
+          taxRateId: line.taxRateId || null,
+          discountId: line.discountId || null,
         })) || rawOrder.items || [],
         status: rawOrder.status,
         paymentStatus: rawOrder.paymentStatus,
@@ -316,7 +364,7 @@ export default function OrderManagement() {
           <Typography variant="h5" sx={{ fontWeight: "bold" }}>
             Digital receipt
           </Typography>
-          {orderData.status === "OPEN" && !editMode && (
+          {(orderData.status === "OPEN" || orderData.status === "BOOKED") && !editMode && (
             <Button
               variant="outlined"
               startIcon={<EditIcon />}
@@ -411,6 +459,16 @@ export default function OrderManagement() {
                   {item.note && (
                     <Typography variant="body2" color="text.secondary" sx={{ ml: editMode ? 12 : 2 }}>
                       - Note: {item.note}
+                    </Typography>
+                  )}
+                  {item.taxRateId && (
+                    <Typography variant="body2" color="text.secondary" sx={{ ml: editMode ? 12 : 2 }}>
+                      - Tax: {availableTaxRates.find(t => t.id === item.taxRateId)?.name || "Custom"} ({availableTaxRates.find(t => t.id === item.taxRateId)?.ratePercent || "?"}%)
+                    </Typography>
+                  )}
+                  {item.discountId && (
+                    <Typography variant="body2" sx={{ ml: editMode ? 12 : 2, color: "success.main" }}>
+                      - Discount: {availableDiscounts.find(d => d.id === item.discountId)?.name || "Applied"}
                     </Typography>
                   )}
                 </Box>
@@ -755,6 +813,42 @@ export default function OrderManagement() {
                 multiline
                 rows={2}
               />
+              <FormControl size="small" fullWidth>
+                <InputLabel>Tax Rate</InputLabel>
+                <Select
+                  value={editItemDialog.item.taxRateId || ""}
+                  label="Tax Rate"
+                  onChange={(e) => setEditItemDialog({
+                    ...editItemDialog,
+                    item: { ...editItemDialog.item, taxRateId: e.target.value || null }
+                  })}
+                >
+                  <MenuItem value="">None (use order default)</MenuItem>
+                  {availableTaxRates.map((tr) => (
+                    <MenuItem key={tr.id} value={tr.id}>
+                      {tr.name} ({tr.ratePercent}%)
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <FormControl size="small" fullWidth>
+                <InputLabel>Discount</InputLabel>
+                <Select
+                  value={editItemDialog.item.discountId || ""}
+                  label="Discount"
+                  onChange={(e) => setEditItemDialog({
+                    ...editItemDialog,
+                    item: { ...editItemDialog.item, discountId: e.target.value || null }
+                  })}
+                >
+                  <MenuItem value="">None</MenuItem>
+                  {availableDiscounts.map((d) => (
+                    <MenuItem key={d.id} value={d.id}>
+                      {d.name} ({d.discountType === "PERCENTAGE" ? `${d.value}%` : `€${d.value}`})
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
             </Stack>
           )}
         </DialogContent>

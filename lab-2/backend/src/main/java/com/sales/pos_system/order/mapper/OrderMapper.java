@@ -35,6 +35,8 @@ public class OrderMapper {
                 .totalCents(total.getTotalCents())
                 .createdAt(order.getCreatedAt())
                 .closedAt(order.getClosedAt())
+                .discountId(order.getDiscount() != null ? order.getDiscount().getId() : null)
+                .taxRateId(order.getTaxRate() != null ? order.getTaxRate().getId() : null)
                 .build();
     }
 

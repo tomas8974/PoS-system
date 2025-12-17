@@ -22,4 +22,6 @@ public class OrderResponse {
     private BigDecimal totalCents;
     private LocalDateTime createdAt;
     private LocalDateTime closedAt;
+    private UUID discountId;
+    private UUID taxRateId;
 }
