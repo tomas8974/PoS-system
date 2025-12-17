@@ -47,7 +47,8 @@ public class AuditController {
         User currentUser = getCurrentUser();
         validateMerchantAccess(currentUser, merchantId);
 
-        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        // Use snake_case column name for native queries
+        Pageable pageable = PageRequest.of(page, size, Sort.by("created_at").descending());
 
         Page<ActionLogResponse> logs;
         if (actionType != null && !actionType.isEmpty()) {
@@ -68,7 +69,8 @@ public class AuditController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        // Method findAllByOrderByCreatedAtDesc already has ordering, no need for extra sort
+        Pageable pageable = PageRequest.of(page, size);
         return ResponseEntity.ok(auditService.getAllLogs(pageable));
     }
 

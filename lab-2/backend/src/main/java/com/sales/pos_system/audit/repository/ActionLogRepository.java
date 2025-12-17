@@ -29,19 +29,19 @@ public interface ActionLogRepository extends JpaRepository<ActionLog, Long> {
     Page<ActionLog> findByActionTypeOrderByCreatedAtDesc(String actionType, Pageable pageable);
 
     // Query by merchantId stored in dataAfter JSON field
-    @Query(value = "SELECT * FROM action_logs WHERE data_after->>'merchantId' = :merchantId ORDER BY created_at DESC",
+    @Query(value = "SELECT * FROM action_logs WHERE data_after->>'merchantId' = :merchantId",
            countQuery = "SELECT COUNT(*) FROM action_logs WHERE data_after->>'merchantId' = :merchantId",
            nativeQuery = true)
     Page<ActionLog> findByMerchantId(@Param("merchantId") String merchantId, Pageable pageable);
 
     // Query by merchantId and action type
-    @Query(value = "SELECT * FROM action_logs WHERE data_after->>'merchantId' = :merchantId AND action_type = :actionType ORDER BY created_at DESC",
+    @Query(value = "SELECT * FROM action_logs WHERE data_after->>'merchantId' = :merchantId AND action_type = :actionType",
            countQuery = "SELECT COUNT(*) FROM action_logs WHERE data_after->>'merchantId' = :merchantId AND action_type = :actionType",
            nativeQuery = true)
     Page<ActionLog> findByMerchantIdAndActionType(@Param("merchantId") String merchantId, @Param("actionType") String actionType, Pageable pageable);
 
     // Query by merchantId and date range
-    @Query(value = "SELECT * FROM action_logs WHERE data_after->>'merchantId' = :merchantId AND created_at BETWEEN :from AND :to ORDER BY created_at DESC",
+    @Query(value = "SELECT * FROM action_logs WHERE data_after->>'merchantId' = :merchantId AND created_at BETWEEN :from AND :to",
            countQuery = "SELECT COUNT(*) FROM action_logs WHERE data_after->>'merchantId' = :merchantId AND created_at BETWEEN :from AND :to",
            nativeQuery = true)
     Page<ActionLog> findByMerchantIdAndDateRange(@Param("merchantId") String merchantId, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to, Pageable pageable);
