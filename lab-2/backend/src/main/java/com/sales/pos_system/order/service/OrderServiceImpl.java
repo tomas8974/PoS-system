@@ -727,4 +727,49 @@ public class OrderServiceImpl implements OrderService {
         }
         return data;
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Order> getActiveOrders(UUID merchantId, Pageable pageable) {
+        log.info("Fetching active (OPEN) orders for merchant: {}", merchantId);
+        return orderRepository.findByMerchantIdAndStatus(merchantId, OrderStatus.OPEN, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Order> getOrderHistory(UUID merchantId, Pageable pageable) {
+        log.info("Fetching order history (CLOSED, CANCELLED, REFUNDED) for merchant: {}", merchantId);
+        return orderRepository.findByMerchantIdAndStatusIn(merchantId,
+                List.of(OrderStatus.CLOSED, OrderStatus.CANCELLED, OrderStatus.REFUNDED), pageable);
+    }
+
+    @Override
+    public Order refundOrder(UUID orderId) {
+        log.info("Refunding order: {}", orderId);
+        Order order = getOrderOrThrow(orderId);
+
+        if (order.getStatus() != OrderStatus.CLOSED) {
+            log.error("Cannot refund order {}: status={}, expected CLOSED", orderId, order.getStatus());
+            throw new BusinessException("Can only refund closed orders. Current status: " + order.getStatus());
+        }
+
+        Map<String, Object> dataBefore = buildOrderAuditData(order);
+
+        order.setStatus(OrderStatus.REFUNDED);
+        order.setUpdatedAt(LocalDateTime.now());
+        var savedOrder = orderRepository.save(order);
+        log.info("Order {} refunded successfully", orderId);
+
+        // Audit log: order refunded
+        auditService.logAction(
+                order.getCreatedBy().getId(),
+                "order.refunded",
+                "Order",
+                savedOrder.getId(),
+                dataBefore,
+                buildOrderAuditData(savedOrder)
+        );
+
+        return savedOrder;
+    }
 }

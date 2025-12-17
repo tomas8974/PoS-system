@@ -75,3 +75,25 @@ export async function updateOrderLine(orderId, lineId, lineData) {
     const response = await apiClient.patch(`/orders/${orderId}/lines/${lineId}`, lineData);
     return response.data;
 }
+
+// Fetch active (OPEN) orders
+export async function fetchActiveOrders(merchantId, page = 0, size = 20) {
+    const response = await apiClient.get('/orders/active', {
+        params: { merchantId, page, size }
+    });
+    return response.data;
+}
+
+// Fetch order history (CLOSED, CANCELLED, REFUNDED)
+export async function fetchOrderHistory(merchantId, page = 0, size = 20) {
+    const response = await apiClient.get('/orders/history', {
+        params: { merchantId, page, size }
+    });
+    return response.data;
+}
+
+// Refund a closed order
+export async function refundOrder(orderId) {
+    const response = await apiClient.post(`/orders/${orderId}/refund`);
+    return response.data;
+}

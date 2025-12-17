@@ -7,7 +7,9 @@ import com.sales.pos_system.user.entity.User;
 import com.sales.pos_system.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,22 +50,31 @@ public class AuditServiceImpl implements AuditService {
     @Override
     @Transactional(readOnly = true)
     public Page<ActionLogResponse> getLogsByMerchant(UUID merchantId, Pageable pageable) {
-        return actionLogRepository.findByMerchantId(merchantId.toString(), pageable)
+        return actionLogRepository.findByMerchantId(merchantId.toString(), withNativeSort(pageable))
                 .map(this::toResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<ActionLogResponse> getLogsByMerchantAndActionType(UUID merchantId, String actionType, Pageable pageable) {
-        return actionLogRepository.findByMerchantIdAndActionType(merchantId.toString(), actionType, pageable)
+        return actionLogRepository.findByMerchantIdAndActionType(merchantId.toString(), actionType, withNativeSort(pageable))
                 .map(this::toResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<ActionLogResponse> getLogsByMerchantAndDateRange(UUID merchantId, LocalDateTime from, LocalDateTime to, Pageable pageable) {
-        return actionLogRepository.findByMerchantIdAndDateRange(merchantId.toString(), from, to, pageable)
+        return actionLogRepository.findByMerchantIdAndDateRange(merchantId.toString(), from, to, withNativeSort(pageable))
                 .map(this::toResponse);
+    }
+
+    /**
+     * Creates a Pageable with sorting by the native column name 'created_at'.
+     * Native queries need the actual database column name, not the JPA field name.
+     */
+    private Pageable withNativeSort(Pageable pageable) {
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "created_at"));
     }
 
     @Override

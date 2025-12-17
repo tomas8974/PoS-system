@@ -145,6 +145,49 @@ public class OrderController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/{id}/refund")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    public ResponseEntity<OrderResponse> refundOrder(@PathVariable UUID id) {
+        log.info("POST /api/orders/{}/refund - Refunding order", id);
+        OrderResponse response = orderMapper.toResponse(orderService.refundOrder(id));
+        log.info("Order {} refunded successfully", id);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/active")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<Page<OrderResponse>> getActiveOrders(
+            @RequestParam UUID merchantId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "false") boolean ascending) {
+        log.info("GET /api/orders/active - Retrieving active (OPEN) orders for merchant: {}", merchantId);
+        Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<Order> orders = orderService.getActiveOrders(merchantId, pageable);
+        Page<OrderResponse> responses = orders.map(orderMapper::toResponse);
+        log.info("Retrieved {} active orders for merchant: {}", responses.getTotalElements(), merchantId);
+        return ResponseEntity.ok(responses);
+    }
+
+    @GetMapping("/history")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<Page<OrderResponse>> getOrderHistory(
+            @RequestParam UUID merchantId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "closedAt") String sortBy,
+            @RequestParam(defaultValue = "false") boolean ascending) {
+        log.info("GET /api/orders/history - Retrieving order history for merchant: {}", merchantId);
+        Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<Order> orders = orderService.getOrderHistory(merchantId, pageable);
+        Page<OrderResponse> responses = orders.map(orderMapper::toResponse);
+        log.info("Retrieved {} orders in history for merchant: {}", responses.getTotalElements(), merchantId);
+        return ResponseEntity.ok(responses);
+    }
+
     @PatchMapping("/{id}/tip")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> applyTip(
