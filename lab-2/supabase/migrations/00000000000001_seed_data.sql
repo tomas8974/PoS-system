@@ -210,7 +210,7 @@ BEGIN
         (gen_random_uuid(), 'Spa Tax', 5.50, '2024-01-01', spa_id, NOW(), NOW(), 0);
 
     -- ============================================================
-    -- PRODUCTS (CPS Food)
+    -- PRODUCTS (CPS Food) - 12 items
     -- ============================================================
 
     INSERT INTO products (id, name, description, base_price, sku, merchant_id, created_at, updated_at, version)
@@ -220,18 +220,28 @@ BEGIN
         (gen_random_uuid(), 'Fries', 'Crispy golden french fries', 4.99, 'FRIES001', cps_food_id, NOW(), NOW(), 0),
         (gen_random_uuid(), 'Soda', 'Refreshing cola drink', 2.99, 'SODA001', cps_food_id, NOW(), NOW(), 0),
         (gen_random_uuid(), 'Salad', 'Fresh garden salad', 8.99, 'SALAD001', cps_food_id, NOW(), NOW(), 0),
-        (gen_random_uuid(), 'Ice Cream', 'Vanilla ice cream sundae', 5.99, 'ICE001', cps_food_id, NOW(), NOW(), 0);
+        (gen_random_uuid(), 'Ice Cream', 'Vanilla ice cream sundae', 5.99, 'ICE001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Coffee', 'Freshly brewed coffee', 3.99, 'COFFEE001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Beer', 'Draft lager beer', 5.99, 'BEER001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Chicken Wings', 'Crispy buffalo chicken wings (12 pcs)', 12.99, 'WINGS001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Nachos', 'Loaded nachos with cheese and jalapenos', 9.99, 'NACHOS001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Milkshake', 'Creamy vanilla milkshake', 4.99, 'SHAKE001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Cheesecake', 'New York style cheesecake', 6.99, 'CAKE001', cps_food_id, NOW(), NOW(), 0);
 
-    -- Products for Restaurant Classic
+    -- Products for Restaurant Classic - 8 items
     INSERT INTO products (id, name, description, base_price, sku, merchant_id, created_at, updated_at, version)
     VALUES
         (gen_random_uuid(), 'Steak', 'Prime ribeye steak', 29.99, 'STEAK001', resto_id, NOW(), NOW(), 0),
         (gen_random_uuid(), 'Pasta', 'Spaghetti carbonara', 16.99, 'PASTA001', resto_id, NOW(), NOW(), 0),
         (gen_random_uuid(), 'Wine', 'House red wine (glass)', 9.99, 'WINE001', resto_id, NOW(), NOW(), 0),
-        (gen_random_uuid(), 'Dessert', 'Chocolate lava cake', 8.99, 'DESSERT001', resto_id, NOW(), NOW(), 0);
+        (gen_random_uuid(), 'Dessert', 'Chocolate lava cake', 8.99, 'DESSERT001', resto_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Lobster', 'Maine lobster tail with butter', 45.99, 'LOBSTER001', resto_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Caesar Salad', 'Classic Caesar salad with croutons', 12.99, 'CAESAR001', resto_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Sparkling Water', 'Premium sparkling water', 4.99, 'SPARKLING001', resto_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Tiramisu', 'Italian tiramisu dessert', 9.99, 'TIRAMISU001', resto_id, NOW(), NOW(), 0);
 
     -- ============================================================
-    -- SERVICES (CPS Beauty)
+    -- SERVICES (CPS Beauty) - 10 items
     -- ============================================================
 
     INSERT INTO services (id, name, description, base_price, duration_minutes, is_fee, merchant_id, created_at, updated_at, version)
@@ -241,15 +251,65 @@ BEGIN
         (gen_random_uuid(), 'Massage', 'Relaxing full body massage', 60.00, 60, false, cps_beauty_id, NOW(), NOW(), 0),
         (gen_random_uuid(), 'Manicure', 'Classic manicure with polish', 35.00, 45, false, cps_beauty_id, NOW(), NOW(), 0),
         (gen_random_uuid(), 'Pedicure', 'Spa pedicure treatment', 45.00, 60, false, cps_beauty_id, NOW(), NOW(), 0),
-        (gen_random_uuid(), 'Facial', 'Deep cleansing facial', 55.00, 45, false, cps_beauty_id, NOW(), NOW(), 0);
+        (gen_random_uuid(), 'Facial', 'Deep cleansing facial', 55.00, 45, false, cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Beard Trim', 'Professional beard shaping and trim', 15.00, 15, false, cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Balayage', 'Hand-painted balayage highlights', 120.00, 120, false, cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Deep Tissue Massage', 'Therapeutic deep tissue massage', 80.00, 75, false, cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Gel Nails', 'Long-lasting gel nail application', 50.00, 60, false, cps_beauty_id, NOW(), NOW(), 0);
 
-    -- Services for Spa Classic
+    -- Services for Spa Classic - 8 items
     INSERT INTO services (id, name, description, base_price, duration_minutes, is_fee, merchant_id, created_at, updated_at, version)
     VALUES
         (gen_random_uuid(), 'Swedish Massage', 'Traditional Swedish massage', 80.00, 60, false, spa_id, NOW(), NOW(), 0),
         (gen_random_uuid(), 'Hot Stone', 'Hot stone therapy massage', 95.00, 75, false, spa_id, NOW(), NOW(), 0),
         (gen_random_uuid(), 'Body Wrap', 'Detoxifying body wrap', 70.00, 60, false, spa_id, NOW(), NOW(), 0),
-        (gen_random_uuid(), 'Aromatherapy', 'Aromatherapy massage session', 85.00, 60, false, spa_id, NOW(), NOW(), 0);
+        (gen_random_uuid(), 'Aromatherapy', 'Aromatherapy massage session', 85.00, 60, false, spa_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Couples Massage', 'Side-by-side massage for two', 150.00, 90, false, spa_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Detox Facial', 'Deep detoxifying facial treatment', 70.00, 50, false, spa_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Reflexology', 'Therapeutic foot reflexology', 55.00, 45, false, spa_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Sauna Session', 'Private sauna session', 25.00, 30, false, spa_id, NOW(), NOW(), 0);
+
+    -- ============================================================
+    -- STOCK ITEMS (for all products)
+    -- ============================================================
+
+    -- Create stock items for all CPS Food products with varying quantities
+    INSERT INTO stock_items (id, product_id, merchant_id, quantity_on_hand, reserved_quantity, created_at, updated_at, version)
+    SELECT gen_random_uuid(), p.id, p.merchant_id,
+           CASE
+               WHEN p.name = 'Burger' THEN 50
+               WHEN p.name = 'Pizza' THEN 30
+               WHEN p.name = 'Fries' THEN 100
+               WHEN p.name = 'Soda' THEN 200
+               WHEN p.name = 'Salad' THEN 25
+               WHEN p.name = 'Ice Cream' THEN 40
+               WHEN p.name = 'Coffee' THEN 150
+               WHEN p.name = 'Beer' THEN 80
+               WHEN p.name = 'Chicken Wings' THEN 35
+               WHEN p.name = 'Nachos' THEN 45
+               WHEN p.name = 'Milkshake' THEN 60
+               WHEN p.name = 'Cheesecake' THEN 20
+               ELSE 50
+           END,
+           0, NOW(), NOW(), 0
+    FROM products p WHERE p.merchant_id = cps_food_id;
+
+    -- Create stock items for Restaurant Classic products
+    INSERT INTO stock_items (id, product_id, merchant_id, quantity_on_hand, reserved_quantity, created_at, updated_at, version)
+    SELECT gen_random_uuid(), p.id, p.merchant_id,
+           CASE
+               WHEN p.name = 'Steak' THEN 25
+               WHEN p.name = 'Pasta' THEN 40
+               WHEN p.name = 'Wine' THEN 100
+               WHEN p.name = 'Dessert' THEN 30
+               WHEN p.name = 'Lobster' THEN 15
+               WHEN p.name = 'Caesar Salad' THEN 35
+               WHEN p.name = 'Sparkling Water' THEN 80
+               WHEN p.name = 'Tiramisu' THEN 25
+               ELSE 30
+           END,
+           0, NOW(), NOW(), 0
+    FROM products p WHERE p.merchant_id = resto_id;
 
     -- ============================================================
     -- SAMPLE ORDERS (CPS Food)
@@ -302,10 +362,23 @@ END $$;
 --
 -- Tax Rates: Sales Tax (8.5%), Service Tax (6%), Standard Tax (7%), Spa Tax (5.5%)
 --
--- Products (CPS Food): Burger, Pizza, Fries, Soda, Salad, Ice Cream
--- Products (Resto): Steak, Pasta, Wine, Dessert
+-- Products (CPS Food - 12 items with stock):
+--   Burger (50), Pizza (30), Fries (100), Soda (200), Salad (25), Ice Cream (40),
+--   Coffee (150), Beer (80), Chicken Wings (35), Nachos (45), Milkshake (60), Cheesecake (20)
 --
--- Services (CPS Beauty): Haircut, Hair Coloring, Massage, Manicure, Pedicure, Facial
--- Services (Spa): Swedish Massage, Hot Stone, Body Wrap, Aromatherapy
+-- Products (Resto - 8 items with stock):
+--   Steak (25), Pasta (40), Wine (100), Dessert (30),
+--   Lobster (15), Caesar Salad (35), Sparkling Water (80), Tiramisu (25)
+--
+-- Services (CPS Beauty - 10 items):
+--   Haircut (30min), Hair Coloring (90min), Massage (60min), Manicure (45min),
+--   Pedicure (60min), Facial (45min), Beard Trim (15min), Balayage (120min),
+--   Deep Tissue Massage (75min), Gel Nails (60min)
+--
+-- Services (Spa - 8 items):
+--   Swedish Massage (60min), Hot Stone (75min), Body Wrap (60min), Aromatherapy (60min),
+--   Couples Massage (90min), Detox Facial (50min), Reflexology (45min), Sauna Session (30min)
+--
+-- Stock Items: All products have stock items with realistic quantities
 --
 -- Sample Orders: 3 orders (2 CPS Food, 1 Restaurant Classic)

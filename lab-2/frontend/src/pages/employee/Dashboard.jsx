@@ -21,7 +21,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
 import { fetchOrders } from "../../api/orderApi";
-import { fetchReservationsByEmployee } from "../../api/reservationApi";
+import { fetchReservationsByMerchant } from "../../api/reservationApi";
 import { formatApiError } from "../../utils/errorUtils";
 
 export default function Dashboard() {
@@ -109,18 +109,15 @@ export default function Dashboard() {
           setTodayItems(todayOrders);
           setFutureItems(futureOrders);
         } else {
-          // Fetch reservations for beauty/spa
-          const todayStart = today.toISOString().split('T')[0] + "T00:00:00";
-          const futureEnd = new Date();
-          futureEnd.setDate(futureEnd.getDate() + 30); // Next 30 days
-          const futureEndStr = futureEnd.toISOString().split('T')[0] + "T23:59:59";
+          // Fetch ALL reservations for merchant (so stylists can see all appointments)
+          const reservations = await fetchReservationsByMerchant(user.merchantId);
 
-          const reservations = await fetchReservationsByEmployee(user.id, todayStart, futureEndStr);
-          // Map reservations
+          // Map reservations and flag own appointments
           const mappedReservations = reservations
             .filter(r => r.status !== "CANCELLED" && r.status !== "COMPLETED")
             .map(res => {
               const startTime = res.startTime ? new Date(res.startTime) : new Date();
+              const isOwnAppointment = res.employee?.id === user.id;
               return {
                 id: res.id,
                 name: res.customerContact?.name || "Client",
@@ -130,6 +127,8 @@ export default function Dashboard() {
                 status: res.status === "IN_PROGRESS" ? "Checked In" : res.status === "BOOKED" ? "Scheduled" : res.status,
                 rawReservation: res,
                 date: startTime,
+                isOwnAppointment,
+                employeeName: res.employee?.fullName || res.employee?.email || "Unknown",
               };
             });
 
@@ -205,17 +204,38 @@ export default function Dashboard() {
         display: "flex",
         p: 2,
         borderLeft: `4px solid ${config.color}`,
+        // Highlight own appointments with special styling
+        border: item.isOwnAppointment ? `2px solid ${config.color}` : undefined,
+        boxShadow: item.isOwnAppointment ? `0 0 8px ${config.color}40` : undefined,
+        position: "relative",
         "&:hover": {
-          boxShadow: 3,
+          boxShadow: item.isOwnAppointment ? `0 0 12px ${config.color}60` : 3,
         },
       }}
     >
+      {/* "Your appointment" badge for own appointments */}
+      {item.isOwnAppointment && (
+        <Chip
+          label="Your appointment"
+          size="small"
+          sx={{
+            position: "absolute",
+            top: 8,
+            right: 8,
+            bgcolor: config.color,
+            color: "white",
+            fontWeight: 600,
+            fontSize: "0.7rem",
+          }}
+        />
+      )}
+
       {/* Left: Icon placeholder */}
       <Box
         sx={{
           width: 100,
           height: 100,
-          bgcolor: config.bgColor,
+          bgcolor: item.isOwnAppointment ? config.color + "30" : config.bgColor,
           borderRadius: 2,
           mr: 2,
           display: "flex",
@@ -235,7 +255,7 @@ export default function Dashboard() {
           flexDirection: "column",
         }}
       >
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", pr: item.isOwnAppointment ? 12 : 0 }}>
           <Typography variant="h6">
             {item.name} {item.time && `| ${item.time}`}
           </Typography>
@@ -252,9 +272,15 @@ export default function Dashboard() {
         <Typography variant="body2" color="text.secondary">
           {isBeautySpa ? "Service" : "Items"}: {item.service}
         </Typography>
+        {/* Show assigned stylist for beauty/spa appointments */}
+        {isBeautySpa && item.employeeName && !item.isOwnAppointment && (
+          <Typography variant="body2" color="text.secondary">
+            Stylist: {item.employeeName}
+          </Typography>
+        )}
         {item.note && (
           <Typography variant="body2" color="text.secondary">
-            Note: {item.note}
+            {isBeautySpa ? "Phone" : "Note"}: {item.note}
           </Typography>
         )}
         <Box sx={{ mt: 2, display: "flex", gap: 2 }}>
@@ -295,11 +321,11 @@ export default function Dashboard() {
       <Container sx={{ mb: 2, ml: 12 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1 }}>
           <Typography variant="h5" sx={{ fontWeight: "bold" }}>
-            My Schedule
+            {isBeautySpa ? "Salon Schedule" : "My Orders"}
           </Typography>
         </Box>
         <Typography variant="body2" color="text.secondary">
-          {isBeautySpa ? "Your appointments" : "Your orders"}
+          {isBeautySpa ? "All appointments (yours are highlighted)" : "Your active orders"}
         </Typography>
       </Container>
 
