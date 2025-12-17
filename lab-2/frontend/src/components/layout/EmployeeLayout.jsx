@@ -27,6 +27,7 @@ const TYPE_CONFIG = {
     bgColor: "#fff3e0",
     newItemLabel: "New Order",
     newItemIcon: <AddShoppingCartIcon />,
+    newItemPath: "/employee/new-order",
     itemsLabel: "Orders",
   },
   BEAUTY_SPA: {
@@ -34,6 +35,7 @@ const TYPE_CONFIG = {
     bgColor: "#fce4ec",
     newItemLabel: "New Booking",
     newItemIcon: <EventIcon />,
+    newItemPath: "/employee/new-reservation",
     itemsLabel: "Appointments",
   },
 };
@@ -43,6 +45,7 @@ const DEFAULT_CONFIG = {
   bgColor: "#f5f5f5",
   newItemLabel: "New Order",
   newItemIcon: <AddShoppingCartIcon />,
+  newItemPath: "/employee/new-order",
   itemsLabel: "Orders",
 };
 
@@ -110,7 +113,7 @@ export default function EmployeeLayout({ children }) {
                 variant="text"
                 startIcon={config.newItemIcon}
                 sx={{ color: config.color, textTransform: "none" }}
-                onClick={() => navigate("/employee/new-booking")}
+                onClick={() => navigate(config.newItemPath)}
               >
                 {config.newItemLabel}
               </Button>

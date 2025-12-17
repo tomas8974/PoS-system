@@ -15,7 +15,8 @@ import OrderHistory from "../pages/employee/OrderHistory";
 import EmployeeOrderManagement from "../pages/employee/OrderManagement";
 import EmployeeReservationManagement from "../pages/employee/ReservationManagement"
 import ProtectedRoute from "./ProtectedRoute";
-import NewBooking from "../pages/employee/NewBooking";
+import NewOrder from "../pages/employee/NewOrder";
+import NewReservation from "../pages/employee/NewReservation";
 
 export default function AppRouter() {
   return (
@@ -27,7 +28,8 @@ export default function AppRouter() {
       {/* Employee View */}
       <Route element={<ProtectedRoute roles={["employee"]} />}>
         <Route path="/employee/dashboard" element={<Dashboard />} />
-        <Route path="/employee/new-booking" element={<NewBooking />} /> 
+        <Route path="/employee/new-order" element={<NewOrder />} />
+        <Route path="/employee/new-reservation" element={<NewReservation />} />
         <Route path="/employee/orders" element={<EmployeeOrderManagement />} />
         <Route path="/employee/reservations" element={<EmployeeReservationManagement />} />
         <Route path="/employee/payment" element={<PaymentFlow />} />
