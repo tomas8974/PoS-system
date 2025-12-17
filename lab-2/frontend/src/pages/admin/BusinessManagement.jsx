@@ -29,7 +29,7 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AdminLayout from "../../components/layout/AdminLayout";
-import { fetchMerchants, createMerchant, updateMerchant, deleteMerchant } from "../../api/merchantApi";
+import { fetchMerchants, createMerchant, updateMerchant, deleteMerchant, fetchAccessibleMerchants } from "../../api/merchantApi";
 
 export default function BusinessManagement() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -74,7 +74,7 @@ export default function BusinessManagement() {
       try {
         setLoading(true);
         setError(null);
-        const data = await fetchMerchants();
+        const data = await fetchAccessibleMerchants();
         setBusinessData(data.map(mapMerchantData));
       } catch (err) {
         console.error("Failed to fetch merchants:", err);

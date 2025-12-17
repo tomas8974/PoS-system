@@ -36,7 +36,6 @@ public class SecurityConfig {
                                 .requestMatchers("/api/auth/**").permitAll()
                                 .requestMatchers("/api/payments/webhook").permitAll()
                                 .requestMatchers("/api/merchants/public/**").permitAll()
-                                .requestMatchers(HttpMethod.POST, "/api/merchants").permitAll()
                                 .requestMatchers("/api/sms/test").permitAll() // SMS test endpoint
                                 .anyRequest().authenticated()
                 )
