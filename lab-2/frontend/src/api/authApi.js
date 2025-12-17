@@ -11,7 +11,7 @@ export async function refreshToken(refreshToken) {
 }
 
 export async function registerUser(userData) {
-    const response = await apiClient.post('/users', userData);
+    const response = await apiClient.post('/auth/register', userData);
     return response.data;
 }
 

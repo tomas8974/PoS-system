@@ -1,6 +1,6 @@
 // src/context/AuthContext.jsx
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { loginUser, mapRole } from "../api/authApi";
+import { loginUser, mapRole, registerUser } from "../api/authApi";
 import { formatApiError } from "../utils/errorUtils";
 
 const AuthContext = createContext(null);
@@ -65,6 +65,44 @@ export function AuthProvider({ children }) {
     localStorage.removeItem("app_user");
   };
 
+  const register = async (data) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await registerUser(data);
+
+      // Store auth tokens
+      const authData = {
+        accessToken: response.accessToken,
+        refreshToken: response.refreshToken,
+      };
+      localStorage.setItem("app_auth", JSON.stringify(authData));
+
+      const u = {
+        id: response.id,
+        merchantId: response.merchantId,
+        email: response.email,
+        username: response.username,
+        name: response.fullName,
+        role: mapRole(response.role, response.isSuperAdmin),
+        backendRole: response.role,
+        employeeType: response.employeeType,
+        isSuperAdmin: response.isSuperAdmin,
+      };
+      setUser(u);
+      return u;
+    } catch (err) {
+      const errorMessage = formatApiError(
+        err,
+        "Registration failed. Please try again."
+      );
+      setError(errorMessage);
+      throw new Error(errorMessage);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const clearError = () => setError(null);
 
   const isAuthenticated = () => {
@@ -89,6 +127,7 @@ export function AuthProvider({ children }) {
       user,
       login,
       logout,
+      register,
       loading,
       error,
       clearError,

@@ -16,9 +16,6 @@ public class MerchantCreateRequest {
     @Email
     private String email;
 
-    @NotBlank
-    private String password;
-
     private String phone;
 
     private Map<String, Object> address;

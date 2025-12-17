@@ -34,6 +34,7 @@ public class MerchantController {
     private final UserService userService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<MerchantResponse> createMerchant(
             @RequestBody MerchantCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
