@@ -27,9 +27,10 @@ import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
 import { useAuth } from "../../context/AuthContext";
-import { updateReservation } from "../../api/reservationApi";
+import { updateReservation, generateOrderFromReservation } from "../../api/reservationApi";
 import { fetchDiscounts, fetchTaxRates } from "../../api/pricingApi";
 import { fetchServiceById } from "../../api/catalogApi";
+import { fetchOrderById } from "../../api/orderApi";
 
 export default function ReservationManagement() {
   const navigate = useNavigate();
@@ -47,6 +48,7 @@ export default function ReservationManagement() {
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
   const [editItemDialog, setEditItemDialog] = useState({ open: false, item: null, index: -1 });
   const [saving, setSaving] = useState(false);
+  const [generatingOrder, setGeneratingOrder] = useState(false);
   
   // Discount from server
   const [availableDiscounts, setAvailableDiscounts] = useState([]);
@@ -229,6 +231,30 @@ export default function ReservationManagement() {
     setSelectedDiscount(null);
   };
 
+  // Generate order from reservation
+  const handleGenerateOrder = async () => {
+    setGeneratingOrder(true);
+    try {
+      const orderId = await generateOrderFromReservation(rawReservation.id);
+      setSnackbar({
+        open: true,
+        message: "Order generated successfully!",
+        severity: "success"
+      });
+      // Fetch the created order and navigate to order management
+      const order = await fetchOrderById(orderId);
+      navigate("/employee/orders", { state: { order } });
+    } catch (err) {
+      setSnackbar({
+        open: true,
+        message: err.response?.data?.message || "Failed to generate order",
+        severity: "error"
+      });
+    } finally {
+      setGeneratingOrder(false);
+    }
+  };
+
   // Save all changes
   const handleSaveChanges = async () => {
     setSaving(true);
@@ -242,32 +268,8 @@ export default function ReservationManagement() {
         serviceId: selectedService?.id || null
       };
 
-      // Try to apply tip
-      if (tipValue > 0) {
-        try {
-          await applyTip(rawReservation.id, {
-            tipCents: Math.round(tipValue * 100),
-            tipType: tipType.toUpperCase(),
-            tipPercentage: tipType === "percentage" ? tipAmount : null,
-          });
-        } catch (e) {
-          console.log("Tip API not available, storing locally");
-        }
-      }
-
-      // Try to apply discount (with discount ID for validation)
-      if (discountValue > 0 || selectedDiscount) {
-        try {
-          await applyDiscount(rawReservation.id, {
-            discountId: selectedDiscount?.id || null,
-            discountCents: Math.round(discountValue * 100),
-            discountType: selectedDiscount?.discountType || discountType.toUpperCase(),
-            discountPercentage: discountType === "percentage" ? discountAmount : null,
-          });
-        } catch (e) {
-          console.log("Discount API not available, storing locally");
-        }
-      }
+      // Note: Tips and discounts are applied when order is generated from reservation
+      // The reservation itself stores only the appointment details
 
       // Update main reservation
       try {
@@ -322,7 +324,7 @@ export default function ReservationManagement() {
           <Typography variant="h5" sx={{ fontWeight: "bold" }}>
             Digital receipt
           </Typography>
-          {(reservationData.status === "OPEN" || reservationData.status === "BOOKED") && !editMode && (
+          {(reservationData.status === "BOOKED" || reservationData.status === "IN_PROGRESS") && !editMode && (
             <Button
               variant="outlined"
               startIcon={<EditIcon />}
@@ -630,32 +632,15 @@ export default function ReservationManagement() {
               </>
             ) : (
               <>
-                {/* Go to Payment button - only show for open reservations */}
-                {reservationData.status === "OPEN" && reservationData.paymentStatus !== "PAID" && (
+                {/* Generate Order button - only show for BOOKED or IN_PROGRESS reservations */}
+                {(reservationData.status === "BOOKED" || reservationData.status === "IN_PROGRESS") && (
                   <Button
                     variant="contained"
-                    sx={{
-                      bgcolor: "#b0b0b0",
-                      color: "black",
-                      "&:hover": { bgcolor: "#9e9e9e" },
-                    }}
-                    onClick={() => navigate("/employee/payment", { 
-                      state: { 
-                        reservation: {
-                          ...rawReservation,
-                          tipCents: Math.round(tipValue * 100),
-                          discountCents: Math.round(discountValue * 100),
-                          discountId: selectedDiscount?.id || null,
-                          discountName: selectedDiscount?.name || null,
-                          taxCents: Math.round(tax * 100),
-                          taxRateId: selectedTaxRate?.id || null,
-                          taxRateName: selectedTaxRate?.name || null,
-                          taxRatePercent: selectedTaxRate?.ratePercent || 0,
-                        }
-                      } 
-                    })}
+                    color="primary"
+                    onClick={handleGenerateOrder}
+                    disabled={generatingOrder}
                   >
-                    Go to Payment
+                    {generatingOrder ? "Generating..." : "Generate Order"}
                   </Button>
                 )}
 

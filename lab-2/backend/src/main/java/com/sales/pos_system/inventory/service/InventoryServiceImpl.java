@@ -10,6 +10,7 @@ import com.sales.pos_system.inventory.repository.StockItemRepository;
 import com.sales.pos_system.merchant.repository.MerchantRepository;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
@@ -25,6 +26,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class InventoryServiceImpl implements InventoryService {
 
     private final StockItemRepository stockItemRepository;
@@ -124,8 +126,12 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     public void reserveStock(UUID productId, int quantity) {
-        StockItem stockItem = stockItemRepository.findByProductId(productId)
-                .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
+        Optional<StockItem> optionalStock = stockItemRepository.findByProductId(productId);
+        if (optionalStock.isEmpty()) {
+            log.debug("No stock item for product {}, skipping reservation", productId);
+            return; // Skip inventory check if no stock item exists
+        }
+        StockItem stockItem = optionalStock.get();
 
         if (!stockItem.hasAvailableStock(quantity)) {
             throw new BusinessException("Insufficient stock for product: " + productId);
@@ -149,8 +155,12 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     public void commitReservation(UUID productId, int quantity) {
-        StockItem stockItem = stockItemRepository.findByProductId(productId)
-                .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
+        Optional<StockItem> optionalStock = stockItemRepository.findByProductId(productId);
+        if (optionalStock.isEmpty()) {
+            log.debug("No stock item for product {}, skipping commit", productId);
+            return; // Skip if no stock item exists
+        }
+        StockItem stockItem = optionalStock.get();
 
         Map<String, Object> dataBefore = buildStockAuditData(stockItem);
 
@@ -170,8 +180,12 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     public void releaseReservation(UUID productId, int quantity) {
-        StockItem stockItem = stockItemRepository.findByProductId(productId)
-                .orElseThrow(() -> new ResourceNotFoundException("Stock item not found for product: " + productId));
+        Optional<StockItem> optionalStock = stockItemRepository.findByProductId(productId);
+        if (optionalStock.isEmpty()) {
+            log.debug("No stock item for product {}, skipping release", productId);
+            return; // Skip if no stock item exists
+        }
+        StockItem stockItem = optionalStock.get();
 
         Map<String, Object> dataBefore = buildStockAuditData(stockItem);
 

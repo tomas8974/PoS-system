@@ -10,10 +10,12 @@ import {
   Collapse,
   Stack,
 } from "@mui/material";
-import NotificationsIcon from "@mui/icons-material/Notifications";
 import MenuIcon from "@mui/icons-material/Menu";
 import AddShoppingCartIcon from "@mui/icons-material/AddShoppingCart";
 import EventIcon from "@mui/icons-material/Event";
+import HomeIcon from "@mui/icons-material/Home";
+import HistoryIcon from "@mui/icons-material/History";
+import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import EmployeeTypeChip from "../common/EmployeeTypeChip";
@@ -25,6 +27,7 @@ const TYPE_CONFIG = {
     bgColor: "#fff3e0",
     newItemLabel: "New Order",
     newItemIcon: <AddShoppingCartIcon />,
+    newItemPath: "/employee/new-order",
     itemsLabel: "Orders",
   },
   BEAUTY_SPA: {
@@ -32,6 +35,7 @@ const TYPE_CONFIG = {
     bgColor: "#fce4ec",
     newItemLabel: "New Booking",
     newItemIcon: <EventIcon />,
+    newItemPath: "/employee/new-reservation",
     itemsLabel: "Appointments",
   },
 };
@@ -41,11 +45,12 @@ const DEFAULT_CONFIG = {
   bgColor: "#f5f5f5",
   newItemLabel: "New Order",
   newItemIcon: <AddShoppingCartIcon />,
+  newItemPath: "/employee/new-order",
   itemsLabel: "Orders",
 };
 
 export default function EmployeeLayout({ children }) {
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(true);
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -97,19 +102,40 @@ export default function EmployeeLayout({ children }) {
               <Button
                 fullWidth
                 variant="text"
-                startIcon={config.newItemIcon}
+                startIcon={<HomeIcon />}
                 sx={{ color: config.color, textTransform: "none" }}
-                onClick={() => navigate("/employee/new-booking")}
+                onClick={() => navigate("/employee/dashboard")}
               >
-                {config.newItemLabel}
+                Dashboard
               </Button>
               <Button
                 fullWidth
                 variant="text"
+                startIcon={config.newItemIcon}
+                sx={{ color: config.color, textTransform: "none" }}
+                onClick={() => navigate(config.newItemPath)}
+              >
+                {config.newItemLabel}
+              </Button>
+              {employeeType === "BEAUTY_SPA" && (
+                <Button
+                  fullWidth
+                  variant="text"
+                  startIcon={<CalendarMonthIcon />}
+                  sx={{ color: config.color, textTransform: "none" }}
+                  onClick={() => navigate("/employee/reservations")}
+                >
+                  Reservations
+                </Button>
+              )}
+              <Button
+                fullWidth
+                variant="text"
+                startIcon={<HistoryIcon />}
                 sx={{ color: config.color, textTransform: "none" }}
                 onClick={() => navigate("/employee/history")}
               >
-                {config.itemsLabel}
+                Order History
               </Button>
             </Stack>
           </Collapse>
@@ -147,9 +173,6 @@ export default function EmployeeLayout({ children }) {
               >
                 {user?.name?.charAt(0) || "E"}
               </AvatarWithMenu>
-              <IconButton>
-                <NotificationsIcon />
-              </IconButton>
             </Box>
           </Toolbar>
         </AppBar>

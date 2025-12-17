@@ -38,7 +38,7 @@ public class InventoryController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<List<StockItemResponse>> getStockByMerchant(@RequestParam UUID merchantId) {
         List<StockItem> stockItems = inventoryService.getStockByMerchant(merchantId);
         List<StockItemResponse> responses = stockItems.stream()
