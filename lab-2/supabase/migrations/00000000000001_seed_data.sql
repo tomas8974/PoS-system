@@ -5,7 +5,7 @@
 
 DO $$
 DECLARE
-    password_hash TEXT := '$2a$10$EqKcp1WFKVQISheBxkD4sOlKpFAMBznvNBKPHH4RmPNzPgHBWKHS2';
+    password_hash TEXT := '$2b$10$zq.IQX2RJsDO3R9p54ls7uFAoZY0XxMYtit3KPv057jdfIpf3aueK';
 
     -- Merchant IDs
     cps_food_id UUID := gen_random_uuid();
@@ -22,6 +22,7 @@ DECLARE
     beauty_manager_id UUID := gen_random_uuid();
     employee_id UUID := gen_random_uuid();
     stylist_id UUID := gen_random_uuid();
+    localtest_id UUID := gen_random_uuid();
 
     -- Restaurant Classic users
     resto_admin_id UUID := gen_random_uuid();
@@ -111,6 +112,13 @@ BEGIN
     INSERT INTO employees (id, merchant_id, service_role, status, created_at, updated_at)
     VALUES (stylist_id, cps_beauty_id, 'BEAUTY_SPA', 'ACTIVE', NOW(), NOW());
 
+    -- Local Test User (for local docker testing only)
+    INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
+    VALUES (localtest_id, 'localtest', 'localtest', 'Local Test User', password_hash, 'EMPLOYEE', 'FOOD_SERVICE', 'ACTIVE', cps_food_id, NOW(), NOW(), 0);
+
+    INSERT INTO employees (id, merchant_id, service_role, status, created_at, updated_at)
+    VALUES (localtest_id, cps_food_id, 'FOOD_SERVICE', 'ACTIVE', NOW(), NOW());
+
     -- ============================================================
     -- RESTAURANT CLASSIC USERS
     -- ============================================================
@@ -190,6 +198,75 @@ BEGIN
         (gen_random_uuid(), 'Gift Card $50', 'GIFT50', 'FIXED_AMOUNT', 50.00, true, false, cps_food_id, NOW(), NOW(), 0),
         (gen_random_uuid(), 'Gift Card $100', 'GIFT100', 'FIXED_AMOUNT', 100.00, true, false, cps_food_id, NOW(), NOW(), 0);
 
+    -- ============================================================
+    -- TAX RATES
+    -- ============================================================
+
+    INSERT INTO tax_rates (id, name, rate_percent, effective_from, merchant_id, created_at, updated_at, version)
+    VALUES
+        (gen_random_uuid(), 'Sales Tax', 8.50, '2024-01-01', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Service Tax', 6.00, '2024-01-01', cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Standard Tax', 7.00, '2024-01-01', resto_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Spa Tax', 5.50, '2024-01-01', spa_id, NOW(), NOW(), 0);
+
+    -- ============================================================
+    -- PRODUCTS (CPS Food)
+    -- ============================================================
+
+    INSERT INTO products (id, name, description, base_price, sku, merchant_id, created_at, updated_at, version)
+    VALUES
+        (gen_random_uuid(), 'Burger', 'Classic beef burger with lettuce and tomato', 10.99, 'BURGER001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Pizza', 'Margherita pizza with fresh basil', 15.99, 'PIZZA001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Fries', 'Crispy golden french fries', 4.99, 'FRIES001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Soda', 'Refreshing cola drink', 2.99, 'SODA001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Salad', 'Fresh garden salad', 8.99, 'SALAD001', cps_food_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Ice Cream', 'Vanilla ice cream sundae', 5.99, 'ICE001', cps_food_id, NOW(), NOW(), 0);
+
+    -- Products for Restaurant Classic
+    INSERT INTO products (id, name, description, base_price, sku, merchant_id, created_at, updated_at, version)
+    VALUES
+        (gen_random_uuid(), 'Steak', 'Prime ribeye steak', 29.99, 'STEAK001', resto_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Pasta', 'Spaghetti carbonara', 16.99, 'PASTA001', resto_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Wine', 'House red wine (glass)', 9.99, 'WINE001', resto_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Dessert', 'Chocolate lava cake', 8.99, 'DESSERT001', resto_id, NOW(), NOW(), 0);
+
+    -- ============================================================
+    -- SERVICES (CPS Beauty)
+    -- ============================================================
+
+    INSERT INTO services (id, name, description, base_price, duration_minutes, is_fee, merchant_id, created_at, updated_at, version)
+    VALUES
+        (gen_random_uuid(), 'Haircut', 'Professional haircut and styling', 25.00, 30, false, cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Hair Coloring', 'Full hair coloring service', 75.00, 90, false, cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Massage', 'Relaxing full body massage', 60.00, 60, false, cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Manicure', 'Classic manicure with polish', 35.00, 45, false, cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Pedicure', 'Spa pedicure treatment', 45.00, 60, false, cps_beauty_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Facial', 'Deep cleansing facial', 55.00, 45, false, cps_beauty_id, NOW(), NOW(), 0);
+
+    -- Services for Spa Classic
+    INSERT INTO services (id, name, description, base_price, duration_minutes, is_fee, merchant_id, created_at, updated_at, version)
+    VALUES
+        (gen_random_uuid(), 'Swedish Massage', 'Traditional Swedish massage', 80.00, 60, false, spa_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Hot Stone', 'Hot stone therapy massage', 95.00, 75, false, spa_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Body Wrap', 'Detoxifying body wrap', 70.00, 60, false, spa_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Aromatherapy', 'Aromatherapy massage session', 85.00, 60, false, spa_id, NOW(), NOW(), 0);
+
+    -- ============================================================
+    -- SAMPLE ORDERS (CPS Food)
+    -- ============================================================
+
+    -- Order 1: Closed and paid
+    INSERT INTO orders (id, status, payment_status, created_by, merchant_id, closed_at, created_at, updated_at, version)
+    VALUES (gen_random_uuid(), 'CLOSED', 'PAID', employee_id, cps_food_id, NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day', NOW(), 0);
+
+    -- Order 2: Open
+    INSERT INTO orders (id, status, payment_status, created_by, merchant_id, created_at, updated_at, version)
+    VALUES (gen_random_uuid(), 'OPEN', 'UNPAID', employee_id, cps_food_id, NOW(), NOW(), 0);
+
+    -- Order 3: Closed and paid (Restaurant Classic)
+    INSERT INTO orders (id, status, payment_status, created_by, merchant_id, closed_at, created_at, updated_at, version)
+    VALUES (gen_random_uuid(), 'CLOSED', 'PAID', resto_emp1_id, resto_id, NOW() - INTERVAL '2 hours', NOW() - INTERVAL '3 hours', NOW(), 0);
+
 END $$;
 
 -- ============================================================
@@ -202,8 +279,8 @@ END $$;
 --   - Restaurant Classic (PRO)
 --   - Spa Classic (PRO)
 --
--- Users (all passwords: password):
---   root           - Super Admin (username='root')
+-- Users (all passwords: 123):
+--   root           - Super Admin (username='root') - sees ALL merchants
 --   food_admin     - ADMIN, CPS Food
 --   beauty_admin   - ADMIN, CPS Beauty
 --   both_admin     - ADMIN, CPS Food + CPS Beauty
@@ -211,6 +288,7 @@ END $$;
 --   beauty_manager - MANAGER, CPS Beauty
 --   employee       - EMPLOYEE, CPS Food
 --   stylist        - EMPLOYEE, CPS Beauty
+--   localtest      - EMPLOYEE, CPS Food (local testing only)
 --   resto_admin1   - ADMIN, Restaurant Classic
 --   resto_manager1 - MANAGER, Restaurant Classic
 --   resto_manager2 - MANAGER, Restaurant Classic
@@ -221,3 +299,13 @@ END $$;
 --   spa_emp1-3     - EMPLOYEE, Spa Classic
 --
 -- Gift Cards: GIFT10, GIFT25, GIFT50, GIFT100
+--
+-- Tax Rates: Sales Tax (8.5%), Service Tax (6%), Standard Tax (7%), Spa Tax (5.5%)
+--
+-- Products (CPS Food): Burger, Pizza, Fries, Soda, Salad, Ice Cream
+-- Products (Resto): Steak, Pasta, Wine, Dessert
+--
+-- Services (CPS Beauty): Haircut, Hair Coloring, Massage, Manicure, Pedicure, Facial
+-- Services (Spa): Swedish Massage, Hot Stone, Body Wrap, Aromatherapy
+--
+-- Sample Orders: 3 orders (2 CPS Food, 1 Restaurant Classic)

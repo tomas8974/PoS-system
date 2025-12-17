@@ -22,21 +22,22 @@ services:
       retries: 5
 
   # ===========================================
-  # BACKEND (works for both Supabase and Local)
+  # BACKEND FOR SUPABASE (production)
   # ===========================================
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     container_name: cps-backend
+    profiles: ["supabase"]
     ports:
       - "8080:8080"
     environment:
-      - DB_HOST=${DB_HOST:-db}
+      - DB_HOST=${DB_HOST}
       - DB_PORT=${DB_PORT:-5432}
-      - DB_DATABASE=${DB_DATABASE:-pos_system}
-      - DB_USER=${DB_USER:-postgres}
-      - DB_PASSWORD=${DB_PASSWORD:-postgres}
+      - DB_DATABASE=${DB_DATABASE}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
       - DB_SSL_MODE=${DB_SSL_MODE:-disable}
       - STRIPE_API_KEY=${STRIPE_API_KEY:-sk_test_placeholder}
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-whsec_placeholder}
@@ -57,7 +58,50 @@ services:
       start_period: 40s
 
   # ===========================================
-  # FRONTEND
+  # BACKEND FOR LOCAL (uses _LOCAL env vars)
+  # ===========================================
+  backend-local:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cps-backend
+    profiles: ["local"]
+    ports:
+      - "8080:8080"
+    environment:
+      - DB_HOST=${DB_HOST_LOCAL:-db}
+      - DB_PORT=${DB_PORT:-5432}
+      - DB_DATABASE=${DB_DATABASE_LOCAL:-pos_system}
+      - DB_USER=${DB_USER_LOCAL:-postgres}
+      - DB_PASSWORD=${DB_PASSWORD_LOCAL:-postgres}
+      - DB_SSL_MODE=disable
+      - STRIPE_API_KEY=${STRIPE_API_KEY:-sk_test_placeholder}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-whsec_placeholder}
+      - JWT_SECRET=${JWT_SECRET:-your-256-bit-secret-key-here}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID:-placeholder}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN:-placeholder}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER:-+15551234567}
+      - PERSONAL_PHONE_NUMBER=${PERSONAL_PHONE_NUMBER:-}
+      - LOGGING_LEVEL_ROOT=INFO
+      - LOGGING_LEVEL_COM_SALES_POS_SYSTEM=DEBUG
+      - LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB=INFO
+      - LOGGING_LEVEL_ORG_HIBERNATE=WARN
+    networks:
+      default:
+        aliases:
+          - backend
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health || exit 0"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+  # ===========================================
+  # FRONTEND FOR SUPABASE (production)
   # ===========================================
   frontend:
     build:
@@ -66,6 +110,7 @@ services:
       args:
         - VITE_STRIPE_PUBLIC_KEY=${VITE_STRIPE_PUBLIC_KEY:-pk_test_placeholder}
     container_name: cps-frontend
+    profiles: ["supabase"]
     ports:
       - "3000:3000"
     environment:
@@ -73,6 +118,26 @@ services:
       - VITE_API_URL=${VITE_API_URL:-http://localhost:8080/api}
     depends_on:
       - backend
+
+  # ===========================================
+  # FRONTEND FOR LOCAL
+  # ===========================================
+  frontend-local:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_STRIPE_PUBLIC_KEY=${VITE_STRIPE_PUBLIC_KEY:-pk_test_placeholder}
+    container_name: cps-frontend
+    profiles: ["local"]
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_STRIPE_PUBLIC_KEY=${VITE_STRIPE_PUBLIC_KEY:-pk_test_placeholder}
+      - VITE_API_URL=${VITE_API_URL:-http://localhost:8080/api}
+    depends_on:
+      backend-local:
+        condition: service_started
 
 volumes:
   postgres_data:
