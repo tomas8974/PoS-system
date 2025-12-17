@@ -5,6 +5,8 @@ import com.sales.pos_system.common.enums.OrderStatus;
 import com.sales.pos_system.common.enums.PaymentStatus;
 import com.sales.pos_system.merchant.entity.Merchant;
 import com.sales.pos_system.payment.entity.OrderPayment;
+import com.sales.pos_system.pricing.entity.Discount;
+import com.sales.pos_system.pricing.entity.TaxRate;
 import com.sales.pos_system.user.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
@@ -50,6 +52,14 @@ public class Order extends BaseEntity {
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     @Builder.Default
     private List<OrderPayment> payments = new ArrayList<>();
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "discount_id")
+    private Discount discount;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tax_rate_id")
+    private TaxRate taxRate;
 
     public void addLine(OrderLine line) {
         lines.add(line);

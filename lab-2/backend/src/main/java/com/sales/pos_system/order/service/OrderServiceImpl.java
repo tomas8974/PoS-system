@@ -271,6 +271,10 @@ public class OrderServiceImpl implements OrderService {
                 ? pricingService.getDiscountById(request.getDiscountId())
                 : null;
 
+        // Persist order-level discount and tax rate
+        order.setDiscount(orderDiscount);
+        order.setTaxRate(orderTaxRate);
+
         // Update line quantities, tax rates, and discounts if provided
         if (request.getItems() != null) {
             for (OrderUpdateRequest.OrderLineUpdateRequest itemUpdate : request.getItems()) {

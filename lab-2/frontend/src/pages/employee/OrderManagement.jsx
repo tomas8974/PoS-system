@@ -136,6 +136,8 @@ export default function OrderManagement() {
           price: (line.lineTotalCents || line.unitPriceCents || line.price * 100 || 0) / 100,
           unitPrice: (line.unitPriceCents || line.price * 100 || 0) / 100,
           note: line.note || "",
+          taxRateId: line.taxRateId || null,
+          discountId: line.discountId || null,
         })) || rawOrder.items || [],
         status: rawOrder.status,
         paymentStatus: rawOrder.paymentStatus,
@@ -275,6 +277,8 @@ export default function OrderManagement() {
           id: item.id,
           quantity: item.qty,
           note: item.note,
+          taxRateId: item.taxRateId || null,
+          discountId: item.discountId || null,
         })),
       };
 
@@ -340,6 +344,8 @@ export default function OrderManagement() {
           price: (line.lineTotalCents || line.unitPriceCents || line.price * 100 || 0) / 100,
           unitPrice: (line.unitPriceCents || line.price * 100 || 0) / 100,
           note: line.note || "",
+          taxRateId: line.taxRateId || null,
+          discountId: line.discountId || null,
         })) || rawOrder.items || [],
         status: rawOrder.status,
         paymentStatus: rawOrder.paymentStatus,
@@ -453,6 +459,16 @@ export default function OrderManagement() {
                   {item.note && (
                     <Typography variant="body2" color="text.secondary" sx={{ ml: editMode ? 12 : 2 }}>
                       - Note: {item.note}
+                    </Typography>
+                  )}
+                  {item.taxRateId && (
+                    <Typography variant="body2" color="text.secondary" sx={{ ml: editMode ? 12 : 2 }}>
+                      - Tax: {availableTaxRates.find(t => t.id === item.taxRateId)?.name || "Custom"} ({availableTaxRates.find(t => t.id === item.taxRateId)?.ratePercent || "?"}%)
+                    </Typography>
+                  )}
+                  {item.discountId && (
+                    <Typography variant="body2" sx={{ ml: editMode ? 12 : 2, color: "success.main" }}>
+                      - Discount: {availableDiscounts.find(d => d.id === item.discountId)?.name || "Applied"}
                     </Typography>
                   )}
                 </Box>
@@ -797,6 +813,42 @@ export default function OrderManagement() {
                 multiline
                 rows={2}
               />
+              <FormControl size="small" fullWidth>
+                <InputLabel>Tax Rate</InputLabel>
+                <Select
+                  value={editItemDialog.item.taxRateId || ""}
+                  label="Tax Rate"
+                  onChange={(e) => setEditItemDialog({
+                    ...editItemDialog,
+                    item: { ...editItemDialog.item, taxRateId: e.target.value || null }
+                  })}
+                >
+                  <MenuItem value="">None (use order default)</MenuItem>
+                  {availableTaxRates.map((tr) => (
+                    <MenuItem key={tr.id} value={tr.id}>
+                      {tr.name} ({tr.ratePercent}%)
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <FormControl size="small" fullWidth>
+                <InputLabel>Discount</InputLabel>
+                <Select
+                  value={editItemDialog.item.discountId || ""}
+                  label="Discount"
+                  onChange={(e) => setEditItemDialog({
+                    ...editItemDialog,
+                    item: { ...editItemDialog.item, discountId: e.target.value || null }
+                  })}
+                >
+                  <MenuItem value="">None</MenuItem>
+                  {availableDiscounts.map((d) => (
+                    <MenuItem key={d.id} value={d.id}>
+                      {d.name} ({d.discountType === "PERCENTAGE" ? `${d.value}%` : `€${d.value}`})
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
             </Stack>
           )}
         </DialogContent>
