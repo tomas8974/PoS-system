@@ -21,4 +21,5 @@ public class OrderLineResponse {
     private Integer quantity;
     private Integer unitPriceCents;
     private Integer lineTotalCents;
+    private Boolean isFee; // true if this is a service with isFee=true
 }

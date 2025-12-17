@@ -36,4 +36,8 @@ public interface OrderService {
     void recordPayment(UUID orderId, UUID paymentId, int amountCents);
 
     PaymentIntentResponse initiatePayment(UUID orderId, InitiatePaymentRequest request);
+
+    Order applyTip(UUID orderId, Integer tipCents);
+
+    Order applyDiscount(UUID orderId, UUID discountId);
 }

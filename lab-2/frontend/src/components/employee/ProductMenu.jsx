@@ -93,7 +93,7 @@ function ProductRow({ product, stockData, onAddItem, cartItems, isVariant = fals
         color="primary"
         sx={{ minWidth: 65, textAlign: "right", mr: 1 }}
       >
-        ${product.basePrice?.toFixed(2) || "0.00"}
+        EUR {product.basePrice?.toFixed(2) || "0.00"}
       </Typography>
 
       {/* Stock chip */}

@@ -4,6 +4,7 @@ import com.sales.pos_system.audit.service.AuditService;
 import com.sales.pos_system.common.enums.PaymentMethod;
 import com.sales.pos_system.common.enums.PaymentStatus;
 import com.sales.pos_system.common.enums.PaymentTransactionStatus;
+import com.sales.pos_system.common.exception.BusinessException;
 import com.sales.pos_system.common.exception.PaymentProcessingException;
 import com.sales.pos_system.common.exception.PaymentWebhookException;
 import com.sales.pos_system.common.exception.ResourceNotFoundException;
@@ -12,6 +13,8 @@ import com.sales.pos_system.order.repository.OrderRepository;
 import com.sales.pos_system.payment.dto.*;
 import com.sales.pos_system.payment.entity.OrderPayment;
 import com.sales.pos_system.payment.repository.OrderPaymentRepository;
+import com.sales.pos_system.pricing.entity.Discount;
+import com.sales.pos_system.pricing.service.PricingService;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.model.Event;
 import com.stripe.model.PaymentIntent;
@@ -42,6 +45,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final OrderPaymentRepository paymentRepository;
     private final OrderRepository orderRepository;
     private final AuditService auditService;
+    private final PricingService pricingService;
 
     @Value("${stripe.webhook.secret}")
     private String stripeWebhookSecret;
@@ -160,6 +164,84 @@ public class PaymentServiceImpl implements PaymentService {
                 savedPayment.getId(), orderId, request.getAmountCents());
 
         // Audit log: cash payment captured
+        auditService.logAction(
+                order.getCreatedBy().getId(),
+                "payment.captured",
+                "OrderPayment",
+                savedPayment.getId(),
+                null,
+                buildPaymentAuditData(savedPayment)
+        );
+
+        return mapToPaymentResponse(savedPayment);
+    }
+
+    /**
+     * Records a gift card payment for an order.
+     * Gift cards are stored as non-reusable FIXED_AMOUNT discounts.
+     * This method validates the gift card, deducts balance, and records payment.
+     *
+     * @param orderId the order ID
+     * @param request contains the gift card code and amount in cents
+     * @param merchantId the merchant ID for validation
+     * @return PaymentResponse with payment details
+     */
+    @Override
+    public PaymentResponse recordGiftCardPayment(UUID orderId, GiftCardPaymentRequest request, UUID merchantId) {
+        log.info("Recording gift card payment for order: {}, code: {}, amount: {} cents",
+                orderId, request.getGiftCardCode(), request.getAmountCents());
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> {
+                    log.error("Order not found for gift card payment: {}", orderId);
+                    return new ResourceNotFoundException("Order", orderId);
+                });
+
+        // Find and validate the gift card (discount with reusable=false)
+        Discount giftCard = pricingService.getGiftCardByCode(request.getGiftCardCode(), merchantId);
+        if (giftCard == null) {
+            throw new BusinessException("Gift card not found or invalid");
+        }
+
+        if (!giftCard.isValid()) {
+            throw new BusinessException("Gift card is expired or inactive");
+        }
+
+        // Check balance (value is in currency units, convert to cents)
+        int balanceCents = giftCard.getValue()
+                .multiply(java.math.BigDecimal.valueOf(100))
+                .intValue();
+        int paymentAmount = Math.min(request.getAmountCents(), balanceCents);
+
+        if (paymentAmount <= 0) {
+            throw new BusinessException("Gift card has insufficient balance");
+        }
+
+        // Deduct from gift card
+        java.math.BigDecimal deductAmount = java.math.BigDecimal.valueOf(paymentAmount)
+                .divide(java.math.BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
+        pricingService.deductFromDiscount(giftCard.getId(), deductAmount);
+        log.info("Deducted {} EUR from gift card {}", deductAmount, giftCard.getCode());
+
+        // Record the payment
+        OrderPayment payment = OrderPayment.builder()
+                .order(order)
+                .paymentMethod(PaymentMethod.GIFT_CARD)
+                .amountCents(paymentAmount)
+                .gatewayRefId("GIFTCARD_" + giftCard.getCode())
+                .status(PaymentTransactionStatus.CAPTURED)
+                .build();
+
+        OrderPayment savedPayment = paymentRepository.save(payment);
+        order.getPayments().add(savedPayment);
+
+        updateOrderPaymentStatus(order);
+        orderRepository.save(order);
+
+        log.info("Gift card payment recorded - paymentId: {}, order: {}, amount: {} cents",
+                savedPayment.getId(), orderId, paymentAmount);
+
+        // Audit log
         auditService.logAction(
                 order.getCreatedBy().getId(),
                 "payment.captured",

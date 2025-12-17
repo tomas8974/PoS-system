@@ -85,7 +85,7 @@ function ServiceRow({ service, selectedService, onSelectService, isVariant = fal
         color="primary"
         sx={{ minWidth: 65, textAlign: "right", mr: 1 }}
       >
-        ${service.basePrice?.toFixed(2) || "0.00"}
+        EUR {service.basePrice?.toFixed(2) || "0.00"}
       </Typography>
 
       {/* Duration chip */}

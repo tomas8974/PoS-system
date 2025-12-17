@@ -43,8 +43,11 @@ public class RefundServiceImpl implements RefundService {
         Order order = orderRepository.findById(request.getOrderId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order", request.getOrderId()));
 
-        // 2. Validate order is CLOSED (can only refund closed orders)
+        // 2. Validate order is CLOSED (can only refund closed orders, not cancelled or already refunded)
         if (order.getStatus() != OrderStatus.CLOSED) {
+            if (order.getStatus() == OrderStatus.REFUNDED) {
+                throw new IllegalStateException("Order has already been fully refunded");
+            }
             throw new IllegalStateException("Can only refund closed orders. Current status: " + order.getStatus());
         }
 
@@ -94,7 +97,15 @@ public class RefundServiceImpl implements RefundService {
 
         Refund saved = refundRepository.save(refund);
 
-        // 8. Audit log
+        // 8. Check if fully refunded and update order status
+        Integer newTotalRefunded = totalRefunded + request.getAmountCents();
+        if (newTotalRefunded >= totalPaid) {
+            order.setStatus(OrderStatus.REFUNDED);
+            orderRepository.save(order);
+            log.info("Order {} fully refunded, status changed to REFUNDED", order.getId());
+        }
+
+        // 9. Audit log
         auditService.logAction(
                 processedBy.getId(),
                 "refund.created",

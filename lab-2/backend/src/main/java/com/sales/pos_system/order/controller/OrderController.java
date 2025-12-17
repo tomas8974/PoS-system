@@ -145,6 +145,28 @@ public class OrderController {
         return ResponseEntity.ok(response);
     }
 
+    @PatchMapping("/{id}/tip")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<OrderResponse> applyTip(
+            @PathVariable UUID id,
+            @Valid @RequestBody TipRequest request) {
+        log.info("PATCH /api/orders/{}/tip - Applying tip: {} cents", id, request.getTipCents());
+        OrderResponse response = orderMapper.toResponse(orderService.applyTip(id, request.getTipCents()));
+        log.info("Tip applied to order: {}", id);
+        return ResponseEntity.ok(response);
+    }
+
+    @PatchMapping("/{id}/discount")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<OrderResponse> applyDiscount(
+            @PathVariable UUID id,
+            @Valid @RequestBody DiscountRequest request) {
+        log.info("PATCH /api/orders/{}/discount - Applying discount: {}", id, request.getDiscountId());
+        OrderResponse response = orderMapper.toResponse(orderService.applyDiscount(id, request.getDiscountId()));
+        log.info("Discount applied to order: {}", id);
+        return ResponseEntity.ok(response);
+    }
+
     @PostMapping("/{orderId}/payment")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<PaymentIntentResponse> initiatePayment(

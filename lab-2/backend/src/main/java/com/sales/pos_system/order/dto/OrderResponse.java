@@ -24,4 +24,10 @@ public class OrderResponse {
     private LocalDateTime closedAt;
     private UUID discountId;
     private UUID taxRateId;
+
+    // Order-level totals (persisted when order closes)
+    private Integer tipCents;
+    private Integer subtotalCents;
+    private Integer taxCents;
+    private Integer discountCents;
 }

@@ -116,12 +116,12 @@ export default function PaymentFlow() {
   };
 
   const handleGiftCardPayment = async () => {
-    if (!order?.id || !giftCardCode) return;
+    if (!order?.id || !giftCardCode || !user?.merchantId) return;
 
     setProcessing(true);
     setError(null);
     try {
-      await giftCardApi.payWithGiftCard(order.id, giftCardCode, totalCents);
+      await giftCardApi.payWithGiftCard(order.id, giftCardCode, totalCents, user.merchantId);
       handlePaymentSuccess();
     } catch (err) {
       handlePaymentError(err);
@@ -195,6 +195,7 @@ export default function PaymentFlow() {
               const lineTotal = item.lineTotalCents
                 ? item.lineTotalCents / 100
                 : unitPrice * qty;
+              const isFee = item.isFee || false;
 
               return (
                 <Box
@@ -203,12 +204,15 @@ export default function PaymentFlow() {
                     display: "flex",
                     justifyContent: "space-between",
                     py: 0.5,
+                    fontStyle: isFee ? "italic" : "normal",
                   }}
                 >
-                  <Typography>
-                    {qty}x {name}
+                  <Typography sx={{ fontStyle: isFee ? "italic" : "normal" }}>
+                    {qty}x {name}{isFee ? " (Fee)" : ""}
                   </Typography>
-                  <Typography>EUR {lineTotal.toFixed(2)}</Typography>
+                  <Typography sx={{ fontStyle: isFee ? "italic" : "normal" }}>
+                    EUR {lineTotal.toFixed(2)}
+                  </Typography>
                 </Box>
               );
             })}

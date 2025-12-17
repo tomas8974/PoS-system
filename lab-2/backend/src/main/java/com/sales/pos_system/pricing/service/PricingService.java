@@ -46,6 +46,8 @@ public interface PricingService {
 
     BigDecimal getGiftCardBalance(String code, UUID merchantId);
 
+    Discount getGiftCardByCode(String code, UUID merchantId);
+
     Discount deductFromDiscount(UUID discountId, BigDecimal amount);
 
     void deactivateDiscount(UUID discountId);

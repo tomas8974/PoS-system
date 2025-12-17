@@ -74,4 +74,17 @@ public class PaymentController {
         log.info("Cash payment recorded for order: {}, paymentId: {}", orderId, response.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
+
+    @PostMapping("/gift-card/{orderId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<PaymentResponse> recordGiftCardPayment(
+            @PathVariable UUID orderId,
+            @RequestParam UUID merchantId,
+            @Valid @RequestBody GiftCardPaymentRequest request) {
+        log.info("POST /api/payments/gift-card/{} - Recording gift card payment, code: {}, amount: {} cents",
+                orderId, request.getGiftCardCode(), request.getAmountCents());
+        PaymentResponse response = paymentService.recordGiftCardPayment(orderId, request, merchantId);
+        log.info("Gift card payment recorded for order: {}, paymentId: {}", orderId, response.getId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
 }

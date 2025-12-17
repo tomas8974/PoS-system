@@ -249,7 +249,7 @@ export default function NewOrder() {
                         {item.product.name}
                       </Typography>
                       <Typography variant="body2" color="text.secondary">
-                        ${item.product.basePrice?.toFixed(2)} each
+                        EUR {item.product.basePrice?.toFixed(2)} each
                       </Typography>
                     </Box>
 
@@ -290,7 +290,7 @@ export default function NewOrder() {
 
                     {/* Line total */}
                     <Typography fontWeight="bold" sx={{ ml: 1, minWidth: 60, textAlign: "right" }}>
-                      ${(item.product.basePrice * item.quantity).toFixed(2)}
+                      EUR {(item.product.basePrice * item.quantity).toFixed(2)}
                     </Typography>
                   </Box>
                 ))}
@@ -308,7 +308,7 @@ export default function NewOrder() {
                     Subtotal
                   </Typography>
                   <Typography variant="h6" fontWeight="bold">
-                    ${totals.subtotal.toFixed(2)}
+                    EUR {totals.subtotal.toFixed(2)}
                   </Typography>
                 </Box>
 

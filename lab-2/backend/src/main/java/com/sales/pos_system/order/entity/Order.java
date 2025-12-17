@@ -66,6 +66,23 @@ public class Order extends BaseEntity {
     @JoinColumn(name = "tax_rate_id")
     private TaxRate taxRate;
 
+    @Column(name = "tip_cents")
+    @Builder.Default
+    private Integer tipCents = 0;
+
+    @Column(name = "subtotal_cents")
+    private Integer subtotalCents;
+
+    @Column(name = "tax_cents")
+    private Integer taxCents;
+
+    @Column(name = "discount_cents")
+    @Builder.Default
+    private Integer discountCents = 0;
+
+    @Column(name = "total_cents")
+    private Integer totalCents;
+
     public void addLine(OrderLine line) {
         lines.add(line);
         line.setOrder(this);
