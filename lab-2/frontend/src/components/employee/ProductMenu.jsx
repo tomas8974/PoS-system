@@ -1,19 +1,19 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Box,
   Typography,
-  Accordion,
-  AccordionSummary,
-  AccordionDetails,
   Button,
   Chip,
   Stack,
+  IconButton,
+  Collapse,
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import AddIcon from "@mui/icons-material/Add";
 
 /**
- * Groups products by their parent category.
+ * Groups products by their parent.
  * Returns array of { parent, children } objects.
  */
 function groupProductsByParent(products) {
@@ -38,12 +38,100 @@ function getStockColor(quantity) {
 }
 
 /**
- * ProductMenu - Accordion-style product menu with stock display
+ * Single product row (used for both parents and variants)
+ */
+function ProductRow({ product, stockData, onAddItem, cartItems, isVariant = false }) {
+  const getCartQuantity = (productId) => {
+    const item = cartItems.find((item) => item.product.id === productId);
+    return item ? item.quantity : 0;
+  };
+
+  const getAvailableStock = (productId) => {
+    const stock = stockData[productId];
+    if (!stock) return 0;
+    return (stock.quantityOnHand || 0) - (stock.reservedQuantity || 0);
+  };
+
+  const canAddProduct = (productId) => {
+    const stock = stockData[productId];
+    if (!stock) return false;
+    const inCart = getCartQuantity(productId);
+    const available = getAvailableStock(productId);
+    return available - inCart > 0;
+  };
+
+  const availableStock = getAvailableStock(product.id);
+  const isOutOfStock = availableStock <= 0;
+  const canAdd = canAddProduct(product.id);
+
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        py: 1.5,
+        px: 2,
+        pl: isVariant ? 5 : 2,
+        opacity: isOutOfStock ? 0.6 : 1,
+        bgcolor: isVariant ? "grey.50" : "transparent",
+        borderBottom: "1px solid",
+        borderColor: "divider",
+      }}
+    >
+      {/* Product info */}
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography fontWeight={isVariant ? "normal" : "bold"} noWrap>
+          {isVariant && "└─ "}{product.name}
+        </Typography>
+      </Box>
+
+      {/* Price */}
+      <Typography
+        variant="body2"
+        fontWeight="bold"
+        color="primary"
+        sx={{ minWidth: 65, textAlign: "right", mr: 1 }}
+      >
+        ${product.basePrice?.toFixed(2) || "0.00"}
+      </Typography>
+
+      {/* Stock chip */}
+      <Box sx={{ minWidth: 90, mr: 1 }}>
+        {isOutOfStock ? (
+          <Chip label="Out of Stock" size="small" color="error" />
+        ) : (
+          <Chip
+            label={`Stock: ${availableStock}`}
+            size="small"
+            color={getStockColor(availableStock)}
+            variant="outlined"
+          />
+        )}
+      </Box>
+
+      {/* Add button */}
+      <Button
+        variant={isVariant ? "outlined" : "contained"}
+        size="small"
+        startIcon={<AddIcon />}
+        disabled={!canAdd}
+        onClick={(e) => {
+          e.stopPropagation();
+          onAddItem(product);
+        }}
+        sx={{ minWidth: 80 }}
+      >
+        Add
+      </Button>
+    </Box>
+  );
+}
+
+/**
+ * ProductMenu - Product list with expandable variants
  *
- * @param {Object[]} products - All products from API (includes hierarchy info)
- * @param {Object} stockData - Stock levels keyed by productId
- * @param {Function} onAddItem - Callback when item added to cart
- * @param {Object[]} cartItems - Current cart for quantity validation
+ * Parents are orderable (default option), can expand to see variants.
  */
 export default function ProductMenu({
   products = [],
@@ -51,130 +139,86 @@ export default function ProductMenu({
   onAddItem,
   cartItems = [],
 }) {
-  // Group products by parent category
+  // Track which items are expanded
+  const [expanded, setExpanded] = useState({});
+
+  // Group products by parent
   const groupedProducts = useMemo(
     () => groupProductsByParent(products),
     [products]
   );
 
-  // Get current quantity in cart for a product
-  const getCartQuantity = (productId) => {
-    const item = cartItems.find((item) => item.product.id === productId);
-    return item ? item.quantity : 0;
+  const toggleExpand = (parentId) => {
+    setExpanded((prev) => ({
+      ...prev,
+      [parentId]: !prev[parentId],
+    }));
   };
 
-  // Check if product can be added (has available stock)
-  const canAddProduct = (productId) => {
-    const stock = stockData[productId];
-    if (!stock) return false;
-    const inCart = getCartQuantity(productId);
-    const available = (stock.quantityOnHand || 0) - (stock.reservedQuantity || 0);
-    return available - inCart > 0;
-  };
-
-  // Get available stock for a product
-  const getAvailableStock = (productId) => {
-    const stock = stockData[productId];
-    if (!stock) return 0;
-    return (stock.quantityOnHand || 0) - (stock.reservedQuantity || 0);
-  };
+  if (groupedProducts.length === 0) {
+    return (
+      <Typography color="text.secondary" sx={{ p: 2 }}>
+        No products available
+      </Typography>
+    );
+  }
 
   return (
     <Box>
-      {groupedProducts.length === 0 ? (
-        <Typography color="text.secondary" sx={{ p: 2 }}>
-          No products available
-        </Typography>
-      ) : (
-        groupedProducts.map(({ parent, children }) => (
-          <Accordion key={parent.id} defaultExpanded={false}>
-            <AccordionSummary
-              expandIcon={<ExpandMoreIcon />}
-              sx={{ bgcolor: "grey.50" }}
+      {groupedProducts.map(({ parent, children }) => {
+        const hasVariants = children.length > 0;
+        const isExpanded = expanded[parent.id] || false;
+
+        return (
+          <Box key={parent.id} sx={{ borderBottom: "2px solid", borderColor: "divider" }}>
+            {/* Parent row */}
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                cursor: hasVariants ? "pointer" : "default",
+              }}
+              onClick={() => hasVariants && toggleExpand(parent.id)}
             >
-              <Typography fontWeight="bold">{parent.name}</Typography>
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ ml: 2 }}
-              >
-                ({children.length} items)
-              </Typography>
-            </AccordionSummary>
-            <AccordionDetails sx={{ p: 0 }}>
-              {children.length === 0 ? (
-                <Typography color="text.secondary" sx={{ p: 2 }}>
-                  No items in this category
-                </Typography>
+              {/* Expand icon */}
+              {hasVariants ? (
+                <IconButton size="small" sx={{ ml: 1 }}>
+                  {isExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                </IconButton>
               ) : (
-                children.map((product) => {
-                  const availableStock = getAvailableStock(product.id);
-                  const isOutOfStock = availableStock <= 0;
-                  const canAdd = canAddProduct(product.id);
-
-                  return (
-                    <Box
-                      key={product.id}
-                      sx={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        p: 2,
-                        borderBottom: "1px solid",
-                        borderColor: "divider",
-                        opacity: isOutOfStock ? 0.6 : 1,
-                        "&:last-child": { borderBottom: "none" },
-                      }}
-                    >
-                      {/* Product info */}
-                      <Box sx={{ flex: 1 }}>
-                        <Typography fontWeight="medium">
-                          {product.name}
-                        </Typography>
-                        <Stack direction="row" spacing={1} alignItems="center" mt={0.5}>
-                          <Typography
-                            variant="body2"
-                            fontWeight="bold"
-                            color="primary"
-                          >
-                            ${product.basePrice?.toFixed(2) || "0.00"}
-                          </Typography>
-                          {isOutOfStock ? (
-                            <Chip
-                              label="Out of Stock"
-                              size="small"
-                              color="error"
-                            />
-                          ) : (
-                            <Chip
-                              label={`Stock: ${availableStock}`}
-                              size="small"
-                              color={getStockColor(availableStock)}
-                              variant="outlined"
-                            />
-                          )}
-                        </Stack>
-                      </Box>
-
-                      {/* Add button */}
-                      <Button
-                        variant="contained"
-                        size="small"
-                        startIcon={<AddIcon />}
-                        disabled={!canAdd}
-                        onClick={() => onAddItem(product)}
-                        sx={{ minWidth: 80 }}
-                      >
-                        Add
-                      </Button>
-                    </Box>
-                  );
-                })
+                <Box sx={{ width: 40 }} /> // Spacer when no variants
               )}
-            </AccordionDetails>
-          </Accordion>
-        ))
-      )}
+
+              {/* Parent product row */}
+              <Box sx={{ flex: 1 }}>
+                <ProductRow
+                  product={parent}
+                  stockData={stockData}
+                  onAddItem={onAddItem}
+                  cartItems={cartItems}
+                  isVariant={false}
+                />
+              </Box>
+            </Box>
+
+            {/* Variants (collapsible) */}
+            {hasVariants && (
+              <Collapse in={isExpanded}>
+                {children.map((variant) => (
+                  <ProductRow
+                    key={variant.id}
+                    product={variant}
+                    stockData={stockData}
+                    onAddItem={onAddItem}
+                    cartItems={cartItems}
+                    isVariant={true}
+                  />
+                ))}
+              </Collapse>
+            )}
+          </Box>
+        );
+      })}
     </Box>
   );
 }
