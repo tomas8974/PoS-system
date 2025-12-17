@@ -8,11 +8,13 @@ import {
   Card,
   CircularProgress,
   Alert,
+  Chip,
 } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
 import { useAuth } from "../../context/AuthContext";
 import { fetchOrders } from "../../api/orderApi";
+import { getRefundsByOrder } from "../../api/refundApi";
 
 export default function OrderHistory() {
   const { user } = useAuth();
@@ -50,9 +52,30 @@ export default function OrderHistory() {
               total: totalCents / 100,
               category: order.lines?.[0]?.service?.name || order.lines?.[0]?.product?.name || "General",
               rawOrder: order,
+              refundedAmount: 0, // Will be updated
+              hasRefunds: false,
             };
           });
-        setOrders(closedOrders);
+
+        // Fetch refunds for each order
+        const ordersWithRefunds = await Promise.all(
+          closedOrders.map(async (order) => {
+            try {
+              const refunds = await getRefundsByOrder(order.id);
+              const totalRefunded = refunds.reduce((sum, r) => sum + r.amountCents, 0);
+              return {
+                ...order,
+                refundedAmount: totalRefunded / 100,
+                hasRefunds: refunds.length > 0,
+              };
+            } catch (err) {
+              // If fetching refunds fails, just return the order without refund info
+              return order;
+            }
+          })
+        );
+
+        setOrders(ordersWithRefunds);
       } catch (err) {
         console.error("Failed to fetch orders:", err);
         setError(err.response?.data?.message || err.message || "Failed to load order history");
@@ -171,15 +194,30 @@ export default function OrderHistory() {
 
                 {/* Order details */}
                 <Box sx={{ flexGrow: 1 }}>
-                  <Typography variant="h6" sx={{ fontWeight: "bold" }}>
-                    Order #{order.id?.substring(0, 8)}... | {order.date}
-                  </Typography>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
+                    <Typography variant="h6" sx={{ fontWeight: "bold" }}>
+                      Order #{order.id?.substring(0, 8)}... | {order.date}
+                    </Typography>
+                    {order.hasRefunds && (
+                      <Chip
+                        label="Refunded"
+                        size="small"
+                        color="error"
+                        variant="outlined"
+                      />
+                    )}
+                  </Box>
 
                   <Typography variant="body2" sx={{ color: "gray" }}>
                     <strong>Customer:</strong> {order.customer}
                   </Typography>
                   <Typography variant="body2" sx={{ color: "gray" }}>
-                    <strong>Total:</strong> ${order.total.toFixed(2)}
+                    <strong>Total:</strong> €{order.total.toFixed(2)}
+                    {order.hasRefunds && (
+                      <span style={{ color: "#d32f2f", marginLeft: 8 }}>
+                        (Refunded: €{order.refundedAmount.toFixed(2)})
+                      </span>
+                    )}
                   </Typography>
 
                   <Box sx={{ mt: 1 }}>

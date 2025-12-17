@@ -27,14 +27,15 @@ import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
 import { useAuth } from "../../context/AuthContext";
-import { 
-  updateOrder, 
-  removeOrderLine, 
-  applyTip, 
+import {
+  updateOrder,
+  removeOrderLine,
+  applyTip,
   applyDiscount,
-  fetchOrderById 
+  fetchOrderById
 } from "../../api/orderApi";
 import { fetchDiscounts, fetchTaxRates } from "../../api/pricingApi";
+import { createRefund, getRefundsByOrder } from "../../api/refundApi";
 
 export default function OrderManagement() {
   const navigate = useNavigate();
@@ -52,6 +53,13 @@ export default function OrderManagement() {
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
   const [editItemDialog, setEditItemDialog] = useState({ open: false, item: null, index: -1 });
   const [saving, setSaving] = useState(false);
+
+  // Refund dialog state
+  const [refundDialogOpen, setRefundDialogOpen] = useState(false);
+  const [refundAmount, setRefundAmount] = useState(0);
+  const [refundReason, setRefundReason] = useState("");
+  const [refundLoading, setRefundLoading] = useState(false);
+  const [orderRefunds, setOrderRefunds] = useState([]);
   
   // Discount from server
   const [availableDiscounts, setAvailableDiscounts] = useState([]);
@@ -121,6 +129,21 @@ export default function OrderManagement() {
     setSelectedTaxRate(taxRateFromServer);
   }, [rawOrder, availableTaxRates]);
 
+
+  // Load existing refunds for the order
+  useEffect(() => {
+    const loadRefunds = async () => {
+      if (rawOrder?.id && rawOrder.status === "CLOSED") {
+        try {
+          const refunds = await getRefundsByOrder(rawOrder.id);
+          setOrderRefunds(refunds);
+        } catch (err) {
+          console.error("Failed to load refunds:", err);
+        }
+      }
+    };
+    loadRefunds();
+  }, [rawOrder?.id, rawOrder?.status]);
 
   // Initialize order data
   useEffect(() => {
@@ -261,6 +284,44 @@ export default function OrderManagement() {
   // Clear discount
   const handleClearDiscount = () => {
     setSelectedDiscount(null);
+  };
+
+  // Open refund dialog
+  const handleOpenRefundDialog = () => {
+    // Calculate total refundable amount
+    const totalRefunded = orderRefunds.reduce((sum, r) => sum + r.amountCents, 0);
+    const maxRefund = Math.round(total * 100) - totalRefunded;
+    setRefundAmount(maxRefund / 100);
+    setRefundReason("");
+    setRefundDialogOpen(true);
+  };
+
+  // Submit refund
+  const handleSubmitRefund = async () => {
+    if (!refundReason.trim()) {
+      setSnackbar({ open: true, message: "Please provide a reason for the refund", severity: "error" });
+      return;
+    }
+
+    setRefundLoading(true);
+    try {
+      const refund = await createRefund(
+        rawOrder.id,
+        Math.round(refundAmount * 100),
+        refundReason
+      );
+      setOrderRefunds([...orderRefunds, refund]);
+      setRefundDialogOpen(false);
+      setSnackbar({ open: true, message: "Refund created successfully!", severity: "success" });
+    } catch (err) {
+      setSnackbar({
+        open: true,
+        message: err.response?.data?.message || "Failed to create refund",
+        severity: "error"
+      });
+    } finally {
+      setRefundLoading(false);
+    }
   };
 
   // Save all changes
@@ -763,12 +824,48 @@ export default function OrderManagement() {
             )}
           </Box>
 
-          {/* Status indicator for closed orders */}
+          {/* Status indicator and refund section for closed orders */}
           {orderData.status === "CLOSED" && (
             <Box sx={{ mt: 4 }}>
-              <Typography color="success.main" sx={{ fontWeight: "bold" }}>
+              <Typography color="success.main" sx={{ fontWeight: "bold", mb: 2 }}>
                 Order Completed
               </Typography>
+
+              {/* Refund history */}
+              {orderRefunds.length > 0 && (
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>
+                    Refunds
+                  </Typography>
+                  {orderRefunds.map((refund) => (
+                    <Box key={refund.id} sx={{ display: "flex", justifyContent: "space-between", mb: 0.5, color: "error.main" }}>
+                      <Typography variant="body2">
+                        Refund: {refund.reason}
+                      </Typography>
+                      <Typography variant="body2">
+                        -€{(refund.amountCents / 100).toFixed(2)}
+                      </Typography>
+                    </Box>
+                  ))}
+                  <Divider sx={{ my: 1 }} />
+                  <Box sx={{ display: "flex", justifyContent: "space-between", fontWeight: "bold" }}>
+                    <Typography>Total Refunded:</Typography>
+                    <Typography color="error.main">
+                      -€{(orderRefunds.reduce((sum, r) => sum + r.amountCents, 0) / 100).toFixed(2)}
+                    </Typography>
+                  </Box>
+                </Box>
+              )}
+
+              {/* Refund button */}
+              <Button
+                variant="outlined"
+                color="error"
+                onClick={handleOpenRefundDialog}
+                sx={{ mt: 1 }}
+              >
+                Issue Refund
+              </Button>
             </Box>
           )}
         </Paper>
@@ -858,6 +955,52 @@ export default function OrderManagement() {
           </Button>
           <Button variant="contained" onClick={handleEditItemSave}>
             Save
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Refund Dialog */}
+      <Dialog
+        open={refundDialogOpen}
+        onClose={() => setRefundDialogOpen(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>Issue Refund</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField
+              label="Refund Amount (€)"
+              type="number"
+              value={refundAmount}
+              onChange={(e) => setRefundAmount(Math.max(0, parseFloat(e.target.value) || 0))}
+              fullWidth
+              inputProps={{ min: 0, step: 0.01 }}
+              helperText={`Maximum refundable: €${((Math.round(total * 100) - orderRefunds.reduce((sum, r) => sum + r.amountCents, 0)) / 100).toFixed(2)}`}
+            />
+            <TextField
+              label="Reason for Refund"
+              value={refundReason}
+              onChange={(e) => setRefundReason(e.target.value)}
+              fullWidth
+              multiline
+              rows={3}
+              required
+              placeholder="Enter the reason for this refund..."
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRefundDialogOpen(false)} disabled={refundLoading}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleSubmitRefund}
+            disabled={refundLoading || refundAmount <= 0}
+          >
+            {refundLoading ? "Processing..." : "Issue Refund"}
           </Button>
         </DialogActions>
       </Dialog>

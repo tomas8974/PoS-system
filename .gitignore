@@ -11,6 +11,8 @@
 supabase/.temp
 .*
 .temp
+old_schema_keep_for_now.sql
+CONCEPT.md
 
 # Maven
 target/

@@ -217,9 +217,9 @@ public class ReservationServiceImpl implements ReservationService {
         Reservation reservation = reservationRepository.findById(reservationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Reservation", reservationId));
 
-        // Only completed reservations can generate orders
-        if (reservation.getStatus() != ReservationStatus.COMPLETED) {
-            throw new IllegalStateException("Can only generate order from completed reservations. Current status: " + reservation.getStatus());
+        // Cannot generate order from cancelled reservations
+        if (reservation.getStatus() == ReservationStatus.CANCELLED) {
+            throw new IllegalStateException("Cannot generate order from cancelled reservation");
         }
 
         // Build order line from reservation service

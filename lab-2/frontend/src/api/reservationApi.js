@@ -52,3 +52,9 @@ export async function cancelReservation(reservationId) {
     await apiClient.delete(`/reservations/${reservationId}`);
     return true;
 }
+
+// Generate order from reservation
+export async function generateOrderFromReservation(reservationId) {
+    const response = await apiClient.post(`/reservations/${reservationId}/generate-order`);
+    return response.data;
+}
