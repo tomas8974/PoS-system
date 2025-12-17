@@ -15,8 +15,10 @@ export async function fetchOrderById(orderId) {
 }
 
 // Create a new order
-export async function createOrder(orderData) {
-    const response = await apiClient.post('/orders', orderData);
+export async function createOrder(merchantId, userId, orderData) {
+    const response = await apiClient.post('/orders', orderData, {
+        params: { merchantId, userId }
+    });
     return response.data;
 }
 

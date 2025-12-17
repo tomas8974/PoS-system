@@ -24,7 +24,7 @@ import { useAuth } from "../../context/AuthContext";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
 import { fetchServices, fetchProducts } from "../../api/catalogApi";
 import { createReservation } from "../../api/reservationApi";
-import { createOrder, addOrderLine } from "../../api/orderApi";
+import { createOrder } from "../../api/orderApi";
 import { fetchUsersByMerchant } from "../../api/userApi";
 import { formatApiError } from "../../utils/errorUtils";
 
@@ -104,10 +104,17 @@ export default function NewBooking() {
     loadItems();
   }, [merchantId, employeeType, isBeautySpa, isFoodService]);
 
-  // Fetch employees - filter by same merchantId and employeeType as current user
+  // Fetch employees - for BEAUTY_SPA only. For FOOD_SERVICE, use logged-in user.
   useEffect(() => {
     if (!merchantId || !employeeType) return;
 
+    // For FOOD_SERVICE orders, the logged-in employee processes the order
+    if (isFoodService) {
+      setSelectedEmployee(user?.id);
+      return;
+    }
+
+    // For BEAUTY_SPA, fetch employees for staff selection
     fetchUsersByMerchant(merchantId)
       .then((users) => {
         // Filter employees:
@@ -162,7 +169,7 @@ export default function NewBooking() {
         setEmployees([currentUserFallback]);
         setSelectedEmployee(user?.id);
       });
-  }, [merchantId, employeeType, user?.id, user?.fullName, user?.email]);
+  }, [merchantId, employeeType, isFoodService, user?.id, user?.fullName, user?.email]);
 
   // Time slots
   const timeSlots = [
@@ -247,26 +254,21 @@ export default function NewBooking() {
         await createReservation(merchantId, reservationData);
       } else if (isFoodService) {
         // Food Service: Create Order with products
+        const userId = user?.id || selectedEmployee;
+
+        // Build items array for the order
+        const orderItems = selectedItems.map(item => ({
+          productId: item.id,
+          quantity: item.quantity,
+        }));
+
         const orderData = {
-          merchantId: merchantId,
-          createdById: user?.id || selectedEmployee,
-          // Optional: add scheduled time if backend supports it
+          items: orderItems,
           notes: `Scheduled for ${selectedDate} at ${selectedTime}. Customer: ${customerName}, Phone: ${customerPhone}${customerEmail ? ', Email: ' + customerEmail : ''}`,
         };
 
-        // Create the order
-        const createdOrder = await createOrder(orderData);
-
-        // Add order lines for each selected product
-        for (const item of selectedItems) {
-          const lineData = {
-            itemType: "PRODUCT",
-            itemId: item.id,
-            quantity: item.quantity,
-            unitPriceCents: Math.round(item.price * 100),
-          };
-          await addOrderLine(createdOrder.id, lineData);
-        }
+        // Create the order with items
+        const createdOrder = await createOrder(merchantId, userId, orderData);
       }
 
       setSuccess(true);
@@ -474,21 +476,23 @@ export default function NewBooking() {
                 {isBeautySpa ? "Appointment Details" : "Order Details"}
               </Typography>
 
-              {/* Employee Selection */}
-              <FormControl fullWidth sx={{ mb: 2 }}>
-                <InputLabel>Assign to Staff</InputLabel>
-                <Select
-                  value={selectedEmployee}
-                  label="Assign to Staff"
-                  onChange={(e) => setSelectedEmployee(e.target.value)}
-                >
-                  {employees.map((emp) => (
-                    <MenuItem key={emp.id} value={emp.id}>
-                      {emp.name || emp.email}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
+              {/* Employee Selection - Only for Beauty Spa reservations */}
+              {isBeautySpa && (
+                <FormControl fullWidth sx={{ mb: 2 }}>
+                  <InputLabel>Assign to Staff</InputLabel>
+                  <Select
+                    value={selectedEmployee}
+                    label="Assign to Staff"
+                    onChange={(e) => setSelectedEmployee(e.target.value)}
+                  >
+                    {employees.map((emp) => (
+                      <MenuItem key={emp.id} value={emp.id}>
+                        {emp.name || emp.email}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              )}
 
               {/* Date Picker */}
               <TextField
