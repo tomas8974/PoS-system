@@ -2,8 +2,6 @@ package com.sales.pos_system.order.service;
 
 import com.sales.pos_system.order.dto.*;
 import com.sales.pos_system.order.entity.*;
-import com.sales.pos_system.payment.dto.InitiatePaymentRequest;
-import com.sales.pos_system.payment.dto.PaymentIntentResponse;
 
 import java.util.List;
 import java.util.UUID;
@@ -34,8 +32,6 @@ public interface OrderService {
     Order cancelOrder(UUID orderId);
 
     void recordPayment(UUID orderId, UUID paymentId, int amountCents);
-
-    PaymentIntentResponse initiatePayment(UUID orderId, InitiatePaymentRequest request);
 
     Order applyTip(UUID orderId, Integer tipCents);
 
