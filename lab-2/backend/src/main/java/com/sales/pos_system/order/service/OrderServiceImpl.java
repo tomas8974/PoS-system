@@ -356,7 +356,8 @@ public class OrderServiceImpl implements OrderService {
     }
 
     /**
-     * Calculate discount amount based on discount type and value
+     * Calculate discount amount based on discount type and value.
+     * Value is Integer: PERCENTAGE=whole number (10=10%), FIXED_AMOUNT=cents (500=€5)
      */
     private int calculateDiscountAmount(com.sales.pos_system.pricing.entity.Discount discount, int baseAmountCents) {
         if (discount == null || discount.getValue() == null) {
@@ -364,21 +365,11 @@ public class OrderServiceImpl implements OrderService {
         }
 
         if (discount.getDiscountType() == com.sales.pos_system.pricing.entity.Discount.DiscountType.PERCENTAGE) {
-            // Percentage discount
-            java.math.BigDecimal rate = discount.getValue()
-                    .divide(java.math.BigDecimal.valueOf(100), 4, java.math.RoundingMode.HALF_UP);
-            return java.math.BigDecimal.valueOf(baseAmountCents)
-                    .multiply(rate)
-                    .setScale(0, java.math.RoundingMode.HALF_UP)
-                    .intValue();
+            // Percentage discount: value is whole number (10 = 10%)
+            return (int) Math.round(baseAmountCents * discount.getValue() / 100.0);
         } else if (discount.getDiscountType() == com.sales.pos_system.pricing.entity.Discount.DiscountType.FIXED_AMOUNT) {
-            // Fixed amount discount (value is in whole currency units, convert to cents)
-            int discountCents = discount.getValue()
-                    .multiply(java.math.BigDecimal.valueOf(100))
-                    .setScale(0, java.math.RoundingMode.HALF_UP)
-                    .intValue();
-            // Don't allow discount to exceed base amount
-            return Math.min(discountCents, baseAmountCents);
+            // Fixed amount discount: value is already in cents
+            return Math.min(discount.getValue(), baseAmountCents);
         }
 
         return 0;
@@ -567,17 +558,18 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("Discount is not valid or has expired");
         }
 
-        // Validate discount applies to at least one item in the order
+        // Validate discount applies to this order
+        // productId=null means basket-wide (always applies)
+        // productId=specific means only that product
         boolean applies = false;
-        if (discount.appliesToAllItems()) {
+        if (discount.isBasketWide()) {
+            // Basket-wide discount always applies
             applies = true;
         } else {
+            // Item-specific discount - check if the product is in the order
+            UUID discountProductId = discount.getProductId();
             for (OrderLine line : order.getLines()) {
-                if (line.getProduct() != null && discount.appliesToProduct(line.getProduct().getId())) {
-                    applies = true;
-                    break;
-                }
-                if (line.getService() != null && discount.appliesToService(line.getService().getId())) {
+                if (line.getProduct() != null && line.getProduct().getId().equals(discountProductId)) {
                     applies = true;
                     break;
                 }

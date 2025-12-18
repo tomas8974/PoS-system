@@ -154,23 +154,15 @@ CREATE TABLE IF NOT EXISTS "public"."discounts" (
     "effective_to" timestamp(6) without time zone,
     "is_active" boolean,
     "name" character varying(255) NOT NULL,
-    "discount_value" numeric(10,2),
+    "discount_value" integer NOT NULL,
     "merchant_id" uuid NOT NULL,
+    "product_id" uuid,
     "reusable" boolean DEFAULT true,
     CONSTRAINT "discounts_discount_type_check" CHECK (((discount_type)::text = ANY ((ARRAY['PERCENTAGE'::character varying, 'FIXED_AMOUNT'::character varying])::text[])))
 );
 
-CREATE TABLE IF NOT EXISTS "public"."discount_products" (
-    "discount_id" uuid NOT NULL,
-    "product_id" uuid NOT NULL,
-    "created_at" timestamp(6) without time zone DEFAULT now() NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS "public"."discount_services" (
-    "discount_id" uuid NOT NULL,
-    "service_id" uuid NOT NULL,
-    "created_at" timestamp(6) without time zone DEFAULT now() NOT NULL
-);
+COMMENT ON COLUMN "public"."discounts"."discount_value" IS 'For PERCENTAGE: whole number (5 = 5%). For FIXED_AMOUNT: cents (500 = €5.00)';
+COMMENT ON COLUMN "public"."discounts"."product_id" IS 'NULL = applies to whole order. Specific ID = applies only to that product';
 
 CREATE TABLE IF NOT EXISTS "public"."products" (
     "id" uuid NOT NULL,
@@ -344,8 +336,6 @@ CREATE TABLE IF NOT EXISTS "public"."reservations" (
 ALTER TABLE ONLY "public"."action_logs" ADD CONSTRAINT "action_logs_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."admin_merchants" ADD CONSTRAINT "admin_merchants_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."admins" ADD CONSTRAINT "admins_pkey" PRIMARY KEY ("id");
-ALTER TABLE ONLY "public"."discount_products" ADD CONSTRAINT "discount_products_pkey" PRIMARY KEY ("discount_id", "product_id");
-ALTER TABLE ONLY "public"."discount_services" ADD CONSTRAINT "discount_services_pkey" PRIMARY KEY ("discount_id", "service_id");
 ALTER TABLE ONLY "public"."discounts" ADD CONSTRAINT "discounts_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."employee_managers" ADD CONSTRAINT "employee_managers_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."employees" ADD CONSTRAINT "employees_pkey" PRIMARY KEY ("id");
@@ -385,10 +375,7 @@ ALTER TABLE ONLY "public"."order_line_taxes" ADD CONSTRAINT "order_line_taxes_un
 CREATE UNIQUE INDEX "idx_users_username" ON "public"."users" USING btree ("username");
 CREATE INDEX "idx_admin_merchants_admin_id" ON "public"."admin_merchants" USING btree ("admin_id");
 CREATE INDEX "idx_admin_merchants_merchant_id" ON "public"."admin_merchants" USING btree ("merchant_id");
-CREATE INDEX "idx_discount_products_discount" ON "public"."discount_products" USING btree ("discount_id");
-CREATE INDEX "idx_discount_products_product" ON "public"."discount_products" USING btree ("product_id");
-CREATE INDEX "idx_discount_services_discount" ON "public"."discount_services" USING btree ("discount_id");
-CREATE INDEX "idx_discount_services_service" ON "public"."discount_services" USING btree ("service_id");
+CREATE INDEX "idx_discounts_product_id" ON "public"."discounts" USING btree ("product_id");
 CREATE INDEX "idx_employee_managers_employee" ON "public"."employee_managers" USING btree ("employee_id");
 CREATE INDEX "idx_employee_managers_manager" ON "public"."employee_managers" USING btree ("manager_id");
 CREATE INDEX "idx_employees_merchant_id" ON "public"."employees" USING btree ("merchant_id");
@@ -437,11 +424,8 @@ ALTER TABLE ONLY "public"."employee_managers" ADD CONSTRAINT "employee_managers_
 ALTER TABLE ONLY "public"."taxes" ADD CONSTRAINT "taxes_merchant_id_fkey" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id") ON DELETE CASCADE;
 
 -- Discounts
-ALTER TABLE ONLY "public"."discounts" ADD CONSTRAINT "fkkajjmf5vl0krtbokkf4u1sixg" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id");
-ALTER TABLE ONLY "public"."discount_products" ADD CONSTRAINT "discount_products_discount_id_fkey" FOREIGN KEY ("discount_id") REFERENCES "public"."discounts"("id") ON DELETE CASCADE;
-ALTER TABLE ONLY "public"."discount_products" ADD CONSTRAINT "discount_products_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE CASCADE;
-ALTER TABLE ONLY "public"."discount_services" ADD CONSTRAINT "discount_services_discount_id_fkey" FOREIGN KEY ("discount_id") REFERENCES "public"."discounts"("id") ON DELETE CASCADE;
-ALTER TABLE ONLY "public"."discount_services" ADD CONSTRAINT "discount_services_service_id_fkey" FOREIGN KEY ("service_id") REFERENCES "public"."services"("id") ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."discounts" ADD CONSTRAINT "discounts_merchant_id_fkey" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id") ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."discounts" ADD CONSTRAINT "discounts_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE CASCADE;
 
 -- Products
 ALTER TABLE ONLY "public"."products" ADD CONSTRAINT "fkt1yvv81v320ba41fq28k7had2" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id");

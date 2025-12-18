@@ -229,89 +229,26 @@ BEGIN
     INSERT INTO admin_merchants (admin_id, merchant_id) VALUES (spa_admin_id, spa_id);
 
     -- ============================================================
-    -- GIFT CARDS (Discounts with reusable=false) - BASKET ONLY
+    -- DISCOUNTS
+    -- product_id = NULL means whole order discount
+    -- product_id = specific ID means only that product
+    -- discount_value: PERCENTAGE = whole number (10 = 10%), FIXED_AMOUNT = cents (500 = €5)
     -- ============================================================
 
-    INSERT INTO discounts (id, name, code, discount_type, discount_value, is_active, reusable, merchant_id, created_at, updated_at, version)
+    -- BASKET-WIDE DISCOUNTS (product_id = NULL) - can be inserted before products
+    INSERT INTO discounts (id, name, code, discount_type, discount_value, is_active, reusable, merchant_id, product_id, created_at, updated_at, version)
     VALUES
-        (gen_random_uuid(), 'Gift Card $10', 'GIFT10', 'FIXED_AMOUNT', 10.00, true, false, cps_food_id, NOW(), NOW(), 0),
-        (gen_random_uuid(), 'Gift Card $25', 'GIFT25', 'FIXED_AMOUNT', 25.00, true, false, cps_food_id, NOW(), NOW(), 0),
-        (gen_random_uuid(), 'Gift Card $50', 'GIFT50', 'FIXED_AMOUNT', 50.00, true, false, cps_food_id, NOW(), NOW(), 0),
-        (gen_random_uuid(), 'Gift Card $100', 'GIFT100', 'FIXED_AMOUNT', 100.00, true, false, cps_food_id, NOW(), NOW(), 0);
+        -- Gift cards (basket-wide, non-reusable)
+        (gen_random_uuid(), 'Gift Card €10', 'GIFT10', 'FIXED_AMOUNT', 1000, true, false, cps_food_id, NULL, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Gift Card €25', 'GIFT25', 'FIXED_AMOUNT', 2500, true, false, cps_food_id, NULL, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Gift Card €50', 'GIFT50', 'FIXED_AMOUNT', 5000, true, false, cps_food_id, NULL, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Gift Card €100', 'GIFT100', 'FIXED_AMOUNT', 10000, true, false, cps_food_id, NULL, NOW(), NOW(), 0),
+        -- Regular basket discounts
+        (gen_random_uuid(), 'Summer Sale 10%', 'SUMMER10', 'PERCENTAGE', 10, true, true, cps_food_id, NULL, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Welcome €5 Off', 'WELCOME5', 'FIXED_AMOUNT', 500, true, true, cps_food_id, NULL, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Spa Day 15%', 'SPADAY15', 'PERCENTAGE', 15, true, true, cps_beauty_id, NULL, NOW(), NOW(), 0);
 
-    -- ============================================================
-    -- BASKET-WIDE DISCOUNTS (empty eligibility = whole order)
-    -- ============================================================
-
-    INSERT INTO discounts (id, name, code, discount_type, discount_value, is_active, reusable, merchant_id, created_at, updated_at, version)
-    VALUES
-        (gen_random_uuid(), 'Summer Sale 10%', 'SUMMER10', 'PERCENTAGE', 10.00, true, true, cps_food_id, NOW(), NOW(), 0),
-        (gen_random_uuid(), 'Welcome $5 Off', 'WELCOME5', 'FIXED_AMOUNT', 5.00, true, true, cps_food_id, NOW(), NOW(), 0),
-        (gen_random_uuid(), 'Spa Day 15%', 'SPADAY15', 'PERCENTAGE', 15.00, true, true, cps_beauty_id, NOW(), NOW(), 0);
-
-    -- ============================================================
-    -- ITEM-SPECIFIC DISCOUNTS (with product/service eligibility)
-    -- ============================================================
-
-    -- Pizza discount - 15% off all pizzas
-    INSERT INTO discounts (id, name, code, discount_type, discount_value, is_active, reusable, merchant_id, created_at, updated_at, version)
-    VALUES (gen_random_uuid(), 'Pizza Party 15%', 'PIZZA15', 'PERCENTAGE', 15.00, true, true, cps_food_id, NOW(), NOW(), 0);
-
-    -- Link pizza discount to all pizza products
-    INSERT INTO discount_products (discount_id, product_id)
-    SELECT d.id, p.id
-    FROM discounts d, products p
-    WHERE d.code = 'PIZZA15'
-      AND d.merchant_id = cps_food_id
-      AND (p.id = pizza_id OR p.parent_id = pizza_id);
-
-    -- Burger discount - €2 off any burger
-    INSERT INTO discounts (id, name, code, discount_type, discount_value, is_active, reusable, merchant_id, created_at, updated_at, version)
-    VALUES (gen_random_uuid(), 'Burger Deal €2', 'BURGER2', 'FIXED_AMOUNT', 2.00, true, true, cps_food_id, NOW(), NOW(), 0);
-
-    -- Link burger discount to all burger products
-    INSERT INTO discount_products (discount_id, product_id)
-    SELECT d.id, p.id
-    FROM discounts d, products p
-    WHERE d.code = 'BURGER2'
-      AND d.merchant_id = cps_food_id
-      AND (p.id = burgers_id OR p.parent_id = burgers_id);
-
-    -- Happy Hour drinks - 20% off all drinks
-    INSERT INTO discounts (id, name, code, discount_type, discount_value, is_active, reusable, merchant_id, created_at, updated_at, version)
-    VALUES (gen_random_uuid(), 'Happy Hour 20%', 'HAPPY20', 'PERCENTAGE', 20.00, true, true, cps_food_id, NOW(), NOW(), 0);
-
-    -- Link happy hour to all drink products
-    INSERT INTO discount_products (discount_id, product_id)
-    SELECT d.id, p.id
-    FROM discounts d, products p
-    WHERE d.code = 'HAPPY20'
-      AND d.merchant_id = cps_food_id
-      AND (p.id = drinks_id OR p.parent_id = drinks_id);
-
-    -- Hair services discount - 10% off haircuts and styling
-    INSERT INTO discounts (id, name, code, discount_type, discount_value, is_active, reusable, merchant_id, created_at, updated_at, version)
-    VALUES (gen_random_uuid(), 'Hair Special 10%', 'HAIR10', 'PERCENTAGE', 10.00, true, true, cps_beauty_id, NOW(), NOW(), 0);
-
-    -- Link hair discount to hair services
-    INSERT INTO discount_services (discount_id, service_id)
-    SELECT d.id, s.id
-    FROM discounts d, services s
-    WHERE d.code = 'HAIR10'
-      AND d.merchant_id = cps_beauty_id
-      AND (s.id = hair_services_id OR s.parent_id = hair_services_id);
-
-    -- Nail special - €5 off nails
-    INSERT INTO discounts (id, name, code, discount_type, discount_value, is_active, reusable, merchant_id, created_at, updated_at, version)
-    VALUES (gen_random_uuid(), 'Nail Special €5', 'NAIL5', 'FIXED_AMOUNT', 5.00, true, true, cps_beauty_id, NOW(), NOW(), 0);
-
-    -- Link nail discount to nail services
-    INSERT INTO discount_services (discount_id, service_id)
-    SELECT d.id, s.id
-    FROM discounts d, services s
-    WHERE d.code = 'NAIL5'
-      AND d.merchant_id = cps_beauty_id
-      AND (s.id = nail_services_id OR s.parent_id = nail_services_id);
+    -- NOTE: Item-specific discounts are inserted AFTER products are created (see below)
 
     -- ============================================================
     -- TAXES
@@ -390,6 +327,17 @@ BEGIN
         (gen_random_uuid(), 'Caesar Salad', 'Classic Caesar salad with croutons', 12.99, 'CAESAR001', resto_id, NOW(), NOW(), 0),
         (gen_random_uuid(), 'Sparkling Water', 'Premium sparkling water', 4.99, 'SPARKLING001', resto_id, NOW(), NOW(), 0),
         (gen_random_uuid(), 'Tiramisu', 'Italian tiramisu dessert', 9.99, 'TIRAMISU001', resto_id, NOW(), NOW(), 0);
+
+    -- ============================================================
+    -- ITEM-SPECIFIC DISCOUNTS (must be inserted AFTER products exist)
+    -- ============================================================
+
+    INSERT INTO discounts (id, name, code, discount_type, discount_value, is_active, reusable, merchant_id, product_id, created_at, updated_at, version)
+    VALUES
+        (gen_random_uuid(), 'Margherita 15% Off', 'MARG15', 'PERCENTAGE', 15, true, true, cps_food_id, margherita_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Classic Burger €2 Off', 'CLASSIC2', 'FIXED_AMOUNT', 200, true, true, cps_food_id, classic_burger_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Fries 20% Off', 'FRIES20', 'PERCENTAGE', 20, true, true, cps_food_id, fries_id, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Happy Hour Beer', 'BEER1', 'FIXED_AMOUNT', 100, true, true, cps_food_id, beer_id, NOW(), NOW(), 0);
 
     -- ============================================================
     -- SERVICES (CPS Beauty) - Hierarchical: 3 parents + 10 variants
@@ -538,17 +486,14 @@ END $$;
 --   spa_manager2   - MANAGER, Spa Classic
 --   spa_emp1-3     - EMPLOYEE, Spa Classic
 --
--- Gift Cards (basket-only): GIFT10, GIFT25, GIFT50, GIFT100
---
--- Basket-Wide Discounts (no item restrictions):
---   CPS Food: SUMMER10 (10% off), WELCOME5 ($5 off)
---   CPS Beauty: SPADAY15 (15% off)
---
--- Item-Specific Discounts (with product/service eligibility):
---   CPS Food:
---     PIZZA15 (15% off pizzas), BURGER2 ($2 off burgers), HAPPY20 (20% off drinks)
---   CPS Beauty:
---     HAIR10 (10% off hair services), NAIL5 ($5 off nail services)
+-- Discounts (discount_value: PERCENTAGE=whole number, FIXED_AMOUNT=cents):
+--   Basket-wide (product_id=NULL):
+--     GIFT10 (€10), GIFT25 (€25), GIFT50 (€50), GIFT100 (€100) - gift cards
+--     SUMMER10 (10%), WELCOME5 (€5) - CPS Food
+--     SPADAY15 (15%) - CPS Beauty
+--   Item-specific (product_id=specific):
+--     MARG15 (15% off Margherita), CLASSIC2 (€2 off Classic Burger)
+--     FRIES20 (20% off Fries), BEER1 (€1 off Beer)
 --
 -- Taxes:
 --   CPS Food: VAT (21%), Alcohol Tax ($0.50 flat)

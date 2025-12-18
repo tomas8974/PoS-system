@@ -17,13 +17,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import org.hibernate.Hibernate;
-
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
@@ -231,23 +228,6 @@ public class PricingController {
     }
 
     private DiscountResponse mapToDiscountResponse(Discount discount) {
-        List<UUID> productIds = List.of();
-        List<UUID> serviceIds = List.of();
-
-        // Only access eligibleProducts if it's initialized (avoid LazyInitializationException)
-        if (discount.getEligibleProducts() != null && Hibernate.isInitialized(discount.getEligibleProducts())) {
-            productIds = discount.getEligibleProducts().stream()
-                    .map(p -> p.getId())
-                    .collect(Collectors.toList());
-        }
-
-        // Only access eligibleServices if it's initialized (avoid LazyInitializationException)
-        if (discount.getEligibleServices() != null && Hibernate.isInitialized(discount.getEligibleServices())) {
-            serviceIds = discount.getEligibleServices().stream()
-                    .map(s -> s.getId())
-                    .collect(Collectors.toList());
-        }
-
         return DiscountResponse.builder()
                 .id(discount.getId())
                 .name(discount.getName())
@@ -258,8 +238,7 @@ public class PricingController {
                 .isActive(discount.getIsActive())
                 .effectiveFrom(discount.getEffectiveFrom())
                 .effectiveTo(discount.getEffectiveTo())
-                .eligibleProductIds(productIds)
-                .eligibleServiceIds(serviceIds)
+                .productId(discount.getProductId())
                 .build();
     }
 

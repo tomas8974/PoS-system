@@ -7,9 +7,7 @@ import jakarta.validation.constraints.Positive;
 import lombok.Builder;
 import lombok.Data;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -23,9 +21,13 @@ public class DiscountCreateRequest {
     @NotNull
     private Discount.DiscountType discountType;
 
+    /**
+     * For PERCENTAGE: whole number (e.g., 10 = 10% off)
+     * For FIXED_AMOUNT: cents (e.g., 500 = €5.00 off)
+     */
     @NotNull
     @Positive
-    private BigDecimal value;
+    private Integer value;
 
     @Builder.Default
     private Boolean reusable = true;
@@ -33,6 +35,9 @@ public class DiscountCreateRequest {
     private LocalDateTime effectiveFrom;
     private LocalDateTime effectiveTo;
 
-    private List<UUID> eligibleProductIds;
-    private List<UUID> eligibleServiceIds;
+    /**
+     * NULL = basket-wide discount (whole order)
+     * Specific ID = item-specific discount (only that product)
+     */
+    private UUID productId;
 }

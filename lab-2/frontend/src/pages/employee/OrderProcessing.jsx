@@ -171,19 +171,18 @@ export default function OrderProcessing() {
         id: rawOrder.id,
         merchantId: rawOrder.merchantId,
         client: rawOrder.createdBy?.fullName || rawOrder.customerContact?.name || rawOrder.name || "Customer",
-        stylist: rawOrder.lines?.[0]?.employee?.fullName || "Staff",
         items: rawOrder.lines?.map((line, idx) => ({
           id: line.id || idx,
-          name: line.product?.name || line.service?.name || line.name || "Item",
-          qty: line.quantity || line.qty || 1,
-          price: (line.lineTotalCents || line.unitPriceCents || line.price * 100 || 0) / 100,
-          unitPrice: (line.unitPriceCents || line.price * 100 || 0) / 100,
+          name: line.itemName || line.name || "Item",
+          qty: line.quantity || 1,
+          price: (line.lineTotalCents || line.unitPriceCents || 0) / 100,
+          unitPrice: (line.unitPriceCents || 0) / 100,
           note: line.note || "",
           taxIds: line.taxes?.map(t => t.taxId || t.id) || [],
           discountId: line.discountId || null,
           isFee: line.isFee || false,
-          productId: line.product?.id || line.productId || null,
-          serviceId: line.service?.id || line.serviceId || null,
+          productId: line.productId || null,
+          serviceId: line.serviceId || null,
         })) || rawOrder.items || [],
         status: rawOrder.status,
         paymentStatus: rawOrder.paymentStatus,
@@ -232,37 +231,22 @@ export default function OrderProcessing() {
   const isGiftCard = (discount) => discount?.discountType === "FIXED_AMOUNT" && discount?.reusable === false;
 
   // Helper to filter discounts eligible for a specific item
-  // Empty eligibility = BASKET-ONLY (cannot apply to individual items)
-  // Has specific IDs = can apply to those specific items
+  // productId = NULL means basket-only (cannot apply to items)
+  // productId = specific ID means only that product
   const getEligibleDiscounts = (item) => {
     return availableDiscounts.filter((discount) => {
-      const hasProductRestrictions = discount.eligibleProductIds?.length > 0;
-      const hasServiceRestrictions = discount.eligibleServiceIds?.length > 0;
-
-      // If no eligibility restrictions, this is a basket-only discount - NOT for items
-      if (!hasProductRestrictions && !hasServiceRestrictions) {
+      // If no productId, this is a basket-only discount - NOT for items
+      if (!discount.productId) {
         return false;
       }
 
-      // Check if item matches product eligibility
-      if (item.productId && hasProductRestrictions) {
-        if (discount.eligibleProductIds.includes(item.productId)) {
-          return true;
-        }
-      }
-
-      // Check if item matches service eligibility
-      if (item.serviceId && hasServiceRestrictions) {
-        if (discount.eligibleServiceIds.includes(item.serviceId)) {
-          return true;
-        }
-      }
-
-      return false;
+      // Check if this discount's productId matches the item's productId
+      return item.productId && discount.productId === item.productId;
     });
   };
 
   // Step 1: Calculate per-item discounts
+  // Note: discount.value is INTEGER - PERCENTAGE=whole number (10=10%), FIXED_AMOUNT=cents (500=€5)
   let totalItemDiscountCents = 0;
   const itemDiscountBreakdowns = [];
   (orderData.items || []).forEach((item) => {
@@ -273,10 +257,11 @@ export default function OrderProcessing() {
         let itemDiscountCents = 0;
 
         if (itemDiscount.discountType === "PERCENTAGE") {
-          itemDiscountCents = Math.round(itemSubtotalCents * (parseFloat(itemDiscount.value) / 100));
+          // value is whole number (e.g., 10 = 10%)
+          itemDiscountCents = Math.round(itemSubtotalCents * itemDiscount.value / 100);
         } else {
-          // FIXED_AMOUNT - cap at item subtotal
-          itemDiscountCents = Math.min(Math.round(parseFloat(itemDiscount.value) * 100), itemSubtotalCents);
+          // FIXED_AMOUNT - value is already in cents, cap at item subtotal
+          itemDiscountCents = Math.min(itemDiscount.value, itemSubtotalCents);
         }
 
         totalItemDiscountCents += itemDiscountCents;
@@ -289,32 +274,36 @@ export default function OrderProcessing() {
     }
   });
 
-  const subtotalAfterItemDiscounts = subtotal - (totalItemDiscountCents / 100);
+  const subtotalAfterItemDiscountsCents = Math.round(subtotal * 100) - totalItemDiscountCents;
 
   // Step 2: Calculate basket-wide discount (including gift cards)
-  let basketDiscountValue = 0;
-  let giftCardAppliedAmount = 0;
-  let giftCardRemainingBalance = 0;
+  // Note: Only discounts with productId=null can be basket-wide
+  let basketDiscountCents = 0;
+  let giftCardAppliedCents = 0;
+  let giftCardRemainingCents = 0;
 
-  if (selectedDiscount) {
+  if (selectedDiscount && !selectedDiscount.productId) {
     if (selectedDiscount.discountType === "PERCENTAGE") {
-      basketDiscountValue = subtotalAfterItemDiscounts * (parseFloat(selectedDiscount.value) / 100);
+      // value is whole number (e.g., 10 = 10%)
+      basketDiscountCents = Math.round(subtotalAfterItemDiscountsCents * selectedDiscount.value / 100);
     } else {
-      // For FIXED_AMOUNT discounts (including gift cards)
-      const discountAmount = parseFloat(selectedDiscount.value);
+      // FIXED_AMOUNT - value is in cents
+      const discountCents = selectedDiscount.value;
       // Cap at remaining subtotal (can't discount more than order value)
       if (isGiftCard(selectedDiscount)) {
-        giftCardAppliedAmount = Math.min(discountAmount, subtotalAfterItemDiscounts);
-        giftCardRemainingBalance = discountAmount - giftCardAppliedAmount;
-        basketDiscountValue = giftCardAppliedAmount;
+        giftCardAppliedCents = Math.min(discountCents, subtotalAfterItemDiscountsCents);
+        giftCardRemainingCents = discountCents - giftCardAppliedCents;
+        basketDiscountCents = giftCardAppliedCents;
       } else {
-        basketDiscountValue = Math.min(discountAmount, subtotalAfterItemDiscounts);
+        basketDiscountCents = Math.min(discountCents, subtotalAfterItemDiscountsCents);
       }
     }
   }
 
-  // Total discount = per-item + basket
-  const discountValue = (totalItemDiscountCents / 100) + basketDiscountValue;
+  // Total discount = per-item + basket (convert to euros for display)
+  const discountValue = (totalItemDiscountCents + basketDiscountCents) / 100;
+  const giftCardAppliedAmount = giftCardAppliedCents / 100;
+  const giftCardRemainingBalance = giftCardRemainingCents / 100;
   const afterDiscount = subtotal - discountValue;
   const afterDiscountCents = Math.round(afterDiscount * 100);
 
@@ -335,9 +324,11 @@ export default function OrderProcessing() {
         const itemDiscount = availableDiscounts.find(d => d.id === item.discountId);
         if (itemDiscount) {
           if (itemDiscount.discountType === "PERCENTAGE") {
-            itemSubtotalCents = Math.round(itemSubtotalCents * (1 - parseFloat(itemDiscount.value) / 100));
+            // value is whole number percentage
+            itemSubtotalCents = Math.round(itemSubtotalCents * (1 - itemDiscount.value / 100));
           } else {
-            itemSubtotalCents = Math.max(0, itemSubtotalCents - Math.round(parseFloat(itemDiscount.value) * 100));
+            // value is in cents
+            itemSubtotalCents = Math.max(0, itemSubtotalCents - itemDiscount.value);
           }
         }
       }
@@ -638,10 +629,6 @@ export default function OrderProcessing() {
                     </Box>
                   </Box>
 
-                  <Typography variant="body2" color="text.secondary" sx={{ ml: isEditing ? 12 : 2 }}>
-                    - Stylist: {orderData.stylist}
-                  </Typography>
-
                   {item.note && (
                     <Typography variant="body2" color="text.secondary" sx={{ ml: isEditing ? 12 : 2 }}>
                       - Note: {item.note}
@@ -702,7 +689,7 @@ export default function OrderProcessing() {
                           <Chip
                             label={isGiftCard(itemDiscount)
                               ? `${itemDiscount.name} [Gift Card]`
-                              : `${itemDiscount.name} ${itemDiscount.discountType === "PERCENTAGE" ? `${itemDiscount.value}%` : `EUR${parseFloat(itemDiscount.value).toFixed(2)}`}`
+                              : `${itemDiscount.name} ${itemDiscount.discountType === "PERCENTAGE" ? `${itemDiscount.value}%` : `EUR${(itemDiscount.value / 100).toFixed(2)}`}`
                             }
                             size="small"
                             variant="outlined"
@@ -739,9 +726,9 @@ export default function OrderProcessing() {
                             {getEligibleDiscounts(item).map((discount) => (
                               <MenuItem key={discount.id} value={discount.id}>
                                 {isGiftCard(discount) ? (
-                                  <>{discount.name} [Gift Card] - EUR{parseFloat(discount.value).toFixed(2)}</>
+                                  <>{discount.name} [Gift Card] - EUR{(discount.value / 100).toFixed(2)}</>
                                 ) : (
-                                  <>{discount.name} - {discount.discountType === "PERCENTAGE" ? `${discount.value}%` : `EUR${parseFloat(discount.value).toFixed(2)}`}</>
+                                  <>{discount.name} - {discount.discountType === "PERCENTAGE" ? `${discount.value}%` : `EUR${(discount.value / 100).toFixed(2)}`}</>
                                 )}
                               </MenuItem>
                             ))}
@@ -817,15 +804,15 @@ export default function OrderProcessing() {
                     >
                       <strong>{selectedDiscount.name}</strong>
                       {isGiftCard(selectedDiscount) ? (
-                        <> (Gift Card) - Balance: EUR{parseFloat(selectedDiscount.value).toFixed(2)}</>
+                        <> (Gift Card) - Balance: EUR{(selectedDiscount.value / 100).toFixed(2)}</>
                       ) : (
-                        <> - {selectedDiscount.discountType === "PERCENTAGE" ? `${selectedDiscount.value}% off` : `EUR${parseFloat(selectedDiscount.value).toFixed(2)} off`}</>
+                        <> - {selectedDiscount.discountType === "PERCENTAGE" ? `${selectedDiscount.value}% off` : `EUR${(selectedDiscount.value / 100).toFixed(2)} off`}</>
                       )}
                     </Alert>
                     {isGiftCard(selectedDiscount) && (
                       <Paper sx={{ p: 2, bgcolor: "#e3f2fd", border: "1px solid #90caf9" }}>
                         <Typography variant="body2" color="text.secondary">
-                          Using: <strong>EUR {giftCardAppliedAmount.toFixed(2)}</strong> of EUR {parseFloat(selectedDiscount.value).toFixed(2)} balance
+                          Using: <strong>EUR {giftCardAppliedAmount.toFixed(2)}</strong> of EUR {(selectedDiscount.value / 100).toFixed(2)} balance
                         </Typography>
                         {giftCardRemainingBalance > 0 && (
                           <Typography variant="body2" color="primary.main" sx={{ mt: 0.5 }}>
@@ -843,15 +830,15 @@ export default function OrderProcessing() {
                 )}
                 {!selectedDiscount && (
                   <FormControl size="small" fullWidth>
-                    <InputLabel>Available Discounts</InputLabel>
-                    <Select value="" label="Available Discounts" onChange={(e) => handleSelectDiscount(availableDiscounts.find(d => d.id === e.target.value))}>
+                    <InputLabel>Available Discounts (Basket-Wide)</InputLabel>
+                    <Select value="" label="Available Discounts (Basket-Wide)" onChange={(e) => handleSelectDiscount(availableDiscounts.find(d => d.id === e.target.value))}>
                       <MenuItem value=""><em>No discount</em></MenuItem>
-                      {availableDiscounts.map((discount) => (
+                      {availableDiscounts.filter(d => !d.productId).map((discount) => (
                         <MenuItem key={discount.id} value={discount.id}>
                           {isGiftCard(discount) ? (
-                            <>{discount.name} [Gift Card] - EUR{parseFloat(discount.value).toFixed(2)} balance</>
+                            <>{discount.name} [Gift Card] - EUR{(discount.value / 100).toFixed(2)} balance</>
                           ) : (
-                            <>{discount.name} - {discount.discountType === "PERCENTAGE" ? `${discount.value}%` : `EUR${parseFloat(discount.value).toFixed(2)}`}</>
+                            <>{discount.name} - {discount.discountType === "PERCENTAGE" ? `${discount.value}%` : `EUR${(discount.value / 100).toFixed(2)}`}</>
                           )}
                         </MenuItem>
                       ))}
@@ -1108,8 +1095,8 @@ export default function OrderProcessing() {
                   {getEligibleDiscounts(editItemDialog.item).map((d) => (
                     <MenuItem key={d.id} value={d.id}>
                       {isGiftCard(d)
-                        ? `${d.name} [Gift Card] - EUR${parseFloat(d.value).toFixed(2)}`
-                        : `${d.name} (${d.discountType === "PERCENTAGE" ? `${d.value}%` : `EUR${parseFloat(d.value).toFixed(2)}`})`
+                        ? `${d.name} [Gift Card] - EUR${(d.value / 100).toFixed(2)}`
+                        : `${d.name} (${d.discountType === "PERCENTAGE" ? `${d.value}%` : `EUR${(d.value / 100).toFixed(2)}`})`
                       }
                     </MenuItem>
                   ))}
