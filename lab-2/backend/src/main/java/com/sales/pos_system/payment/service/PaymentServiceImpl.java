@@ -586,6 +586,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     /**
      * Ensures order totals are computed. If totalCents is null, compute from lines.
+     * Properly handles discount calculation even when discountCents hasn't been persisted yet.
      */
     private void ensureOrderTotalsComputed(Order order) {
         if (order.getTotalCents() == null) {
@@ -600,15 +601,47 @@ public class PaymentServiceImpl implements PaymentService {
                     .mapToInt(f -> f.getFeeAmountCents() != null ? f.getFeeAmountCents() : 0)
                     .sum() : 0;
             int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
+
+            // Use stored discount amount if available, otherwise calculate from discount entity
             int discountCents = 0;
-            if (order.getDiscount() != null && order.getDiscountCents() != null) {
-                discountCents = order.getDiscountCents();
+            if (order.getDiscount() != null) {
+                if (order.getDiscountCents() != null) {
+                    discountCents = order.getDiscountCents();
+                } else {
+                    // Calculate discount amount based on discount type
+                    discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+                }
             }
+
             int totalCents = Math.max(0, subtotalCents + taxCents + feeCents + tipCents - discountCents);
             order.setTotalCents(totalCents);
             order.setSubtotalCents(subtotalCents);
-            log.debug("Computed totalCents: {} for order {}", totalCents, order.getId());
+            order.setTaxCents(taxCents);
+            order.setFeeCents(feeCents);
+            order.setDiscountCents(discountCents);
+            log.debug("Computed totalCents: {} for order {} (subtotal: {}, tax: {}, fee: {}, tip: {}, discount: {})",
+                    totalCents, order.getId(), subtotalCents, taxCents, feeCents, tipCents, discountCents);
         }
+    }
+
+    /**
+     * Calculate discount amount based on discount type and value.
+     * Value is Integer: PERCENTAGE=whole number (10=10%), FIXED_AMOUNT=cents (500=5.00)
+     */
+    private int calculateDiscountAmount(com.sales.pos_system.pricing.entity.Discount discount, int baseAmountCents) {
+        if (discount == null || discount.getValue() == null) {
+            return 0;
+        }
+
+        if (discount.getDiscountType() == com.sales.pos_system.pricing.entity.Discount.DiscountType.PERCENTAGE) {
+            // Percentage discount: value is whole number (10 = 10%)
+            return (int) Math.round(baseAmountCents * discount.getValue() / 100.0);
+        } else if (discount.getDiscountType() == com.sales.pos_system.pricing.entity.Discount.DiscountType.FIXED_AMOUNT) {
+            // Fixed amount discount: value is already in cents
+            return Math.min(discount.getValue(), baseAmountCents);
+        }
+
+        return 0;
     }
 
     /**

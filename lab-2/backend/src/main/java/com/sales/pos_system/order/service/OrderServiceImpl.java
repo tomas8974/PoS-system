@@ -426,19 +426,27 @@ public class OrderServiceImpl implements OrderService {
             commitStock(order.getLines());
         }
 
-        // Compute and persist order totals
-        PricingResponse pricing = pricingService.computeTotals(order.getMerchant().getId(), order.getLines());
-        int subtotalCents = pricing.getSubtotalCents().intValue();
-        int taxCents = pricing.getTaxCents().intValue();
-        int feeCents = order.getFees().stream()
-                .mapToInt(OrderFee::getFeeAmountCents)
+        // Compute totals from actual order data (not recomputed)
+        // This ensures taxes/fees added to the order are properly recorded
+        int subtotalCents = order.getLines().stream()
+                .mapToInt(line -> line.getLineTotalCents() != null ? line.getLineTotalCents() : 0)
                 .sum();
+        int taxCents = order.getTaxes() != null ? order.getTaxes().stream()
+                .mapToInt(t -> t.getTaxAmountCents() != null ? t.getTaxAmountCents() : 0)
+                .sum() : 0;
+        int feeCents = order.getFees() != null ? order.getFees().stream()
+                .mapToInt(f -> f.getFeeAmountCents() != null ? f.getFeeAmountCents() : 0)
+                .sum() : 0;
         int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
 
-        // Calculate discount if present
+        // Use stored discount amount if available, otherwise calculate
         int discountCents = 0;
         if (order.getDiscount() != null) {
-            discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+            if (order.getDiscountCents() != null) {
+                discountCents = order.getDiscountCents();
+            } else {
+                discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+            }
             log.info("Order {} discount: {} cents", orderId, discountCents);
 
             // Auto-deduct gift card balance if non-reusable (gift card)
@@ -529,9 +537,35 @@ public class OrderServiceImpl implements OrderService {
 
         log.debug("Total paid for order: {}: {} cents", orderId, totalPaidCents + amountCents);
 
+        // Calculate order total from actual order data (not recomputed)
+        // This ensures taxes/fees/tips/discounts added to the order are included
+        int subtotalCents = order.getLines().stream()
+                .mapToInt(line -> line.getLineTotalCents() != null ? line.getLineTotalCents() : 0)
+                .sum();
+        int taxCents = order.getTaxCents() != null ? order.getTaxCents() :
+                (order.getTaxes() != null ? order.getTaxes().stream()
+                    .mapToInt(t -> t.getTaxAmountCents() != null ? t.getTaxAmountCents() : 0)
+                    .sum() : 0);
+        int feeCents = order.getFeeCents() != null ? order.getFeeCents() :
+                (order.getFees() != null ? order.getFees().stream()
+                    .mapToInt(f -> f.getFeeAmountCents() != null ? f.getFeeAmountCents() : 0)
+                    .sum() : 0);
+        int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
+        int discountCents = 0;
+        if (order.getDiscount() != null) {
+            if (order.getDiscountCents() != null) {
+                discountCents = order.getDiscountCents();
+            } else {
+                discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+            }
+        }
+
+        int orderTotalCents = Math.max(0, subtotalCents + taxCents + feeCents + tipCents - discountCents);
+        log.debug("Order {} total: {} cents (subtotal: {}, tax: {}, fees: {}, tip: {}, discount: {})",
+                orderId, orderTotalCents, subtotalCents, taxCents, feeCents, tipCents, discountCents);
+
         // Update payment status
-        PricingResponse orderTotal = pricingService.computeTotals(order.getMerchant().getId(), order.getLines());
-        if ((totalPaidCents + amountCents) >= orderTotal.getTotalCents().multiply(BigDecimal.valueOf(100)).intValue()) {
+        if ((totalPaidCents + amountCents) >= orderTotalCents) {
             log.debug("Order: {} fully paid, updating payment status to PAID", orderId);
             order.setPaymentStatus(PaymentStatus.PAID);
         } else {

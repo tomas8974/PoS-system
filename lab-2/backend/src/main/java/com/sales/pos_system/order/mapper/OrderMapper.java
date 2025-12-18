@@ -9,44 +9,42 @@ import com.sales.pos_system.order.entity.OrderFee;
 import com.sales.pos_system.order.entity.OrderLine;
 import com.sales.pos_system.order.entity.OrderLineTax;
 import com.sales.pos_system.order.entity.OrderTax;
-import com.sales.pos_system.pricing.dto.PricingResponse;
 import com.sales.pos_system.pricing.entity.Tax;
-import com.sales.pos_system.pricing.service.PricingService;
-
-import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 @Component
-@RequiredArgsConstructor
 public class OrderMapper {
-
-    private final PricingService pricingService;
 
     public OrderResponse toResponse(Order order) {
         if (order == null) {
             return null;
         }
-        PricingResponse computed = pricingService.computeTotals(order.getMerchant().getId(), order.getLines());
 
-        // Use persisted totals if available (closed orders), otherwise use computed values
+        // Use persisted totals if available (closed orders), otherwise compute from actual order data
+        // This ensures taxes/fees added to the order are properly reflected
         Integer subtotalCents = order.getSubtotalCents() != null
                 ? order.getSubtotalCents()
-                : computed.getSubtotalCents().intValue();
+                : order.getLines().stream()
+                    .mapToInt(line -> line.getLineTotalCents() != null ? line.getLineTotalCents() : 0)
+                    .sum();
         Integer taxCents = order.getTaxCents() != null
                 ? order.getTaxCents()
-                : computed.getTaxCents().intValue();
+                : (order.getTaxes() != null ? order.getTaxes().stream()
+                    .mapToInt(t -> t.getTaxAmountCents() != null ? t.getTaxAmountCents() : 0)
+                    .sum() : 0);
         Integer feeCents = order.getFeeCents() != null
                 ? order.getFeeCents()
-                : order.getFees().stream().mapToInt(OrderFee::getFeeAmountCents).sum();
+                : (order.getFees() != null ? order.getFees().stream()
+                    .mapToInt(f -> f.getFeeAmountCents() != null ? f.getFeeAmountCents() : 0)
+                    .sum() : 0);
         Integer tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
         Integer discountCents = order.getDiscountCents() != null ? order.getDiscountCents() : 0;
 
