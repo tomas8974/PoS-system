@@ -81,8 +81,9 @@ export default function OrderProcessing() {
 
   // Local state for editing
   const [orderData, setOrderData] = useState(null);
-  const [tipAmount, setTipAmount] = useState(0);
-  const [tipType, setTipType] = useState("percentage");
+  const [tipAmountEur, setTipAmountEur] = useState(0); // Always stored as flat EUR amount
+  const [selectedTipPercent, setSelectedTipPercent] = useState(null); // 2, 5, 10, 'custom', or null
+  const [customPercent, setCustomPercent] = useState(""); // For custom % input
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
   const [editItemDialog, setEditItemDialog] = useState({ open: false, item: null, index: -1 });
   const [saving, setSaving] = useState(false);
@@ -189,7 +190,7 @@ export default function OrderProcessing() {
         tip: rawOrder.tipCents ? rawOrder.tipCents / 100 : 0,
       };
       setOrderData(mapped);
-      setTipAmount(mapped.tip);
+      setTipAmountEur(mapped.tip);
     }
   }, [rawOrder]);
 
@@ -225,7 +226,33 @@ export default function OrderProcessing() {
     0
   );
 
-  const tipValue = tipType === "percentage" ? subtotal * (tipAmount / 100) : tipAmount;
+  // Tip is always a flat EUR amount now
+  const tipValue = tipAmountEur;
+
+  // Helper to apply percentage tip
+  const applyTipPercentage = (percent) => {
+    const calculatedTip = subtotal * (percent / 100);
+    setTipAmountEur(Math.round(calculatedTip * 100) / 100);
+    setSelectedTipPercent(percent);
+    setCustomPercent("");
+  };
+
+  // Helper to apply custom percentage
+  const applyCustomPercent = () => {
+    const percent = parseFloat(customPercent);
+    if (!isNaN(percent) && percent >= 0) {
+      const calculatedTip = subtotal * (percent / 100);
+      setTipAmountEur(Math.round(calculatedTip * 100) / 100);
+      setSelectedTipPercent("custom");
+    }
+  };
+
+  // Helper to set manual flat tip
+  const setManualTip = (value) => {
+    setTipAmountEur(Math.max(0, parseFloat(value) || 0));
+    setSelectedTipPercent(null);
+    setCustomPercent("");
+  };
 
   // Helper to check if discount is a gift card (FIXED_AMOUNT and not reusable)
   const isGiftCard = (discount) => discount?.discountType === "FIXED_AMOUNT" && discount?.reusable === false;
@@ -468,8 +495,8 @@ export default function OrderProcessing() {
         try {
           await applyTip(rawOrder.id, {
             tipCents: Math.round(tipValue * 100),
-            tipType: tipType.toUpperCase(),
-            tipPercentage: tipType === "percentage" ? tipAmount : null,
+            tipType: "FIXED",
+            tipPercentage: null,
           });
         } catch (e) { console.log("Tip API not available"); }
       }
@@ -753,37 +780,62 @@ export default function OrderProcessing() {
           <Box sx={{ mb: 2 }}>
             <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>Tip</Typography>
             {isEditing ? (
-              <Stack direction="row" spacing={2} alignItems="center">
-                <FormControl size="small" sx={{ minWidth: 120 }}>
-                  <InputLabel>Type</InputLabel>
-                  <Select value={tipType} label="Type" onChange={(e) => setTipType(e.target.value)}>
-                    <MenuItem value="percentage">Percentage</MenuItem>
-                    <MenuItem value="fixed">Fixed Amount</MenuItem>
-                  </Select>
-                </FormControl>
-                <TextField
-                  size="small"
-                  type="number"
-                  value={tipAmount}
-                  onChange={(e) => setTipAmount(Math.max(0, parseFloat(e.target.value) || 0))}
-                  InputProps={{ endAdornment: <InputAdornment position="end">{tipType === "percentage" ? "%" : "EUR"}</InputAdornment> }}
-                  sx={{ width: 120 }}
-                />
-                <Stack direction="row" spacing={1}>
-                  {[10, 15, 20].map((pct) => (
+              <Box>
+                {/* Percentage quick buttons */}
+                <Stack direction="row" spacing={1} sx={{ mb: 2 }} flexWrap="wrap">
+                  {[2, 5, 10].map((pct) => (
                     <Button
                       key={pct}
                       size="small"
-                      variant={tipType === "percentage" && tipAmount === pct ? "contained" : "outlined"}
-                      onClick={() => { setTipType("percentage"); setTipAmount(pct); }}
+                      variant={selectedTipPercent === pct ? "contained" : "outlined"}
+                      onClick={() => applyTipPercentage(pct)}
                     >
                       {pct}%
                     </Button>
                   ))}
+                  {/* Custom percentage input */}
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                    <TextField
+                      size="small"
+                      type="number"
+                      placeholder="Custom"
+                      value={customPercent}
+                      onChange={(e) => setCustomPercent(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && applyCustomPercent()}
+                      InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }}
+                      sx={{ width: 100 }}
+                    />
+                    <Button
+                      size="small"
+                      variant={selectedTipPercent === "custom" ? "contained" : "outlined"}
+                      onClick={applyCustomPercent}
+                      disabled={!customPercent}
+                    >
+                      Apply
+                    </Button>
+                  </Box>
                 </Stack>
-              </Stack>
+                {/* Calculated flat amount display/input */}
+                <Stack direction="row" spacing={2} alignItems="center">
+                  <Typography variant="body2" color="text.secondary">Tip Amount:</Typography>
+                  <TextField
+                    size="small"
+                    type="number"
+                    value={tipAmountEur}
+                    onChange={(e) => setManualTip(e.target.value)}
+                    InputProps={{ startAdornment: <InputAdornment position="start">€</InputAdornment> }}
+                    sx={{ width: 120 }}
+                    inputProps={{ step: 0.01, min: 0 }}
+                  />
+                  {selectedTipPercent && (
+                    <Typography variant="body2" color="text.secondary">
+                      ({selectedTipPercent === "custom" ? customPercent : selectedTipPercent}% of €{subtotal.toFixed(2)})
+                    </Typography>
+                  )}
+                </Stack>
+              </Box>
             ) : (
-              <Box sx={{ display: "flex", justifyContent: "space-between", color: "gray" }}>
+              <Box sx={{ display: "flex", justifyContent: "space-between", color: tipValue > 0 ? "primary.main" : "gray" }}>
                 <Typography>Tip:</Typography>
                 <Typography>EUR {tipValue.toFixed(2)}</Typography>
               </Box>
@@ -830,8 +882,8 @@ export default function OrderProcessing() {
                 )}
                 {!selectedDiscount && (
                   <FormControl size="small" fullWidth>
-                    <InputLabel>Available Discounts (Basket-Wide)</InputLabel>
-                    <Select value="" label="Available Discounts (Basket-Wide)" onChange={(e) => handleSelectDiscount(availableDiscounts.find(d => d.id === e.target.value))}>
+                    <InputLabel>Available Discounts</InputLabel>
+                    <Select value="" label="Available Discounts" onChange={(e) => handleSelectDiscount(availableDiscounts.find(d => d.id === e.target.value))}>
                       <MenuItem value=""><em>No discount</em></MenuItem>
                       {availableDiscounts.filter(d => !d.productId).map((discount) => (
                         <MenuItem key={discount.id} value={discount.id}>

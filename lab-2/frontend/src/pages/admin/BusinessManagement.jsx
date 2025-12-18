@@ -64,7 +64,7 @@ export default function BusinessManagement() {
     name: merchant.name,
     email: merchant.email || "",
     phone: merchant.phone || "",
-    plan: merchant.subscriptionPlan || "FREE",
+    plan: merchant.plan || "FREE",
     created: merchant.createdAt ? new Date(merchant.createdAt).toISOString().split("T")[0] : "N/A",
   });
 
@@ -159,7 +159,7 @@ export default function BusinessManagement() {
         name: formData.name,
         email: formData.email,
         phone: formData.phone,
-        subscriptionPlan: formData.subscriptionPlan,
+        plan: formData.subscriptionPlan,
       };
       const newMerchant = await createMerchant(merchantData);
       setBusinessData((prev) => [mapMerchantData(newMerchant), ...prev]);
@@ -186,7 +186,7 @@ export default function BusinessManagement() {
         name: formData.name,
         email: formData.email,
         phone: formData.phone,
-        subscriptionPlan: formData.subscriptionPlan,
+        plan: formData.subscriptionPlan,
       };
       const updated = await updateMerchant(selectedBusiness.id, updateData);
       setBusinessData((prev) =>

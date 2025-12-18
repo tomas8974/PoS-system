@@ -9,7 +9,8 @@ import OrderDetails from "../pages/admin/OrderDetails";
 import BusinessManagement from "../pages/admin/BusinessManagement";
 import CatalogueManagement from "../pages/admin/CatalogueManagement";
 import EmployeeManagement from "../pages/admin/EmployeeManagement";
-import GiftCardManagement from "../pages/admin/GiftCardManagement";
+import DiscountManagement from "../pages/admin/DiscountManagement";
+import StockManagement from "../pages/admin/StockManagement";
 import ActionLogs from "../pages/admin/ActionLogs";
 import PaymentFlow from "../pages/employee/PaymentFlow";
 import OrderHistory from "../pages/employee/OrderHistory";
@@ -47,7 +48,8 @@ export default function AppRouter() {
         <Route path="/admin/order-management" element={<OrderManagement />} />
         <Route path="/admin/order-management/:orderId" element={<OrderDetails />} />
         <Route path="/admin/catalogue-management" element={<CatalogueManagement />} />
-        <Route path="/admin/gift-cards" element={<GiftCardManagement />} />
+        <Route path="/admin/discounts" element={<DiscountManagement />} />
+        <Route path="/admin/stock" element={<StockManagement />} />
         <Route path="/admin/action-logs" element={<ActionLogs />} />
       </Route>
 

@@ -8,7 +8,8 @@ const NAV_ITEMS = [
   { label: "Business", path: "/admin/business-management" },
   { label: "Order", path: "/admin/order-management" },
   { label: "Catalogue", path: "/admin/catalogue-management" },
-  { label: "Gift Cards", path: "/admin/gift-cards" },
+  { label: "Discounts", path: "/admin/discounts" },
+  { label: "Stock", path: "/admin/stock" },
   { label: "Logs", path: "/admin/action-logs" },
 ];
 

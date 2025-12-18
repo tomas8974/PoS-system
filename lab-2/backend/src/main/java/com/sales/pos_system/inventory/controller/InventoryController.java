@@ -90,6 +90,8 @@ public class InventoryController {
         return StockItemResponse.builder()
                 .id(stockItem.getId())
                 .productId(stockItem.getProduct().getId())
+                .productName(stockItem.getProduct().getName())
+                .productSku(stockItem.getProduct().getSku())
                 .quantityOnHand(stockItem.getQuantityOnHand())
                 .reservedQuantity(stockItem.getReservedQuantity())
                 .availableQuantity(stockItem.getAvailableQuantity())

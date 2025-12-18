@@ -10,6 +10,8 @@ import java.util.UUID;
 public class StockItemResponse {
     private UUID id;
     private UUID productId;
+    private String productName;
+    private String productSku;
     private Integer quantityOnHand;
     private Integer reservedQuantity;
     private Integer availableQuantity;
