@@ -32,6 +32,7 @@ import MerchantSelector from "../../components/common/MerchantSelector";
 import { useAuth } from "../../context/AuthContext";
 import { fetchLogs, fetchActionTypes } from "../../api/auditApi";
 import { formatApiError } from "../../utils/errorUtils";
+import { formatDateTime } from "../../utils/formatters";
 
 export default function ActionLogs() {
   const { user: authUser } = useAuth();
@@ -126,13 +127,6 @@ export default function ActionLogs() {
   const handleViewDetails = (log) => {
     setSelectedLog(log);
     setDetailDialogOpen(true);
-  };
-
-  // Format date for display
-  const formatDate = (dateString) => {
-    if (!dateString) return "N/A";
-    const date = new Date(dateString);
-    return date.toLocaleString();
   };
 
   // Format action type for display
@@ -285,7 +279,7 @@ export default function ActionLogs() {
                     ) : filteredLogs.map((log) => (
                       <TableRow key={log.id} hover>
                         <TableCell sx={{ fontSize: "0.8rem", whiteSpace: "nowrap" }}>
-                          {formatDate(log.createdAt)}
+                          {formatDateTime(log.createdAt)}
                         </TableCell>
                         <TableCell>
                           <Typography variant="body2">{log.actorName || "System"}</Typography>
@@ -355,7 +349,7 @@ export default function ActionLogs() {
                 </Box>
                 <Box>
                   <Typography variant="caption" color="text.secondary">Time</Typography>
-                  <Typography variant="body2">{formatDate(selectedLog.createdAt)}</Typography>
+                  <Typography variant="body2">{formatDateTime(selectedLog.createdAt)}</Typography>
                 </Box>
                 <Box>
                   <Typography variant="caption" color="text.secondary">Actor</Typography>

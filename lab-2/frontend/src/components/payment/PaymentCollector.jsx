@@ -164,11 +164,11 @@ export default function PaymentCollector({ order, splits, onPaymentComplete, onA
           {currentSplit.label}
         </Typography>
         <Typography variant="h3" sx={{ fontWeight: "bold", color: "primary.main" }}>
-          {(currentSplit.amountCents / 100).toFixed(2)} EUR
+          {(currentSplit.amountCents / 100).toFixed(2)} €
         </Typography>
         {remainingAfterThis > 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            Remaining after this: {(remainingAfterThis / 100).toFixed(2)} EUR
+            Remaining after this: {(remainingAfterThis / 100).toFixed(2)} €
           </Typography>
         )}
       </Paper>
@@ -228,7 +228,7 @@ export default function PaymentCollector({ order, splits, onPaymentComplete, onA
                 variant="h6"
                 sx={{ fontWeight: "bold", color: giftCardBalance.isValid ? "success.main" : "error.main" }}
               >
-                Balance: {(giftCardBalance.balanceCents / 100).toFixed(2)} EUR
+                Balance: {(giftCardBalance.balanceCents / 100).toFixed(2)} €
               </Typography>
               {!giftCardBalance.isValid && (
                 <Typography color="error" variant="body2">
@@ -255,7 +255,7 @@ export default function PaymentCollector({ order, splits, onPaymentComplete, onA
             }
             sx={{ py: 1.5 }}
           >
-            {processing ? "Processing..." : `Pay ${(currentSplit.amountCents / 100).toFixed(2)} EUR`}
+            {processing ? "Processing..." : `Pay ${(currentSplit.amountCents / 100).toFixed(2)} €`}
           </Button>
         </Box>
       )}
@@ -265,7 +265,7 @@ export default function PaymentCollector({ order, splits, onPaymentComplete, onA
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <Paper sx={{ p: 3, bgcolor: "#f5f5f5", textAlign: "center" }}>
             <Typography variant="h4" sx={{ fontWeight: "bold", color: "success.main" }}>
-              {(currentSplit.amountCents / 100).toFixed(2)} EUR
+              {(currentSplit.amountCents / 100).toFixed(2)} €
             </Typography>
             <Typography color="text.secondary" sx={{ mt: 1 }}>
               Collect this amount in cash
@@ -310,7 +310,7 @@ export default function PaymentCollector({ order, splits, onPaymentComplete, onA
                 <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
                   <Chip label={payment.method} size="small" variant="outlined" />
                   <Typography sx={{ fontWeight: "bold" }}>
-                    {(payment.amountCents / 100).toFixed(2)} EUR
+                    {(payment.amountCents / 100).toFixed(2)} €
                   </Typography>
                 </Box>
               </Box>

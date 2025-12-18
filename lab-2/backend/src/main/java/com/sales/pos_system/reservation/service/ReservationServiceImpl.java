@@ -284,7 +284,7 @@ public class ReservationServiceImpl implements ReservationService {
             String customerPhone = contact.get("phone");
             String serviceName = reservation.getService().getName();
             String dateTime = reservation.getStartTime().format(
-                    DateTimeFormatter.ofPattern("MMM d, yyyy 'at' h:mm a"));
+                    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
 
             smsService.sendReservationCancellation(
                     reservation.getMerchant().getId(),
@@ -308,9 +308,9 @@ public class ReservationServiceImpl implements ReservationService {
         String customerName = contact.getOrDefault("name", "Customer");
         String customerPhone = contact.get("phone");
         String serviceName = service.getName();
-        // Use 24-hour military time with UTC+2 timezone indicator
+        // Use European date format with 24-hour military time
         String dateTime = reservation.getStartTime().format(
-                DateTimeFormatter.ofPattern("MMM d, yyyy 'at' HH:mm")) + " (UTC+2)";
+                DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " (UTC+2)";
         String merchantAddress = formatMerchantAddress(merchant.getAddress());
 
         smsService.sendReservationConfirmation(

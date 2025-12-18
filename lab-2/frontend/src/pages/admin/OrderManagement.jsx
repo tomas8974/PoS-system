@@ -33,6 +33,7 @@ import MerchantSelector from "../../components/common/MerchantSelector";
 import { fetchOrders, closeOrder, cancelOrder } from "../../api/orderApi";
 import { fetchReservationsByMerchant, cancelReservation, updateReservationStatus } from "../../api/reservationApi";
 import { formatApiError } from "../../utils/errorUtils";
+import { formatTime } from "../../utils/formatters";
 
 export default function OrderManagement() {
   const [selectedMerchantId, setSelectedMerchantId] = useState("");
@@ -133,7 +134,7 @@ export default function OrderManagement() {
       backendStatus: reservation.status,
       employee: reservation.employee?.fullName || "Unassigned",
       date: reservation.startTime ? new Date(reservation.startTime).toISOString().split("T")[0] : "N/A",
-      time: reservation.startTime ? new Date(reservation.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "-",
+      time: formatTime(reservation.startTime),
     };
   };
 

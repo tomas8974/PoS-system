@@ -36,6 +36,7 @@ import MerchantSelector from "../../components/common/MerchantSelector";
 import { useAuth } from "../../context/AuthContext";
 import discountApi from "../../api/discountApi";
 import { formatApiError } from "../../utils/errorUtils";
+import { formatDate } from "../../utils/formatters";
 
 export default function DiscountManagement() {
   const { user } = useAuth();
@@ -229,11 +230,6 @@ export default function DiscountManagement() {
     return `${(discount.value / 100)?.toFixed(2) || "0.00"} €`;
   };
 
-  const formatDate = (dateString) => {
-    if (!dateString) return "Never";
-    return new Date(dateString).toLocaleDateString();
-  };
-
   return (
     <AdminLayout>
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
@@ -353,7 +349,7 @@ export default function DiscountManagement() {
                             size="small"
                           />
                         </TableCell>
-                        <TableCell>{formatDate(discount.effectiveTo)}</TableCell>
+                        <TableCell>{discount.effectiveTo ? formatDate(discount.effectiveTo) : "Never"}</TableCell>
                         <TableCell>
                           <IconButton
                             sx={{ color: "#d32f2f" }}

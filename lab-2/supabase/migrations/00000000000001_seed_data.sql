@@ -381,11 +381,11 @@ BEGIN
     VALUES
         -- CPS Food discounts
         (welcome10_id, 'Welcome 10% Off', 'WELCOME10', 'PERCENTAGE', 10, true, true, cps_food_id, NULL, NOW(), NOW(), 0),
-        (gift20_id, 'Gift Card 20 EUR', 'GIFT20', 'FIXED_AMOUNT', 2000, true, false, cps_food_id, NULL, NOW(), NOW(), 0),
+        (gift20_id, 'Gift Card €20', 'GIFT20', 'FIXED_AMOUNT', 2000, true, false, cps_food_id, NULL, NOW(), NOW(), 0),
         -- CPS Beauty discounts
         (spaday15_id, 'Spa Day 15% Off', 'SPADAY15', 'PERCENTAGE', 15, true, true, cps_beauty_id, NULL, NOW(), NOW(), 0),
-        (newclient_id, 'New Client 10 EUR Off', 'NEWCLIENT', 'FIXED_AMOUNT', 1000, true, true, cps_beauty_id, NULL, NOW(), NOW(), 0),
-        (gift50_id, 'Gift Card 50 EUR', 'GIFT50', 'FIXED_AMOUNT', 5000, true, false, cps_beauty_id, NULL, NOW(), NOW(), 0),
+        (newclient_id, 'New Client €10 Off', 'NEWCLIENT', 'FIXED_AMOUNT', 1000, true, true, cps_beauty_id, NULL, NOW(), NOW(), 0),
+        (gift50_id, 'Gift Card €50', 'GIFT50', 'FIXED_AMOUNT', 5000, true, false, cps_beauty_id, NULL, NOW(), NOW(), 0),
         (color10_id, 'Hair Coloring 10% Off', 'COLOR10', 'PERCENTAGE', 10, true, true, cps_beauty_id, NULL, NOW(), NOW(), 0);
 
     -- ============================================================

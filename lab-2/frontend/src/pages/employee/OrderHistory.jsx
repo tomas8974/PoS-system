@@ -20,6 +20,7 @@ import EmployeeLayout from "../../components/layout/EmployeeLayout";
 import { useAuth } from "../../context/AuthContext";
 import { fetchOrderHistory, refundOrder } from "../../api/orderApi";
 import { getRefundsByOrder } from "../../api/refundApi";
+import { formatDate } from "../../utils/formatters";
 
 export default function OrderHistory() {
   const { user } = useAuth();
@@ -56,11 +57,7 @@ export default function OrderHistory() {
         return {
           id: order.id,
           status: order.status,
-          date: order.closedAt
-            ? new Date(order.closedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
-            : order.createdAt
-              ? new Date(order.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
-              : "N/A",
+          date: formatDate(order.closedAt || order.createdAt),
           customer: order.createdBy?.fullName || "Unknown",
           total: totalCents / 100,
           category: order.lines?.[0]?.service?.name || order.lines?.[0]?.product?.name || "General",

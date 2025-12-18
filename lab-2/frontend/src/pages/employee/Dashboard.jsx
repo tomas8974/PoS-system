@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Typography,
   Box,
@@ -19,16 +19,17 @@ import SpaIcon from "@mui/icons-material/Spa";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AddIcon from "@mui/icons-material/Add";
 import EventIcon from "@mui/icons-material/Event";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
 import { fetchOrders } from "../../api/orderApi";
 import { fetchReservationsByMerchant } from "../../api/reservationApi";
 import { formatApiError } from "../../utils/errorUtils";
-import { utcDateStringToLocalDate } from "../../utils/formatters";
+import { utcDateStringToLocalDate, formatDate, formatDateWithWeekday, formatTime } from "../../utils/formatters";
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
 
   const [todayItems, setTodayItems] = useState([]);
@@ -39,6 +40,9 @@ export default function Dashboard() {
   const employeeType = user?.employeeType;
   const isFoodService = employeeType === "FOOD_SERVICE";
   const isBeautySpa = employeeType === "BEAUTY_SPA";
+
+  // Polling interval (10 seconds)
+  const POLL_INTERVAL = 10000;
 
   // Type-specific configuration
   const typeConfig = {
@@ -62,117 +66,138 @@ export default function Dashboard() {
 
   const config = typeConfig[employeeType] || typeConfig.FOOD_SERVICE;
 
-  // Fetch data on mount
-  useEffect(() => {
-    const loadData = async () => {
-      if (!user?.merchantId) return;
+  // Fetch data function wrapped in useCallback for polling
+  const loadData = useCallback(async (isPolling = false) => {
+    if (!user?.merchantId) return;
 
-      try {
+    try {
+      // Only show loading spinner on initial load, not during polling
+      if (!isPolling) {
         setLoading(true);
-        setError(null);
+      }
+      setError(null);
 
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const tomorrow = new Date(today);
-        tomorrow.setDate(tomorrow.getDate() + 1);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
 
-        if (isFoodService || !isBeautySpa) {
-          // Fetch orders for food service
-          const orders = await fetchOrders(user.merchantId);
-          
-          // Filter and map orders
-          const mappedOrders = orders
-            .filter(o => o.status === "OPEN")
-            .map(order => {
-              const createdDate = order.createdAt ? utcDateStringToLocalDate(order.createdAt) : new Date();
-              return {
-                id: order.id,
-                name: order.createdBy?.fullName || "Customer",
-                time: createdDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                service: `${order.lines?.length || 0} items`,
-                note: order.notes || (order.paymentStatus === "PAID" ? "Paid" : order.paymentStatus === "PARTIALLY_PAID" ? "Partial" : "Unpaid"),
-                status: order.paymentStatus === "PAID" ? "Ready" : "Pending",
-                rawOrder: order,
-                date: createdDate,
-              };
-            });
+      if (isFoodService || !isBeautySpa) {
+        // Fetch orders for food service
+        const orders = await fetchOrders(user.merchantId);
 
-          // Split into today and future
-          const todayOrders = mappedOrders.filter(o => {
-            const itemDate = new Date(o.date);
-            itemDate.setHours(0, 0, 0, 0);
-            return itemDate.getTime() === today.getTime();
+        // Filter and map orders
+        const mappedOrders = orders
+          .filter(o => o.status === "OPEN")
+          .map(order => {
+            const createdDate = order.createdAt ? utcDateStringToLocalDate(order.createdAt) : new Date();
+            return {
+              id: order.id,
+              name: order.createdBy?.fullName || "Customer",
+              time: formatTime(createdDate),
+              service: `${order.lines?.length || 0} items`,
+              note: order.notes || (order.paymentStatus === "PAID" ? "Paid" : order.paymentStatus === "PARTIALLY_PAID" ? "Partial" : "Unpaid"),
+              status: order.paymentStatus === "PAID" ? "Ready" : "Pending",
+              rawOrder: order,
+              date: createdDate,
+            };
           });
 
-          const futureOrders = mappedOrders.filter(o => {
-            const itemDate = new Date(o.date);
-            itemDate.setHours(0, 0, 0, 0);
-            return itemDate.getTime() > today.getTime();
-          });
-          setTodayItems(todayOrders);
-          setFutureItems(futureOrders);
-        } else {
-          // Fetch ALL reservations for merchant (so stylists can see all appointments)
-          const reservations = await fetchReservationsByMerchant(user.merchantId);
+        // Split into today and future
+        const todayOrders = mappedOrders.filter(o => {
+          const itemDate = new Date(o.date);
+          itemDate.setHours(0, 0, 0, 0);
+          return itemDate.getTime() === today.getTime();
+        });
 
-          // Map reservations and flag own appointments
-          const mappedReservations = reservations
-            .filter(r => r.status !== "CANCELLED" && r.status !== "COMPLETED")
-            .map(res => {
-              const startTime = res.startTime ? new Date(res.startTime) : new Date();
-              const isOwnAppointment = res.employee?.id === user.id;
-              return {
-                id: res.id,
-                name: res.customerContact?.name || "Client",
-                time: startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                service: res.service?.name || "Service",
-                note: res.customerContact?.phone || "",
-                status: res.status === "IN_PROGRESS" ? "Checked In" : res.status === "BOOKED" ? "Scheduled" : res.status,
-                rawReservation: res,
-                date: startTime,
-                isOwnAppointment,
-                employeeName: res.employee?.fullName || res.employee?.email || "Unknown",
-              };
-            });
+        const futureOrders = mappedOrders.filter(o => {
+          const itemDate = new Date(o.date);
+          itemDate.setHours(0, 0, 0, 0);
+          return itemDate.getTime() > today.getTime();
+        });
+        setTodayItems(todayOrders);
+        setFutureItems(futureOrders);
+      } else {
+        // Fetch ALL reservations for merchant (so stylists can see all appointments)
+        const reservations = await fetchReservationsByMerchant(user.merchantId);
 
-          // Split into today and future
-          const todayReservations = mappedReservations.filter(r => {
-            const itemDate = new Date(r.date);
-            itemDate.setHours(0, 0, 0, 0);
-            return itemDate.getTime() === today.getTime();
-          });
-
-          const futureReservations = mappedReservations.filter(r => {
-            const itemDate = new Date(r.date);
-            itemDate.setHours(0, 0, 0, 0);
-            return itemDate.getTime() > today.getTime();
+        // Map reservations and flag own appointments
+        const mappedReservations = reservations
+          .filter(r => r.status !== "CANCELLED" && r.status !== "COMPLETED")
+          .map(res => {
+            const startTime = res.startTime ? new Date(res.startTime) : new Date();
+            const isOwnAppointment = res.employee?.id === user.id;
+            return {
+              id: res.id,
+              name: res.customerContact?.name || "Client",
+              time: formatTime(startTime),
+              service: res.service?.name || "Service",
+              note: res.customerContact?.phone || "",
+              status: res.status === "IN_PROGRESS" ? "Checked In" : res.status === "BOOKED" ? "Scheduled" : res.status,
+              rawReservation: res,
+              date: startTime,
+              isOwnAppointment,
+              employeeName: res.employee?.fullName || res.employee?.email || "Unknown",
+            };
           });
 
-          setTodayItems(todayReservations);
-          setFutureItems(futureReservations);
-        }
-      } catch (err) {
-        console.error("Failed to fetch data:", err);
+        // Split into today and future
+        const todayReservations = mappedReservations.filter(r => {
+          const itemDate = new Date(r.date);
+          itemDate.setHours(0, 0, 0, 0);
+          return itemDate.getTime() === today.getTime();
+        });
+
+        const futureReservations = mappedReservations.filter(r => {
+          const itemDate = new Date(r.date);
+          itemDate.setHours(0, 0, 0, 0);
+          return itemDate.getTime() > today.getTime();
+        });
+
+        setTodayItems(todayReservations);
+        setFutureItems(futureReservations);
+      }
+    } catch (err) {
+      console.error("Failed to fetch data:", err);
+      // Only show error on initial load, not during polling
+      if (!isPolling) {
         const fallbackMessage = isBeautySpa
           ? "Unable to load your appointments. Please refresh the page."
           : "Unable to load today's orders. Please refresh the page.";
         setError(formatApiError(err, fallbackMessage));
-      } finally {
+      }
+    } finally {
+      if (!isPolling) {
         setLoading(false);
       }
-    };
-
-    loadData();
+    }
   }, [user?.merchantId, user?.id, isFoodService, isBeautySpa]);
+
+  // Initial load and polling for order status updates
+  useEffect(() => {
+    loadData(false);
+
+    // Set up polling interval for automatic refresh
+    const interval = setInterval(() => {
+      loadData(true);
+    }, POLL_INTERVAL);
+
+    // Cleanup interval on unmount
+    return () => clearInterval(interval);
+  }, [loadData, POLL_INTERVAL]);
+
+  // Refresh when navigating back from payment (via location.state.refresh)
+  useEffect(() => {
+    if (location.state?.refresh) {
+      loadData(false);
+      // Clear the refresh state to prevent re-fetching on subsequent renders
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state?.refresh, loadData, navigate, location.pathname]);
 
   // Group future items by date
   const groupedFutureItems = futureItems.reduce((acc, item) => {
-    const dateKey = new Date(item.date).toLocaleDateString(undefined, { 
-      weekday: 'long', 
-      month: 'long', 
-      day: 'numeric', 
-      year: 'numeric' 
-    });
+    const dateKey = formatDateWithWeekday(item.date);
     if (!acc[dateKey]) {
       acc[dateKey] = [];
     }
@@ -180,9 +205,7 @@ export default function Dashboard() {
     return acc;
   }, {});
 
-  const today = new Date();
-  const options = { month: "long", day: "numeric", year: "numeric" };
-  const formattedDate = today.toLocaleDateString(undefined, options);
+  const formattedDate = formatDate(new Date());
 
   const getStatusColor = (status) => {
     const statusColors = {
