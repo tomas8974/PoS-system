@@ -29,7 +29,9 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import SupervisorAccountIcon from "@mui/icons-material/SupervisorAccount";
+import StarIcon from "@mui/icons-material/Star";
 import Chip from "@mui/material/Chip";
+import Tooltip from "@mui/material/Tooltip";
 import EmployeeTypeChip from "../../components/common/EmployeeTypeChip";
 import AdminLayout from "../../components/layout/AdminLayout";
 import MerchantSelector from "../../components/common/MerchantSelector";
@@ -97,6 +99,7 @@ export default function EmployeeManagement() {
     status: (user.status || "ACTIVE") === "ACTIVE" ? "Active" : "Inactive",
     backendStatus: user.status || "ACTIVE",
     merchantId: user.merchantId || user.merchant_id,
+    isOwner: user.isOwner || user.is_owner || false,
   });
 
   // Fetch employees when merchant changes
@@ -544,7 +547,16 @@ export default function EmployeeManagement() {
                       <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
                         {emp.id?.substring(0, 8)}...
                       </TableCell>
-                      <TableCell>{emp.name}</TableCell>
+                      <TableCell>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                          {emp.name}
+                          {emp.isOwner && (
+                            <Tooltip title="Business Owner">
+                              <StarIcon sx={{ color: "#FFD700", fontSize: 18 }} />
+                            </Tooltip>
+                          )}
+                        </Box>
+                      </TableCell>
                       <TableCell>{emp.email}</TableCell>
                       <TableCell>
                         <Box component="span" sx={getRoleStyle(emp.role)}>

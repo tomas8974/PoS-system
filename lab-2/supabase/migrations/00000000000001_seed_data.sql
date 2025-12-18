@@ -145,7 +145,7 @@ BEGIN
     -- CPS Food Manager
     INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
     VALUES (food_manager_id, 'food_manager@cps.test', 'food_manager', 'Food Manager', password_hash, 'MANAGER', 'FOOD_SERVICE', 'ACTIVE', cps_food_id, NOW(), NOW(), 0);
-    INSERT INTO managers (id, merchant_id, created_at, updated_at) VALUES (food_manager_id, cps_food_id, NOW(), NOW());
+    INSERT INTO managers (id, merchant_id, is_owner, created_at, updated_at) VALUES (food_manager_id, cps_food_id, true, NOW(), NOW());
 
     -- CPS Food Employees
     INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
@@ -166,9 +166,9 @@ BEGIN
     VALUES
         (beauty_manager1_id, 'beauty_manager1@cps.test', 'beauty_manager1', 'Beauty Manager 1', password_hash, 'MANAGER', 'BEAUTY_SPA', 'ACTIVE', cps_beauty_id, NOW(), NOW(), 0),
         (beauty_manager2_id, 'beauty_manager2@cps.test', 'beauty_manager2', 'Beauty Manager 2', password_hash, 'MANAGER', 'BEAUTY_SPA', 'ACTIVE', cps_beauty_id, NOW(), NOW(), 0);
-    INSERT INTO managers (id, merchant_id, created_at, updated_at) VALUES
-        (beauty_manager1_id, cps_beauty_id, NOW(), NOW()),
-        (beauty_manager2_id, cps_beauty_id, NOW(), NOW());
+    INSERT INTO managers (id, merchant_id, is_owner, created_at, updated_at) VALUES
+        (beauty_manager1_id, cps_beauty_id, true, NOW(), NOW()),
+        (beauty_manager2_id, cps_beauty_id, false, NOW(), NOW());
 
     -- CPS Beauty Employees (3)
     INSERT INTO users (id, email, username, full_name, password_hash, role, employee_type, status, merchant_id, created_at, updated_at, version)
@@ -473,31 +473,25 @@ BEGIN
     INSERT INTO orders (id, status, payment_status, created_by, merchant_id, subtotal_cents, tax_cents, fee_cents, tip_cents, discount_cents, total_cents, closed_at, created_at, updated_at, version)
     VALUES (beauty_order2_id, 'CLOSED', 'PAID', beauty_emp1_id, cps_beauty_id, 5000, 450, 0, 500, 0, 5950, NOW() - INTERVAL '2 hours', NOW() - INTERVAL '3 hours', NOW(), 0);
 
-    -- Order lines for Beauty Order 2 (haircut service)
     INSERT INTO order_lines (id, order_id, service_id, employee_id, quantity, unit_price_cents, line_total_cents, created_at, updated_at, version)
     VALUES (gen_random_uuid(), beauty_order2_id, haircut_premium_id, beauty_emp1_id, 1, 5000, 5000, NOW(), NOW(), 0);
 
-    -- Order taxes for Beauty Order 2 (Service Tax 9% on 5000 = 450 cents)
     INSERT INTO order_taxes (id, order_id, tax_id, applied_type, applied_value, tax_amount_cents, created_at)
     VALUES (gen_random_uuid(), beauty_order2_id, service_tax_id, 'PERCENTAGE', 9, 450, NOW());
 
-    -- Payment for Beauty Order 2
     INSERT INTO order_payments (id, order_id, amount_cents, payment_method, status, gateway_ref_id, created_at, updated_at)
     VALUES (gen_random_uuid(), beauty_order2_id, 5950, 'CARD', 'CAPTURED', 'pi_mock_beauty2', NOW() - INTERVAL '2 hours', NOW());
 
-    -- Beauty Order 3: REFUNDED (was closed, then refunded)
+    -- Beauty Order 3: REFUNDED
     INSERT INTO orders (id, status, payment_status, created_by, merchant_id, subtotal_cents, tax_cents, fee_cents, tip_cents, discount_cents, total_cents, closed_at, created_at, updated_at, version)
     VALUES (beauty_order3_id, 'REFUNDED', 'PAID', beauty_emp2_id, cps_beauty_id, 6000, 540, 0, 0, 0, 6540, NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day' - INTERVAL '1 hour', NOW(), 0);
 
-    -- Order lines for Beauty Order 3 (massage service)
     INSERT INTO order_lines (id, order_id, service_id, employee_id, quantity, unit_price_cents, line_total_cents, created_at, updated_at, version)
     VALUES (gen_random_uuid(), beauty_order3_id, massage_swedish_id, beauty_emp2_id, 1, 6000, 6000, NOW(), NOW(), 0);
 
-    -- Order taxes for Beauty Order 3
     INSERT INTO order_taxes (id, order_id, tax_id, applied_type, applied_value, tax_amount_cents, created_at)
     VALUES (gen_random_uuid(), beauty_order3_id, service_tax_id, 'PERCENTAGE', 9, 540, NOW());
 
-    -- Original payment for Beauty Order 3
     INSERT INTO order_payments (id, order_id, amount_cents, payment_method, status, gateway_ref_id, created_at, updated_at)
     VALUES (gen_random_uuid(), beauty_order3_id, 6540, 'CARD', 'CAPTURED', 'pi_mock_beauty3', NOW() - INTERVAL '1 day', NOW());
 
@@ -505,19 +499,15 @@ BEGIN
     INSERT INTO orders (id, status, payment_status, created_by, merchant_id, discount_id, subtotal_cents, tax_cents, fee_cents, tip_cents, discount_cents, total_cents, closed_at, created_at, updated_at, version)
     VALUES (beauty_order4_id, 'CLOSED', 'PAID', beauty_emp3_id, cps_beauty_id, spaday15_id, 8000, 612, 300, 1000, 1200, 8712, NOW() - INTERVAL '6 hours', NOW() - INTERVAL '7 hours', NOW(), 0);
 
-    -- Order lines for Beauty Order 4 (deep tissue massage)
     INSERT INTO order_lines (id, order_id, service_id, employee_id, quantity, unit_price_cents, line_total_cents, created_at, updated_at, version)
     VALUES (gen_random_uuid(), beauty_order4_id, massage_deep_id, beauty_emp3_id, 1, 8000, 8000, NOW(), NOW(), 0);
 
-    -- Order taxes for Beauty Order 4 (9% on 8000-1200=6800 = 612 cents)
     INSERT INTO order_taxes (id, order_id, tax_id, applied_type, applied_value, tax_amount_cents, created_at)
     VALUES (gen_random_uuid(), beauty_order4_id, service_tax_id, 'PERCENTAGE', 9, 612, NOW());
 
-    -- Order fees for Beauty Order 4 (service charge)
     INSERT INTO order_fees (id, order_id, fee_id, applied_value, fee_amount_cents, created_at)
     VALUES (gen_random_uuid(), beauty_order4_id, service_charge_id, 300, 300, NOW());
 
-    -- Payment for Beauty Order 4
     INSERT INTO order_payments (id, order_id, amount_cents, payment_method, status, gateway_ref_id, created_at, updated_at)
     VALUES (gen_random_uuid(), beauty_order4_id, 8712, 'CARD', 'CAPTURED', 'pi_mock_beauty4', NOW() - INTERVAL '6 hours', NOW());
 
