@@ -37,6 +37,7 @@ import com.sales.pos_system.payment.dto.InitiatePaymentRequest;
 import com.sales.pos_system.payment.entity.OrderPayment;
 import com.sales.pos_system.payment.service.PaymentService;
 import com.sales.pos_system.pricing.dto.PricingResponse;
+import com.sales.pos_system.pricing.entity.Discount;
 import com.sales.pos_system.pricing.entity.Fee;
 import com.sales.pos_system.pricing.entity.Tax;
 import com.sales.pos_system.pricing.repository.FeeRepository;
@@ -118,6 +119,19 @@ public class OrderServiceImpl implements OrderService {
         savedOrder = orderRepository.save(savedOrder);
         log.info("Order created successfully with ID: {}, lines: {}", savedOrder.getId(), orderLines.size());
 
+        // computing totals
+        PricingResponse computed = pricingService.computeTotals(order.getMerchant().getId(), order.getLines());
+
+        Integer subtotalCents = computed.getSubtotalCents().intValue();
+        Integer taxCents = computed.getTaxCents().intValue();
+        Integer feeCents = order.getFees().stream().mapToInt(OrderFee::getFeeAmountCents).sum();
+
+
+        // compute: subtotal + tax + fees + tip - discount
+        Integer totalCents = subtotalCents + taxCents + feeCents;
+
+        savedOrder.setTotalCents(totalCents);
+        savedOrder = orderRepository.save(savedOrder);
         // Audit log: order created
         auditService.logAction(
                 user.getId(),
@@ -588,6 +602,8 @@ public class OrderServiceImpl implements OrderService {
         }
 
         order.setTipCents(tipCents);
+        Integer totalCents = order.getTotalCents() + tipCents;
+        order.setTotalCents(totalCents);
         order.setUpdatedAt(LocalDateTime.now());
         var savedOrder = orderRepository.save(order);
         log.info("Tip of {} cents applied to order: {}", tipCents, orderId);
@@ -637,6 +653,9 @@ public class OrderServiceImpl implements OrderService {
         }
 
         order.setDiscount(discount);
+        Integer totalDiscountCents = 0;
+        Integer totalCents = order.getTotalCents() + totalDiscountCents;
+        order.setTotalCents(totalCents);
         order.setUpdatedAt(LocalDateTime.now());
         var savedOrder = orderRepository.save(order);
         log.info("Discount {} applied to order: {}", discountId, orderId);
@@ -688,7 +707,8 @@ public class OrderServiceImpl implements OrderService {
                 .mapToInt(OrderTax::getTaxAmountCents)
                 .sum();
         order.setTaxCents(totalTaxCents);
-
+        Integer totalCents = order.getTotalCents() + totalTaxCents;
+        order.setTotalCents(totalCents);
         order.setUpdatedAt(LocalDateTime.now());
         var savedOrder = orderRepository.save(order);
         log.info("Taxes applied to order: {}. Total tax: {} cents", orderId, totalTaxCents);
@@ -721,6 +741,8 @@ public class OrderServiceImpl implements OrderService {
                 .mapToInt(OrderTax::getTaxAmountCents)
                 .sum();
         order.setTaxCents(totalTaxCents);
+        Integer totalCents = order.getTotalCents() - totalTaxCents;
+        order.setTotalCents(totalCents);
 
         order.setUpdatedAt(LocalDateTime.now());
         var savedOrder = orderRepository.save(order);
@@ -847,7 +869,8 @@ public class OrderServiceImpl implements OrderService {
                 .mapToInt(OrderFee::getFeeAmountCents)
                 .sum();
         order.setFeeCents(totalFeeCents);
-
+        Integer totalCents = order.getTotalCents() + totalFeeCents;
+        order.setTotalCents(totalCents);
         order.setUpdatedAt(LocalDateTime.now());
         var savedOrder = orderRepository.save(order);
         log.info("Fees applied to order: {}. Total fees: {} cents", orderId, totalFeeCents);
@@ -880,6 +903,8 @@ public class OrderServiceImpl implements OrderService {
                 .mapToInt(OrderFee::getFeeAmountCents)
                 .sum();
         order.setFeeCents(totalFeeCents);
+        Integer totalCents = order.getTotalCents() - totalFeeCents;
+        order.setTotalCents(totalCents);
 
         order.setUpdatedAt(LocalDateTime.now());
         var savedOrder = orderRepository.save(order);
