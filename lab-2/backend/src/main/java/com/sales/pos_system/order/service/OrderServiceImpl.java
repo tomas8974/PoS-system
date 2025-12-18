@@ -37,6 +37,7 @@ import com.sales.pos_system.payment.dto.InitiatePaymentRequest;
 import com.sales.pos_system.payment.entity.OrderPayment;
 import com.sales.pos_system.payment.service.PaymentService;
 import com.sales.pos_system.pricing.dto.PricingResponse;
+import com.sales.pos_system.pricing.entity.Discount;
 import com.sales.pos_system.pricing.entity.Fee;
 import com.sales.pos_system.pricing.entity.Tax;
 import com.sales.pos_system.pricing.repository.FeeRepository;
@@ -118,6 +119,19 @@ public class OrderServiceImpl implements OrderService {
         savedOrder = orderRepository.save(savedOrder);
         log.info("Order created successfully with ID: {}, lines: {}", savedOrder.getId(), orderLines.size());
 
+        // computing totals
+        PricingResponse computed = pricingService.computeTotals(order.getMerchant().getId(), order.getLines());
+
+        Integer subtotalCents = computed.getSubtotalCents().intValue();
+        Integer taxCents = computed.getTaxCents().intValue();
+        Integer feeCents = order.getFees().stream().mapToInt(OrderFee::getFeeAmountCents).sum();
+
+
+        // compute: subtotal + tax + fees + tip - discount
+        Integer totalCents = subtotalCents + taxCents + feeCents;
+
+        savedOrder.setTotalCents(totalCents);
+        savedOrder = orderRepository.save(savedOrder);
         // Audit log: order created
         auditService.logAction(
                 user.getId(),
@@ -135,27 +149,33 @@ public class OrderServiceImpl implements OrderService {
     public PaymentIntentResponse initiatePayment(UUID orderId, InitiatePaymentRequest request) {
         log.info("Initiating payment for order: {}, method: {}", orderId, request.getMethod());
         Order order = getOrderOrThrow(orderId);
-        Merchant merchant = order.getMerchant();
 
         if (order.getLines().isEmpty()) {
             log.error("Cannot initiate payment for empty order: {}", orderId);
             throw new BusinessException("Cannot initiate payment for an empty order");
         }
-        log.debug("Computing order total for order: {}", orderId);
-        PricingResponse pricing = pricingService.computeTotals(merchant.getId(), order.getLines());
 
-        // Calculate final amount: subtotal + tax + fees + tip - discount
-        int subtotalCents = pricing.getSubtotalCents().intValue();
-        int taxCents = pricing.getTaxCents().intValue();
-        int feeCents = order.getFees().stream()
-                .mapToInt(OrderFee::getFeeAmountCents)
+        // Calculate final amount from actual order data (not recomputed)
+        // This ensures taxes/fees added to the order are included
+        int subtotalCents = order.getLines().stream()
+                .mapToInt(line -> line.getLineTotalCents() != null ? line.getLineTotalCents() : 0)
                 .sum();
+        int taxCents = order.getTaxes() != null ? order.getTaxes().stream()
+                .mapToInt(t -> t.getTaxAmountCents() != null ? t.getTaxAmountCents() : 0)
+                .sum() : 0;
+        int feeCents = order.getFees() != null ? order.getFees().stream()
+                .mapToInt(f -> f.getFeeAmountCents() != null ? f.getFeeAmountCents() : 0)
+                .sum() : 0;
         int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
         int discountCents = 0;
 
-        // Calculate discount if order has one
+        // Use stored discount amount if available, otherwise calculate
         if (order.getDiscount() != null) {
-            discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+            if (order.getDiscountCents() != null) {
+                discountCents = order.getDiscountCents();
+            } else {
+                discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+            }
         }
 
         int totalCents = Math.max(0, subtotalCents + taxCents + feeCents + tipCents - discountCents);
@@ -240,6 +260,8 @@ public class OrderServiceImpl implements OrderService {
         OrderLine orderLine = createOrderLine(order, request);
         var savedOrderLine = orderLineRepository.save(orderLine);
         order.addLine(savedOrderLine);
+        // Recalculate all order totals after adding line
+        recalculateOrderTotals(order);
         var savedOrder = orderRepository.save(order);
         log.info("Line added to order: {}, lineId: {}", orderId, savedOrderLine.getId());
 
@@ -286,6 +308,8 @@ public class OrderServiceImpl implements OrderService {
 
         order.removeLine(orderLine);
         orderLineRepository.delete(orderLine);
+        // Recalculate all order totals after removing line
+        recalculateOrderTotals(order);
         var savedOrder = orderRepository.save(order);
         log.info("Line removed from order: {}, remaining lines: {}", orderId, savedOrder.getLines().size());
 
@@ -360,6 +384,8 @@ public class OrderServiceImpl implements OrderService {
             }
         }
 
+        // Recalculate all order totals after item changes
+        recalculateOrderTotals(order);
         order.setUpdatedAt(LocalDateTime.now());
         var savedOrder = orderRepository.save(order);
         log.info("Order {} updated successfully", orderId);
@@ -384,6 +410,51 @@ public class OrderServiceImpl implements OrderService {
         }
 
         return 0;
+    }
+
+    /**
+     * Recalculate and persist all order totals from current order data.
+     * This ensures subtotal, tax, fee, discount, and total are always consistent.
+     */
+    private void recalculateOrderTotals(Order order) {
+        // Subtotal from order lines
+        int subtotalCents = order.getLines().stream()
+                .mapToInt(line -> line.getLineTotalCents() != null ? line.getLineTotalCents() : 0)
+                .sum();
+        order.setSubtotalCents(subtotalCents);
+
+        // Tax from applied order taxes
+        int taxCents = order.getTaxes() != null ? order.getTaxes().stream()
+                .mapToInt(t -> t.getTaxAmountCents() != null ? t.getTaxAmountCents() : 0)
+                .sum() : 0;
+        order.setTaxCents(taxCents);
+
+        // Fees from applied order fees
+        int feeCents = order.getFees() != null ? order.getFees().stream()
+                .mapToInt(f -> f.getFeeAmountCents() != null ? f.getFeeAmountCents() : 0)
+                .sum() : 0;
+        order.setFeeCents(feeCents);
+
+        // Tip (already stored on order)
+        int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
+
+        // Discount - calculate if not already stored
+        int discountCents = 0;
+        if (order.getDiscount() != null) {
+            if (order.getDiscountCents() != null && order.getDiscountCents() > 0) {
+                discountCents = order.getDiscountCents();
+            } else {
+                discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+                order.setDiscountCents(discountCents);
+            }
+        }
+
+        // Total = subtotal + tax + fees + tip - discount
+        int totalCents = Math.max(0, subtotalCents + taxCents + feeCents + tipCents - discountCents);
+        order.setTotalCents(totalCents);
+
+        log.debug("Order {} totals recalculated: subtotal={}, tax={}, fee={}, tip={}, discount={}, total={}",
+                order.getId(), subtotalCents, taxCents, feeCents, tipCents, discountCents, totalCents);
     }
 
     @Override
@@ -420,19 +491,27 @@ public class OrderServiceImpl implements OrderService {
             commitStock(order.getLines());
         }
 
-        // Compute and persist order totals
-        PricingResponse pricing = pricingService.computeTotals(order.getMerchant().getId(), order.getLines());
-        int subtotalCents = pricing.getSubtotalCents().intValue();
-        int taxCents = pricing.getTaxCents().intValue();
-        int feeCents = order.getFees().stream()
-                .mapToInt(OrderFee::getFeeAmountCents)
+        // Compute totals from actual order data (not recomputed)
+        // This ensures taxes/fees added to the order are properly recorded
+        int subtotalCents = order.getLines().stream()
+                .mapToInt(line -> line.getLineTotalCents() != null ? line.getLineTotalCents() : 0)
                 .sum();
+        int taxCents = order.getTaxes() != null ? order.getTaxes().stream()
+                .mapToInt(t -> t.getTaxAmountCents() != null ? t.getTaxAmountCents() : 0)
+                .sum() : 0;
+        int feeCents = order.getFees() != null ? order.getFees().stream()
+                .mapToInt(f -> f.getFeeAmountCents() != null ? f.getFeeAmountCents() : 0)
+                .sum() : 0;
         int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
 
-        // Calculate discount if present
+        // Use stored discount amount if available, otherwise calculate
         int discountCents = 0;
         if (order.getDiscount() != null) {
-            discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+            if (order.getDiscountCents() != null) {
+                discountCents = order.getDiscountCents();
+            } else {
+                discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+            }
             log.info("Order {} discount: {} cents", orderId, discountCents);
 
             // Auto-deduct gift card balance if non-reusable (gift card)
@@ -491,6 +570,32 @@ public class OrderServiceImpl implements OrderService {
                 }
             }
         }
+
+        // Compute and persist breakdown totals before cancelling (for history display)
+        int subtotalCents = order.getLines().stream()
+                .mapToInt(line -> line.getLineTotalCents() != null ? line.getLineTotalCents() : 0)
+                .sum();
+        int taxCents = order.getTaxes() != null ? order.getTaxes().stream()
+                .mapToInt(t -> t.getTaxAmountCents() != null ? t.getTaxAmountCents() : 0)
+                .sum() : 0;
+        int feeCents = order.getFees() != null ? order.getFees().stream()
+                .mapToInt(f -> f.getFeeAmountCents() != null ? f.getFeeAmountCents() : 0)
+                .sum() : 0;
+        int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
+        int discountCents = 0;
+        if (order.getDiscount() != null) {
+            discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+        }
+        int totalCents = Math.max(0, subtotalCents + taxCents + feeCents + tipCents - discountCents);
+
+        order.setSubtotalCents(subtotalCents);
+        order.setTaxCents(taxCents);
+        order.setFeeCents(feeCents);
+        order.setDiscountCents(discountCents);
+        order.setTotalCents(totalCents);
+        log.debug("Order {} totals computed: subtotal={}, tax={}, fee={}, tip={}, discount={}, total={}",
+                orderId, subtotalCents, taxCents, feeCents, tipCents, discountCents, totalCents);
+
         order.setStatus(OrderStatus.CANCELLED);
         order.setUpdatedAt(LocalDateTime.now());
         order.setClosedAt(order.getUpdatedAt());
@@ -523,9 +628,35 @@ public class OrderServiceImpl implements OrderService {
 
         log.debug("Total paid for order: {}: {} cents", orderId, totalPaidCents + amountCents);
 
+        // Calculate order total from actual order data (not recomputed)
+        // This ensures taxes/fees/tips/discounts added to the order are included
+        int subtotalCents = order.getLines().stream()
+                .mapToInt(line -> line.getLineTotalCents() != null ? line.getLineTotalCents() : 0)
+                .sum();
+        int taxCents = order.getTaxCents() != null ? order.getTaxCents() :
+                (order.getTaxes() != null ? order.getTaxes().stream()
+                    .mapToInt(t -> t.getTaxAmountCents() != null ? t.getTaxAmountCents() : 0)
+                    .sum() : 0);
+        int feeCents = order.getFeeCents() != null ? order.getFeeCents() :
+                (order.getFees() != null ? order.getFees().stream()
+                    .mapToInt(f -> f.getFeeAmountCents() != null ? f.getFeeAmountCents() : 0)
+                    .sum() : 0);
+        int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
+        int discountCents = 0;
+        if (order.getDiscount() != null) {
+            if (order.getDiscountCents() != null) {
+                discountCents = order.getDiscountCents();
+            } else {
+                discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+            }
+        }
+
+        int orderTotalCents = Math.max(0, subtotalCents + taxCents + feeCents + tipCents - discountCents);
+        log.debug("Order {} total: {} cents (subtotal: {}, tax: {}, fees: {}, tip: {}, discount: {})",
+                orderId, orderTotalCents, subtotalCents, taxCents, feeCents, tipCents, discountCents);
+
         // Update payment status
-        PricingResponse orderTotal = pricingService.computeTotals(order.getMerchant().getId(), order.getLines());
-        if ((totalPaidCents + amountCents) >= orderTotal.getTotalCents().multiply(BigDecimal.valueOf(100)).intValue()) {
+        if ((totalPaidCents + amountCents) >= orderTotalCents) {
             log.debug("Order: {} fully paid, updating payment status to PAID", orderId);
             order.setPaymentStatus(PaymentStatus.PAID);
         } else {
@@ -548,6 +679,8 @@ public class OrderServiceImpl implements OrderService {
         }
 
         order.setTipCents(tipCents);
+        // Recalculate all order totals
+        recalculateOrderTotals(order);
         order.setUpdatedAt(LocalDateTime.now());
         var savedOrder = orderRepository.save(order);
         log.info("Tip of {} cents applied to order: {}", tipCents, orderId);
@@ -597,9 +730,19 @@ public class OrderServiceImpl implements OrderService {
         }
 
         order.setDiscount(discount);
+
+        // Calculate and persist discount amount first (needs subtotal)
+        int subtotalCents = order.getLines().stream()
+                .mapToInt(line -> line.getLineTotalCents() != null ? line.getLineTotalCents() : 0)
+                .sum();
+        int discountAmount = calculateDiscountAmount(discount, subtotalCents);
+        order.setDiscountCents(discountAmount);
+
+        // Recalculate all order totals
+        recalculateOrderTotals(order);
         order.setUpdatedAt(LocalDateTime.now());
         var savedOrder = orderRepository.save(order);
-        log.info("Discount {} applied to order: {}", discountId, orderId);
+        log.info("Discount {} applied to order: {}, {} cents off", discountId, orderId, discountAmount);
 
         return savedOrder;
     }
@@ -643,15 +786,11 @@ public class OrderServiceImpl implements OrderService {
             log.debug("Applied tax {} ({}) to order {}: {} cents", tax.getName(), tax.getType(), orderId, taxAmountCents);
         }
 
-        // Recalculate order totals with taxes
-        int totalTaxCents = order.getTaxes().stream()
-                .mapToInt(OrderTax::getTaxAmountCents)
-                .sum();
-        order.setTaxCents(totalTaxCents);
-
+        // Recalculate all order totals
+        recalculateOrderTotals(order);
         order.setUpdatedAt(LocalDateTime.now());
         var savedOrder = orderRepository.save(order);
-        log.info("Taxes applied to order: {}. Total tax: {} cents", orderId, totalTaxCents);
+        log.info("Taxes applied to order: {}. Total tax: {} cents", orderId, order.getTaxCents());
         return savedOrder;
     }
 
@@ -676,15 +815,11 @@ public class OrderServiceImpl implements OrderService {
         order.removeTax(orderTax);
         orderTaxRepository.delete(orderTax);
 
-        // Recalculate order totals
-        int totalTaxCents = order.getTaxes().stream()
-                .mapToInt(OrderTax::getTaxAmountCents)
-                .sum();
-        order.setTaxCents(totalTaxCents);
-
+        // Recalculate all order totals
+        recalculateOrderTotals(order);
         order.setUpdatedAt(LocalDateTime.now());
         var savedOrder = orderRepository.save(order);
-        log.info("Tax removed from order: {}. New total tax: {} cents", orderId, totalTaxCents);
+        log.info("Tax removed from order: {}. New total tax: {} cents", orderId, order.getTaxCents());
         return savedOrder;
     }
 
@@ -802,15 +937,11 @@ public class OrderServiceImpl implements OrderService {
                     fee.getName(), fee.getId(), orderId, fee.getValue());
         }
 
-        // Recalculate order totals with fees
-        int totalFeeCents = order.getFees().stream()
-                .mapToInt(OrderFee::getFeeAmountCents)
-                .sum();
-        order.setFeeCents(totalFeeCents);
-
+        // Recalculate all order totals
+        recalculateOrderTotals(order);
         order.setUpdatedAt(LocalDateTime.now());
         var savedOrder = orderRepository.save(order);
-        log.info("Fees applied to order: {}. Total fees: {} cents", orderId, totalFeeCents);
+        log.info("Fees applied to order: {}. Total fees: {} cents", orderId, order.getFeeCents());
         return savedOrder;
     }
 
@@ -835,15 +966,11 @@ public class OrderServiceImpl implements OrderService {
         order.removeFee(orderFee);
         orderFeeRepository.delete(orderFee);
 
-        // Recalculate order totals
-        int totalFeeCents = order.getFees().stream()
-                .mapToInt(OrderFee::getFeeAmountCents)
-                .sum();
-        order.setFeeCents(totalFeeCents);
-
+        // Recalculate all order totals
+        recalculateOrderTotals(order);
         order.setUpdatedAt(LocalDateTime.now());
         var savedOrder = orderRepository.save(order);
-        log.info("Fee removed from order: {}. New total fees: {} cents", orderId, totalFeeCents);
+        log.info("Fee removed from order: {}. New total fees: {} cents", orderId, order.getFeeCents());
         return savedOrder;
     }
 

@@ -138,7 +138,7 @@ public class OrderController {
     }
 
     @PostMapping("/{id}/cancel")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> cancelOrder(@PathVariable UUID id) {
         log.info("POST /api/orders/{} - Cancelling order", id);
         OrderResponse response = orderMapper.toResponse(orderService.cancelOrder(id));
@@ -147,7 +147,7 @@ public class OrderController {
     }
 
     @PostMapping("/{id}/refund")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<OrderResponse> refundOrder(@PathVariable UUID id) {
         log.info("POST /api/orders/{}/refund - Refunding order", id);
         OrderResponse response = orderMapper.toResponse(orderService.refundOrder(id));

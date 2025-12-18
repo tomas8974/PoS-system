@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS "public"."admins" (
 CREATE TABLE IF NOT EXISTS "public"."managers" (
     "id" uuid NOT NULL,
     "merchant_id" uuid NOT NULL,
+    "is_owner" boolean DEFAULT false,
     "created_at" timestamp without time zone DEFAULT now(),
     "updated_at" timestamp without time zone DEFAULT now()
 );

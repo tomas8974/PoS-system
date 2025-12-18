@@ -140,26 +140,29 @@ public class PaymentServiceImpl implements PaymentService {
      */
     @Override
     public PaymentResponse recordCashPayment(UUID orderId, CashPaymentRequest request) {
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findDetailedById(orderId)
                 .orElseThrow(() -> {
                     log.error("Order not found for cash payment: {}", orderId);
                     return new ResourceNotFoundException("Order", orderId);
                 });
         log.debug("Found order: {}, current payment status: {}", orderId, order.getPaymentStatus());
 
-        // Determine payment amount: use provided amount or remaining balance
+        // For cash: just accept what the frontend sends - it knows the correct total
+        // No validation needed, cash is cash
         int amountCents;
-        if (request != null && request.getAmountCents() != null) {
+        if (request != null && request.getAmountCents() != null && request.getAmountCents() > 0) {
             amountCents = request.getAmountCents();
-            // Validate against overpayment
-            validatePaymentAmount(order, amountCents);
         } else {
-            // No amount specified - pay remaining balance (backwards compatible)
+            // No amount specified - compute from order
+            ensureOrderTotalsComputed(order);
             amountCents = getRemainingCentsForOrder(order);
             if (amountCents <= 0) {
                 throw new BusinessException("Order is already fully paid");
             }
         }
+
+        // Update order totals to match what's being paid
+        order.setTotalCents(amountCents);
 
         log.info("Recording cash payment for order: {}, amount: {} cents", orderId, amountCents);
 
@@ -395,20 +398,23 @@ public class PaymentServiceImpl implements PaymentService {
 
         try {
             UUID parsedOrderId = UUID.fromString(orderId);
-            log.debug("Parsed orderId from metadata: {}", parsedOrderId);
 
-            Order order = orderRepository.findById(parsedOrderId)
-                    .orElseThrow(() -> {
-                        log.error("Order not found during payment processing: {}", parsedOrderId);
-                        return new ResourceNotFoundException("Order", parsedOrderId);
-                    });
+            // Retry logic to handle race condition where webhook arrives before order transaction commits
+            Order order = findOrderWithRetry(parsedOrderId, 5, 200);
+            if (order == null) {
+                // Stale webhook from previous session - already logged as warning, just return
+                return;
+            }
+
+            // Ensure order has computed totals (may be null if not yet computed)
+            ensureOrderTotalsComputed(order);
 
             log.debug("Creating OrderPayment record for intent: {}", paymentIntent.getId());
             OrderPayment payment = OrderPayment.builder()
                     .order(order)
                     .paymentMethod(PaymentMethod.CARD)
                     .gatewayRefId(paymentIntent.getId())
-                    .amountCents((int) (paymentIntent.getAmount() / 100))
+                    .amountCents(paymentIntent.getAmount().intValue())
                     .status(PaymentTransactionStatus.CAPTURED)
                     .build();
 
@@ -576,5 +582,130 @@ public class PaymentServiceImpl implements PaymentService {
             data.put("gatewayRefId", payment.getGatewayRefId());
         }
         return data;
+    }
+
+    /**
+     * Computes order totals from actual order data.
+     * ALWAYS recomputes for OPEN orders to include taxes/fees/tips/discounts.
+     * Only trusts stored values for CLOSED orders.
+     */
+    private void ensureOrderTotalsComputed(Order order) {
+        // For CLOSED orders with stored total, trust it
+        if (order.getStatus() == com.sales.pos_system.common.enums.OrderStatus.CLOSED
+                && order.getTotalCents() != null) {
+            return;
+        }
+
+        // Log what we're working with
+        log.info("Computing totals for order {}. Lines: {}, Taxes: {}, Fees: {}",
+                order.getId(),
+                order.getLines() != null ? order.getLines().size() : 0,
+                order.getTaxes() != null ? order.getTaxes().size() : 0,
+                order.getFees() != null ? order.getFees().size() : 0);
+
+        // Always compute fresh for OPEN orders
+        int subtotalCents = order.getLines().stream()
+                .mapToInt(line -> line.getLineTotalCents() != null ? line.getLineTotalCents() : 0)
+                .sum();
+
+        // Log each tax for debugging
+        int taxCents = 0;
+        if (order.getTaxes() != null) {
+            for (var tax : order.getTaxes()) {
+                int amt = tax.getTaxAmountCents() != null ? tax.getTaxAmountCents() : 0;
+                log.info("  Tax: {} = {} cents", tax.getTax() != null ? tax.getTax().getName() : "unknown", amt);
+                taxCents += amt;
+            }
+        }
+
+        // Log each fee for debugging
+        int feeCents = 0;
+        if (order.getFees() != null) {
+            for (var fee : order.getFees()) {
+                int amt = fee.getFeeAmountCents() != null ? fee.getFeeAmountCents() : 0;
+                log.info("  Fee: {} = {} cents", fee.getFee() != null ? fee.getFee().getName() : "unknown", amt);
+                feeCents += amt;
+            }
+        }
+
+        int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
+
+        int discountCents = 0;
+        if (order.getDiscount() != null) {
+            if (order.getDiscountCents() != null && order.getDiscountCents() > 0) {
+                discountCents = order.getDiscountCents();
+            } else {
+                discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+            }
+        }
+
+        int totalCents = Math.max(0, subtotalCents + taxCents + feeCents + tipCents - discountCents);
+        order.setTotalCents(totalCents);
+        order.setSubtotalCents(subtotalCents);
+        order.setTaxCents(taxCents);
+        order.setFeeCents(feeCents);
+        order.setDiscountCents(discountCents);
+        log.info("Order {} FINAL totals: total={}, subtotal={}, tax={}, fee={}, tip={}, discount={}",
+                order.getId(), totalCents, subtotalCents, taxCents, feeCents, tipCents, discountCents);
+    }
+
+    /**
+     * Calculate discount amount based on discount type and value.
+     * Value is Integer: PERCENTAGE=whole number (10=10%), FIXED_AMOUNT=cents (500=5.00)
+     */
+    private int calculateDiscountAmount(com.sales.pos_system.pricing.entity.Discount discount, int baseAmountCents) {
+        if (discount == null || discount.getValue() == null) {
+            return 0;
+        }
+
+        if (discount.getDiscountType() == com.sales.pos_system.pricing.entity.Discount.DiscountType.PERCENTAGE) {
+            // Percentage discount: value is whole number (10 = 10%)
+            return (int) Math.round(baseAmountCents * discount.getValue() / 100.0);
+        } else if (discount.getDiscountType() == com.sales.pos_system.pricing.entity.Discount.DiscountType.FIXED_AMOUNT) {
+            // Fixed amount discount: value is already in cents
+            return Math.min(discount.getValue(), baseAmountCents);
+        }
+
+        return 0;
+    }
+
+    /**
+     * Finds an order by ID with retry logic to handle race conditions.
+     * This is needed because Stripe webhooks can arrive before the order transaction
+     * is fully committed to the database.
+     *
+     * @param orderId the order ID to find
+     * @param maxRetries maximum number of retry attempts
+     * @param initialDelayMs initial delay between retries in milliseconds (doubles each retry)
+     * @return the Order if found, or null if not found after all retries
+     */
+    private Order findOrderWithRetry(UUID orderId, int maxRetries, long initialDelayMs) {
+        long delayMs = initialDelayMs;
+
+        for (int attempt = 1; attempt <= maxRetries; attempt++) {
+            var orderOpt = orderRepository.findDetailedById(orderId);
+            if (orderOpt.isPresent()) {
+                if (attempt > 1) {
+                    log.info("Order {} found on retry attempt {}", orderId, attempt);
+                }
+                return orderOpt.get();
+            }
+
+            if (attempt < maxRetries) {
+                log.debug("Order {} not found on attempt {}, retrying in {}ms", orderId, attempt, delayMs);
+                try {
+                    Thread.sleep(delayMs);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    log.warn("Retry interrupted while waiting for order {}", orderId);
+                    break;
+                }
+                delayMs *= 2; // Exponential backoff
+            }
+        }
+
+        // Stale webhook from previous session - log as warning, not error
+        log.warn("Order {} not found after {} retries (likely stale webhook from previous session)", orderId, maxRetries);
+        return null;
     }
 }

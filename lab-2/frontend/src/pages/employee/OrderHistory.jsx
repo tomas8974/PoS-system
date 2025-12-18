@@ -53,13 +53,25 @@ export default function OrderHistory() {
 
       // Map paginated response content to display format
       const historyOrders = (data.content || data).map(order => {
-        const totalCents = order.lines?.reduce((sum, line) => sum + (line.lineTotalCents || 0), 0) || 0;
+        // Get breakdown values from order response
+        const subtotal = order.subtotalCents || 0;
+        const tax = order.taxCents || 0;
+        const fee = order.feeCents || 0;
+        const tip = order.tipCents || 0;
+        const discount = order.discountCents || 0;
+        const total = order.totalCents || (subtotal + tax + fee + tip - discount);
+
         return {
           id: order.id,
           status: order.status,
           date: formatDate(order.closedAt || order.createdAt),
           customer: order.createdBy?.fullName || "Unknown",
-          total: totalCents / 100,
+          total: total / 100,
+          subtotal: subtotal / 100,
+          tax: tax / 100,
+          fee: fee / 100,
+          tip: tip / 100,
+          discount: discount / 100,
           category: order.lines?.[0]?.service?.name || order.lines?.[0]?.product?.name || "General",
           rawOrder: order,
           refundedAmount: 0,
@@ -304,6 +316,13 @@ export default function OrderHistory() {
                       <strong>Customer:</strong> {order.customer}
                     </Typography>
                     <Typography variant="body2" sx={{ color: "gray" }}>
+                      <strong>Subtotal:</strong> €{order.subtotal.toFixed(2)}
+                      {order.tax > 0 && <span style={{ marginLeft: 8 }}>| <strong>Tax:</strong> €{order.tax.toFixed(2)}</span>}
+                      {order.fee > 0 && <span style={{ marginLeft: 8 }}>| <strong>Fees:</strong> €{order.fee.toFixed(2)}</span>}
+                      {order.tip > 0 && <span style={{ marginLeft: 8 }}>| <strong>Tip:</strong> €{order.tip.toFixed(2)}</span>}
+                      {order.discount > 0 && <span style={{ marginLeft: 8, color: "#2e7d32" }}>| <strong>Discount:</strong> -€{order.discount.toFixed(2)}</span>}
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: "gray", fontWeight: "bold" }}>
                       <strong>Total:</strong> €{order.total.toFixed(2)}
                       {order.hasRefunds && order.refundedAmount > 0 && (
                         <span style={{ color: "#d32f2f", marginLeft: 8 }}>

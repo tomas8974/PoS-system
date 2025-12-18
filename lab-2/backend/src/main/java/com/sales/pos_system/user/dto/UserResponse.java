@@ -22,6 +22,7 @@ public class UserResponse {
     private EmployeeType employeeType;
     private UserStatus status;
     private boolean isSuperAdmin; // NEW: true if username='root'
+    private Boolean isOwner;      // For managers: true if they own the business
 
     // Manager info (populated when requested)
     private List<ManagerInfo> managers;

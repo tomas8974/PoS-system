@@ -12,7 +12,7 @@ import org.springframework.data.domain.Pageable;
 
 public interface ReservationService {
 
-    Reservation createReservation(UUID merchantId, ReservationCreateRequest request);
+    ReservationCreateResult createReservation(UUID merchantId, ReservationCreateRequest request);
 
     Reservation getReservationById(UUID id);
 

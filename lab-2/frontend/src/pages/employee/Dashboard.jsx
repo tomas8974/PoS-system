@@ -13,16 +13,22 @@ import {
   Accordion,
   AccordionSummary,
   AccordionDetails,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
 } from "@mui/material";
 import RestaurantIcon from "@mui/icons-material/Restaurant";
 import SpaIcon from "@mui/icons-material/Spa";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AddIcon from "@mui/icons-material/Add";
 import EventIcon from "@mui/icons-material/Event";
+import CancelIcon from "@mui/icons-material/Cancel";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
-import { fetchOrders } from "../../api/orderApi";
+import { fetchOrders, cancelOrder } from "../../api/orderApi";
 import { fetchReservationsByMerchant } from "../../api/reservationApi";
 import { formatApiError } from "../../utils/errorUtils";
 import { utcDateStringToLocalDate, formatDate, formatDateWithWeekday, formatTime } from "../../utils/formatters";
@@ -36,6 +42,11 @@ export default function Dashboard() {
   const [futureItems, setFutureItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Cancel order state
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [orderToCancel, setOrderToCancel] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const employeeType = user?.employeeType;
   const isFoodService = employeeType === "FOOD_SERVICE";
@@ -172,6 +183,35 @@ export default function Dashboard() {
       }
     }
   }, [user?.merchantId, user?.id, isFoodService, isBeautySpa]);
+
+  // Cancel order handlers
+  const handleCancelClick = (item) => {
+    setOrderToCancel(item);
+    setCancelDialogOpen(true);
+  };
+
+  const handleCancelConfirm = async () => {
+    if (!orderToCancel) return;
+
+    try {
+      setCancelling(true);
+      await cancelOrder(orderToCancel.id);
+      setCancelDialogOpen(false);
+      setOrderToCancel(null);
+      // Reload data to reflect the change
+      await loadData(false);
+    } catch (err) {
+      console.error("Failed to cancel order:", err);
+      setError(formatApiError(err, "Failed to cancel order"));
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const handleCancelDialogClose = () => {
+    setCancelDialogOpen(false);
+    setOrderToCancel(null);
+  };
 
   // Initial load and polling for order status updates
   useEffect(() => {
@@ -336,6 +376,18 @@ export default function Dashboard() {
           >
             {config.actionLabel}
           </Button>
+          {/* Cancel button - only for orders, not reservations */}
+          {!isBeautySpa && item.rawOrder && (
+            <Button
+              variant="outlined"
+              size="small"
+              color="error"
+              startIcon={<CancelIcon />}
+              onClick={() => handleCancelClick(item)}
+            >
+              Cancel
+            </Button>
+          )}
         </Box>
       </Box>
     </Card>
@@ -469,6 +521,39 @@ export default function Dashboard() {
           </>
         )}
       </Container>
+
+      {/* Cancel Order Confirmation Dialog */}
+      <Dialog open={cancelDialogOpen} onClose={handleCancelDialogClose}>
+        <DialogTitle>Cancel Order</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Are you sure you want to cancel this order?
+            {orderToCancel && (
+              <>
+                <br /><br />
+                <strong>Customer:</strong> {orderToCancel.name}
+                <br />
+                <strong>Items:</strong> {orderToCancel.service}
+              </>
+            )}
+            <br /><br />
+            This action cannot be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCancelDialogClose} disabled={cancelling}>
+            Keep Order
+          </Button>
+          <Button
+            onClick={handleCancelConfirm}
+            color="error"
+            variant="contained"
+            disabled={cancelling}
+          >
+            {cancelling ? "Cancelling..." : "Cancel Order"}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </EmployeeLayout>
   );
 }

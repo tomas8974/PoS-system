@@ -39,6 +39,10 @@ public class Manager {
     @JoinColumn(name = "merchant_id", nullable = false)
     private Merchant merchant;
 
+    @Column(name = "is_owner")
+    @Builder.Default
+    private Boolean isOwner = false;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

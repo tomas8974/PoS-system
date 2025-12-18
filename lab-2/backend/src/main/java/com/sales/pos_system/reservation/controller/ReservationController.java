@@ -33,8 +33,9 @@ public class ReservationController {
     public ResponseEntity<ReservationResponse> createReservation(
             @RequestParam UUID merchantId,
             @Valid @RequestBody ReservationCreateRequest request) {
+        ReservationCreateResult result = reservationService.createReservation(merchantId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(mapToResponse(reservationService.createReservation(merchantId, request)));
+                .body(mapToResponse(result.getReservation(), result.isSmsSent()));
     }
 
     @GetMapping("/{id}")
@@ -131,6 +132,10 @@ public class ReservationController {
     }
 
     private ReservationResponse mapToResponse(Reservation reservation) {
+        return mapToResponse(reservation, null);
+    }
+
+    private ReservationResponse mapToResponse(Reservation reservation, Boolean smsSent) {
         return ReservationResponse.builder()
                 .id(reservation.getId())
                 .merchantId(reservation.getMerchant().getId())
@@ -142,6 +147,7 @@ public class ReservationController {
                 .status(reservation.getStatus())
                 .startTime(reservation.getStartTime())
                 .endTime(reservation.getEndTime())
+                .smsSent(smsSent)
                 .build();
     }
 }

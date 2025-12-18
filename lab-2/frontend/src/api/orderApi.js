@@ -47,8 +47,8 @@ export async function cancelOrder(orderId) {
 }
 
 // Add order line
-export async function addOrderLine(orderId, lineData) {
-    const response = await apiClient.post(`/orders/${orderId}/lines`, lineData);
+export async function addOrderLine(orderId, merchantId, lineData) {
+    const response = await apiClient.post(`/orders/${merchantId}/${orderId}/lines`, lineData);
     return response.data;
 }
 

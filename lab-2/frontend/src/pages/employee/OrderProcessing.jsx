@@ -56,7 +56,10 @@ import {
   applyDiscount,
   applyOrderTaxes,
   applyOrderFees,
+  addOrderLine,
+  fetchOrderById,
 } from "../../api/orderApi";
+import AddItemDrawer from "../../components/employee/AddItemDrawer";
 import { fetchDiscounts, fetchTaxes, fetchFees } from "../../api/pricingApi";
 import { formatApiError } from "../../utils/errorUtils";
 import paymentApi from "../../api/paymentApi";
@@ -125,6 +128,9 @@ export default function OrderProcessing() {
   const [splitMode, setSplitMode] = useState(false);
   const [numberOfPeople, setNumberOfPeople] = useState(2);
   const [itemAssignments, setItemAssignments] = useState({});
+
+  // Add item drawer state
+  const [addItemDrawerOpen, setAddItemDrawerOpen] = useState(false);
 
   // Fetch pricing data
   useEffect(() => {
@@ -462,6 +468,39 @@ export default function OrderProcessing() {
     }
   };
 
+  // Handle adding item from drawer
+  const handleAddItem = async (itemData) => {
+    if (!rawOrder?.id || !rawOrder?.merchantId) {
+      setSnackbar({ open: true, message: "Order not found", severity: "error" });
+      return;
+    }
+    try {
+      await addOrderLine(rawOrder.id, rawOrder.merchantId, itemData);
+      // Refresh order data
+      const updatedOrder = await fetchOrderById(rawOrder.id);
+      // Transform lines to our format
+      const newItems = (updatedOrder.lines || []).map(line => ({
+        id: line.id,
+        name: line.itemName || "Unknown Item",
+        qty: line.quantity || 1,
+        price: (line.unitPriceCents || 0) / 100,
+        unitPrice: (line.unitPriceCents || 0) / 100,
+        productId: line.productId,
+        serviceId: line.serviceId,
+        note: line.note || "",
+        taxIds: line.taxes?.map(t => t.taxId) || [],
+        discountId: line.discountId || null,
+        isFee: line.isFee || false,
+      }));
+      setOrderData({ ...orderData, items: newItems });
+      setAddItemDrawerOpen(false);
+      setSnackbar({ open: true, message: "Item added to order", severity: "success" });
+    } catch (err) {
+      setSnackbar({ open: true, message: formatApiError(err, "Failed to add item"), severity: "error" });
+      throw err; // Re-throw so drawer can handle it
+    }
+  };
+
   const openEditItemDialog = (item, index) => {
     setEditItemDialog({ open: true, item: { ...item }, index });
   };
@@ -750,7 +789,20 @@ export default function OrderProcessing() {
           </Typography>
 
           {/* Line Items */}
-          <Box sx={{ mt: 2, mb: 2 }}>
+          <Box sx={{ mt: 2, mb: 2, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <Typography variant="subtitle2" color="text.secondary">Items</Typography>
+            {isEditing && rawOrder?.status === "OPEN" && (
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<AddIcon />}
+                onClick={() => setAddItemDrawerOpen(true)}
+              >
+                Add Item
+              </Button>
+            )}
+          </Box>
+          <Box sx={{ mb: 2 }}>
             {orderData.items.length === 0 ? (
               <Typography color="text.secondary">No items in this order</Typography>
             ) : (
@@ -1498,6 +1550,14 @@ export default function OrderProcessing() {
           {snackbar.message}
         </Alert>
       </Snackbar>
+
+      {/* Add Item Drawer */}
+      <AddItemDrawer
+        open={addItemDrawerOpen}
+        onClose={() => setAddItemDrawerOpen(false)}
+        onAddItem={handleAddItem}
+        existingItems={orderData?.items || []}
+      />
     </EmployeeLayout>
   );
 }

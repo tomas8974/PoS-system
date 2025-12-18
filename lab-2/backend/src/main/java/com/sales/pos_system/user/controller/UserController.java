@@ -181,6 +181,7 @@ public class UserController {
                 .employeeType(employeeType)
                 .status(user.getEffectiveStatus())
                 .isSuperAdmin(user.isSuperAdmin())
+                .isOwner(user.getManager() != null ? user.getManager().getIsOwner() : null)
                 .build();
     }
 
@@ -213,6 +214,7 @@ public class UserController {
                 .employeeType(employeeType)
                 .status(user.getEffectiveStatus())
                 .isSuperAdmin(user.isSuperAdmin())
+                .isOwner(user.getManager() != null ? user.getManager().getIsOwner() : null)
                 .managers(managerInfos)
                 .build();
     }
