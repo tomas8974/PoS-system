@@ -50,8 +50,9 @@ import {
   applyTip,
   applyDiscount,
   applyOrderTaxes,
+  applyOrderFees,
 } from "../../api/orderApi";
-import { fetchDiscounts, fetchTaxes } from "../../api/pricingApi";
+import { fetchDiscounts, fetchTaxes, fetchFees } from "../../api/pricingApi";
 import { formatApiError } from "../../utils/errorUtils";
 import paymentApi from "../../api/paymentApi";
 import TaxChipSelector, { calculateTaxes } from "../../components/common/TaxChipSelector";
@@ -105,6 +106,10 @@ export default function OrderProcessing() {
   const [availableTaxes, setAvailableTaxes] = useState([]);
   const [selectedTaxIds, setSelectedTaxIds] = useState([]);
 
+  // Fees state
+  const [availableFees, setAvailableFees] = useState([]);
+  const [selectedFeeIds, setSelectedFeeIds] = useState([]);
+
   // Payment state (from PaymentFlow)
   const [paymentMethod, setPaymentMethod] = useState(0); // 0=Card, 1=Cash
   const [processing, setProcessing] = useState(false);
@@ -117,12 +122,14 @@ export default function OrderProcessing() {
       const merchantId = rawOrder?.merchantId || user?.merchantId;
       if (merchantId) {
         try {
-          const [discounts, taxes] = await Promise.all([
+          const [discounts, taxes, fees] = await Promise.all([
             fetchDiscounts(merchantId),
-            fetchTaxes(merchantId)
+            fetchTaxes(merchantId),
+            fetchFees(merchantId)
           ]);
           setAvailableDiscounts(discounts);
           setAvailableTaxes(taxes);
+          setAvailableFees(fees);
         } catch (err) {
           console.error("Failed to load pricing data:", err);
         }
@@ -149,6 +156,16 @@ export default function OrderProcessing() {
       setSelectedTaxIds(validTaxIds);
     }
   }, [rawOrder, availableTaxes]);
+
+  // Restore fees from order
+  useEffect(() => {
+    if (!rawOrder || !availableFees.length) return;
+    const orderFeeIds = rawOrder.fees?.map(f => f.feeId || f.id) || [];
+    if (orderFeeIds.length > 0) {
+      const validFeeIds = orderFeeIds.filter(id => availableFees.some(f => f.id === id));
+      setSelectedFeeIds(validFeeIds);
+    }
+  }, [rawOrder, availableFees]);
 
   // Load refunds for closed orders
   useEffect(() => {
@@ -371,8 +388,13 @@ export default function OrderProcessing() {
   const taxBreakdown = [...basketTaxBreakdown, ...itemTaxBreakdowns];
   const tax = totalTaxCents / 100;
 
-  // Step 6: Final total (never below 0)
-  const total = Math.max(0, afterDiscount + tax + tipValue);
+  // Step 6: Calculate fees (flat amounts in cents)
+  const selectedFees = availableFees.filter(f => selectedFeeIds.includes(f.id));
+  const totalFeeCents = selectedFees.reduce((sum, fee) => sum + (fee.value || 0), 0);
+  const fees = totalFeeCents / 100;
+
+  // Step 7: Final total (never below 0)
+  const total = Math.max(0, afterDiscount + tax + fees + tipValue);
   const totalCents = Math.round(total * 100);
 
   // Handlers
@@ -381,6 +403,12 @@ export default function OrderProcessing() {
   };
 
   const handleClearTaxes = () => setSelectedTaxIds([]);
+
+  const handleToggleFee = (feeId) => {
+    setSelectedFeeIds(prev => prev.includes(feeId) ? prev.filter(id => id !== feeId) : [...prev, feeId]);
+  };
+
+  const handleClearFees = () => setSelectedFeeIds([]);
 
   const handleItemTaxToggle = (itemIndex, taxId) => {
     const newItems = [...orderData.items];
@@ -516,6 +544,12 @@ export default function OrderProcessing() {
         try {
           await applyOrderTaxes(rawOrder.id, selectedTaxIds);
         } catch (e) { console.log("Tax API not available"); }
+      }
+
+      if (selectedFeeIds.length > 0) {
+        try {
+          await applyOrderFees(rawOrder.id, selectedFeeIds);
+        } catch (e) { console.log("Fee API not available"); }
       }
 
       try {
@@ -910,7 +944,7 @@ export default function OrderProcessing() {
 
           {/* Tax Section */}
           <Box sx={{ mb: 2 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>Basket Taxes</Typography>
+            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>Taxes</Typography>
             {isEditing ? (
               <Box>
                 <TaxChipSelector availableTaxes={availableTaxes} selectedTaxIds={selectedTaxIds} onToggle={handleToggleTax} disabled={false} label="" />
@@ -937,6 +971,49 @@ export default function OrderProcessing() {
             )}
           </Box>
 
+          {/* Fees Section */}
+          <Box sx={{ mb: 2 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>Fees</Typography>
+            {isEditing ? (
+              <Box>
+                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                  {availableFees.map((fee) => (
+                    <Chip
+                      key={fee.id}
+                      label={`${fee.name} EUR${(fee.value / 100).toFixed(2)}`}
+                      onClick={() => handleToggleFee(fee.id)}
+                      color={selectedFeeIds.includes(fee.id) ? "primary" : "default"}
+                      variant={selectedFeeIds.includes(fee.id) ? "filled" : "outlined"}
+                      sx={{ mb: 0.5 }}
+                    />
+                  ))}
+                </Stack>
+                {availableFees.length === 0 && (
+                  <Typography variant="body2" color="text.secondary">No fees available</Typography>
+                )}
+                {selectedFeeIds.length > 0 && (
+                  <Button size="small" onClick={handleClearFees} sx={{ mt: 1, color: "text.secondary" }}>Clear all fees</Button>
+                )}
+              </Box>
+            ) : (
+              <Box>
+                {selectedFees.length > 0 ? (
+                  selectedFees.map((fee) => (
+                    <Box key={fee.id} sx={{ display: "flex", justifyContent: "space-between", mb: 0.5 }}>
+                      <Typography>{fee.name}:</Typography>
+                      <Typography>EUR {(fee.value / 100).toFixed(2)}</Typography>
+                    </Box>
+                  ))
+                ) : (
+                  <Box sx={{ display: "flex", justifyContent: "space-between", color: "gray" }}>
+                    <Typography>Fees:</Typography>
+                    <Typography>EUR 0.00</Typography>
+                  </Box>
+                )}
+              </Box>
+            )}
+          </Box>
+
           <Divider sx={{ my: 2 }} />
 
           {/* Totals */}
@@ -952,6 +1029,10 @@ export default function OrderProcessing() {
             <Box sx={{ display: "flex", justifyContent: "space-between", color: tax > 0 ? "text.primary" : "gray", mb: 0.5 }}>
               <Typography>Tax{selectedTaxes.length > 0 ? ` (${selectedTaxes.length} applied)` : ""}:</Typography>
               <Typography>EUR {tax.toFixed(2)}</Typography>
+            </Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", color: fees > 0 ? "text.primary" : "gray", mb: 0.5 }}>
+              <Typography>Fees{selectedFees.length > 0 ? ` (${selectedFees.length} applied)` : ""}:</Typography>
+              <Typography>EUR {fees.toFixed(2)}</Typography>
             </Box>
             <Box sx={{ display: "flex", justifyContent: "space-between", color: tipValue > 0 ? "primary.main" : "gray", mb: 1 }}>
               <Typography>Tip:</Typography>

@@ -25,7 +25,9 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             "lines.service",
             "lines.employee",
             "lines.taxes",
-            "taxes"
+            "taxes",
+            "fees",
+            "fees.fee"
     })
     List<Order> findByMerchantId(UUID merchantId);
 
@@ -35,7 +37,9 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             "lines.service",
             "lines.employee",
             "lines.taxes",
-            "taxes"
+            "taxes",
+            "fees",
+            "fees.fee"
     })
     Page<Order> findAllOrdersByMerchantId(UUID merchantId, Pageable pageable);
 
@@ -51,7 +55,9 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             "lines.service",
             "lines.employee",
             "lines.taxes",
-            "taxes"
+            "taxes",
+            "fees",
+            "fees.fee"
     })
     Optional<Order> findDetailedById(UUID id);
 
@@ -62,7 +68,9 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             "lines.service",
             "lines.employee",
             "lines.taxes",
-            "taxes"
+            "taxes",
+            "fees",
+            "fees.fee"
     })
     Page<Order> findByMerchantIdAndStatus(UUID merchantId, OrderStatus status, Pageable pageable);
 
@@ -73,7 +81,9 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             "lines.service",
             "lines.employee",
             "lines.taxes",
-            "taxes"
+            "taxes",
+            "fees",
+            "fees.fee"
     })
     @Query("SELECT o FROM Order o WHERE o.merchant.id = :merchantId AND o.status IN :statuses")
     Page<Order> findByMerchantIdAndStatusIn(@Param("merchantId") UUID merchantId,

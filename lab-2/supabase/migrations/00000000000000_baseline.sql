@@ -143,6 +143,21 @@ COMMENT ON TABLE "public"."taxes" IS 'Tax definitions with FLAT or PERCENTAGE ty
 COMMENT ON COLUMN "public"."taxes"."type" IS 'FLAT = fixed cent amount, PERCENTAGE = percentage of subtotal';
 COMMENT ON COLUMN "public"."taxes"."value" IS 'For FLAT: cent amount (e.g., 250 for $2.50). For PERCENTAGE: rate (e.g., 8.5 for 8.5%)';
 
+CREATE TABLE IF NOT EXISTS "public"."fees" (
+    "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+    "created_at" timestamp(6) without time zone NOT NULL DEFAULT now(),
+    "updated_at" timestamp(6) without time zone,
+    "version" bigint DEFAULT 0,
+    "name" character varying(255) NOT NULL,
+    "value" integer NOT NULL,
+    "merchant_id" uuid NOT NULL,
+    "is_active" boolean NOT NULL DEFAULT true,
+    CONSTRAINT "fees_value_positive" CHECK (value > 0)
+);
+
+COMMENT ON TABLE "public"."fees" IS 'Merchant-defined flat fees (delivery, packaging, service charge, etc.)';
+COMMENT ON COLUMN "public"."fees"."value" IS 'Fee amount in cents (e.g., 500 = EUR 5.00)';
+
 CREATE TABLE IF NOT EXISTS "public"."discounts" (
     "id" uuid NOT NULL,
     "created_at" timestamp(6) without time zone NOT NULL,
@@ -232,12 +247,14 @@ CREATE TABLE IF NOT EXISTS "public"."orders" (
     "subtotal_cents" integer,
     "tax_cents" integer,
     "discount_cents" integer DEFAULT 0,
+    "fee_cents" integer DEFAULT 0,
     "total_cents" integer,
     CONSTRAINT "orders_payment_status_check" CHECK (((payment_status)::text = ANY ((ARRAY['UNPAID'::character varying, 'PARTIALLY_PAID'::character varying, 'PAID'::character varying])::text[]))),
     CONSTRAINT "orders_status_check" CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'CLOSED'::character varying, 'CANCELLED'::character varying, 'REFUNDED'::character varying])::text[])))
 );
 
 COMMENT ON COLUMN "public"."orders"."discount_id" IS 'Order-level discount applied to the entire order';
+COMMENT ON COLUMN "public"."orders"."fee_cents" IS 'Total fees in cents (persisted when order closes)';
 
 CREATE TABLE IF NOT EXISTS "public"."order_lines" (
     "id" uuid NOT NULL,
@@ -272,6 +289,20 @@ CREATE TABLE IF NOT EXISTS "public"."order_taxes" (
 COMMENT ON TABLE "public"."order_taxes" IS 'Junction table for multiple taxes applied to an order';
 COMMENT ON COLUMN "public"."order_taxes"."applied_value" IS 'Snapshot of tax value at time of application';
 COMMENT ON COLUMN "public"."order_taxes"."tax_amount_cents" IS 'Calculated tax amount in cents';
+
+-- Order fees junction table
+CREATE TABLE IF NOT EXISTS "public"."order_fees" (
+    "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+    "order_id" uuid NOT NULL,
+    "fee_id" uuid NOT NULL,
+    "applied_value" integer NOT NULL,
+    "fee_amount_cents" integer NOT NULL DEFAULT 0,
+    "created_at" timestamp(6) without time zone NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE "public"."order_fees" IS 'Junction table for fees applied to an order';
+COMMENT ON COLUMN "public"."order_fees"."applied_value" IS 'Snapshot of fee value in cents at time of application';
+COMMENT ON COLUMN "public"."order_fees"."fee_amount_cents" IS 'Fee amount in cents applied to this order';
 
 -- Order line taxes junction table
 CREATE TABLE IF NOT EXISTS "public"."order_line_taxes" (
@@ -352,7 +383,9 @@ ALTER TABLE ONLY "public"."reservations" ADD CONSTRAINT "reservations_pkey" PRIM
 ALTER TABLE ONLY "public"."services" ADD CONSTRAINT "services_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."stock_items" ADD CONSTRAINT "stock_items_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."taxes" ADD CONSTRAINT "taxes_pkey" PRIMARY KEY ("id");
+ALTER TABLE ONLY "public"."fees" ADD CONSTRAINT "fees_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."order_taxes" ADD CONSTRAINT "order_taxes_pkey" PRIMARY KEY ("id");
+ALTER TABLE ONLY "public"."order_fees" ADD CONSTRAINT "order_fees_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."order_line_taxes" ADD CONSTRAINT "order_line_taxes_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."users" ADD CONSTRAINT "users_pkey" PRIMARY KEY ("id");
 
@@ -366,6 +399,7 @@ ALTER TABLE ONLY "public"."employee_managers" ADD CONSTRAINT "employee_managers_
 ALTER TABLE ONLY "public"."manager_admins" ADD CONSTRAINT "uk_manager_admins" UNIQUE ("manager_id", "admin_id");
 ALTER TABLE ONLY "public"."stock_items" ADD CONSTRAINT "ukrlkxsbja8dyh2b75374trcygc" UNIQUE ("product_id");
 ALTER TABLE ONLY "public"."order_taxes" ADD CONSTRAINT "order_taxes_unique" UNIQUE ("order_id", "tax_id");
+ALTER TABLE ONLY "public"."order_fees" ADD CONSTRAINT "order_fees_unique" UNIQUE ("order_id", "fee_id");
 ALTER TABLE ONLY "public"."order_line_taxes" ADD CONSTRAINT "order_line_taxes_unique" UNIQUE ("order_line_id", "tax_id");
 
 -- ============================================================
@@ -391,8 +425,12 @@ CREATE INDEX "idx_products_parent" ON "public"."products" USING btree ("parent_i
 CREATE INDEX "idx_services_parent" ON "public"."services" USING btree ("parent_id");
 CREATE INDEX "idx_taxes_merchant" ON "public"."taxes" USING btree ("merchant_id");
 CREATE INDEX "idx_taxes_active" ON "public"."taxes" USING btree ("merchant_id", "is_active");
+CREATE INDEX "idx_fees_merchant" ON "public"."fees" USING btree ("merchant_id");
+CREATE INDEX "idx_fees_active" ON "public"."fees" USING btree ("merchant_id", "is_active");
 CREATE INDEX "idx_order_taxes_order" ON "public"."order_taxes" USING btree ("order_id");
 CREATE INDEX "idx_order_taxes_tax" ON "public"."order_taxes" USING btree ("tax_id");
+CREATE INDEX "idx_order_fees_order" ON "public"."order_fees" USING btree ("order_id");
+CREATE INDEX "idx_order_fees_fee" ON "public"."order_fees" USING btree ("fee_id");
 CREATE INDEX "idx_order_line_taxes_line" ON "public"."order_line_taxes" USING btree ("order_line_id");
 CREATE INDEX "idx_order_line_taxes_tax" ON "public"."order_line_taxes" USING btree ("tax_id");
 
@@ -422,6 +460,9 @@ ALTER TABLE ONLY "public"."employee_managers" ADD CONSTRAINT "employee_managers_
 
 -- Taxes
 ALTER TABLE ONLY "public"."taxes" ADD CONSTRAINT "taxes_merchant_id_fkey" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id") ON DELETE CASCADE;
+
+-- Fees
+ALTER TABLE ONLY "public"."fees" ADD CONSTRAINT "fees_merchant_id_fkey" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id") ON DELETE CASCADE;
 
 -- Discounts
 ALTER TABLE ONLY "public"."discounts" ADD CONSTRAINT "discounts_merchant_id_fkey" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id") ON DELETE CASCADE;
@@ -456,6 +497,10 @@ ALTER TABLE ONLY "public"."order_lines" ADD CONSTRAINT "order_lines_variation_id
 -- Order taxes junction
 ALTER TABLE ONLY "public"."order_taxes" ADD CONSTRAINT "order_taxes_order_id_fkey" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE CASCADE;
 ALTER TABLE ONLY "public"."order_taxes" ADD CONSTRAINT "order_taxes_tax_id_fkey" FOREIGN KEY ("tax_id") REFERENCES "public"."taxes"("id") ON DELETE RESTRICT;
+
+-- Order fees junction
+ALTER TABLE ONLY "public"."order_fees" ADD CONSTRAINT "order_fees_order_id_fkey" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."order_fees" ADD CONSTRAINT "order_fees_fee_id_fkey" FOREIGN KEY ("fee_id") REFERENCES "public"."fees"("id") ON DELETE RESTRICT;
 
 -- Order line taxes junction
 ALTER TABLE ONLY "public"."order_line_taxes" ADD CONSTRAINT "order_line_taxes_order_line_id_fkey" FOREIGN KEY ("order_line_id") REFERENCES "public"."order_lines"("id") ON DELETE CASCADE;

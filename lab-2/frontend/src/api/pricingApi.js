@@ -36,10 +36,20 @@ export async function computeTotals(merchantId, items) {
     return response.data;
 }
 
+// Fetch active fees for merchant
+// Returns: [{ id, name, value (cents), displayValue, isActive, merchantId }]
+export async function fetchFees(merchantId) {
+    const response = await apiClient.get('/pricing/fees', {
+        params: { merchantId }
+    });
+    return response.data;
+}
+
 export default {
     fetchTaxes,
     fetchTaxRates, // backward compatibility
     fetchDiscounts,
     validateDiscountCode,
     computeTotals,
+    fetchFees,
 };

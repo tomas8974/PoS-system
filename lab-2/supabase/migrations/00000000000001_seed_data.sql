@@ -89,6 +89,12 @@ DECLARE
     alcohol_tax_id UUID := gen_random_uuid();
     service_tax_id UUID := gen_random_uuid();
 
+    -- Fee IDs
+    delivery_fee_id UUID := gen_random_uuid();
+    packaging_fee_id UUID := gen_random_uuid();
+    service_charge_id UUID := gen_random_uuid();
+    late_cancel_fee_id UUID := gen_random_uuid();
+
     -- Discount IDs
     welcome10_id UUID := gen_random_uuid();
     gift20_id UUID := gen_random_uuid();
@@ -209,6 +215,19 @@ BEGIN
         (alcohol_tax_id, 'Alcohol Tax', 'FLAT', 50, cps_food_id, true, NOW(), NOW(), 0),
         -- CPS Beauty (PRO)
         (service_tax_id, 'Service Tax', 'PERCENTAGE', 9, cps_beauty_id, true, NOW(), NOW(), 0);
+
+    -- ============================================================
+    -- FEES
+    -- ============================================================
+
+    INSERT INTO fees (id, name, value, merchant_id, is_active, created_at, updated_at, version)
+    VALUES
+        -- CPS Food fees
+        (delivery_fee_id, 'Delivery Fee', 500, cps_food_id, true, NOW(), NOW(), 0),
+        (packaging_fee_id, 'Packaging Fee', 150, cps_food_id, true, NOW(), NOW(), 0),
+        -- CPS Beauty fees
+        (service_charge_id, 'Service Charge', 300, cps_beauty_id, true, NOW(), NOW(), 0),
+        (late_cancel_fee_id, 'Late Cancellation Fee', 1000, cps_beauty_id, true, NOW(), NOW(), 0);
 
     -- ============================================================
     -- CPS FOOD - PRODUCTS (Parent-Child Hierarchy)
@@ -522,6 +541,10 @@ END $$;
 -- TAXES:
 --   CPS Food: VAT (21%), Alcohol Tax (flat 0.50)
 --   CPS Beauty: Service Tax (9%)
+--
+-- FEES:
+--   CPS Food: Delivery Fee (5.00), Packaging Fee (1.50)
+--   CPS Beauty: Service Charge (3.00), Late Cancellation Fee (10.00)
 --
 -- DISCOUNTS:
 --   CPS Food: WELCOME10 (10%), GIFT20 (EUR 20 gift card)

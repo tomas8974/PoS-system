@@ -124,3 +124,18 @@ export async function removeLineTax(orderId, lineId, taxId) {
     const response = await apiClient.delete(`/orders/${orderId}/lines/${lineId}/taxes/${taxId}`);
     return response.data;
 }
+
+// ============ FEE MANAGEMENT ============
+
+// Apply fees to order
+// feeIds: array of fee UUIDs
+export async function applyOrderFees(orderId, feeIds) {
+    const response = await apiClient.post(`/orders/${orderId}/fees`, { feeIds });
+    return response.data;
+}
+
+// Remove a fee from order
+export async function removeOrderFee(orderId, feeId) {
+    const response = await apiClient.delete(`/orders/${orderId}/fees/${feeId}`);
+    return response.data;
+}

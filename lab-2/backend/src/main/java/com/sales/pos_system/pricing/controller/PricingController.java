@@ -215,6 +215,84 @@ public class PricingController {
         ));
     }
 
+    // Fees
+    @PostMapping("/fees")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    public ResponseEntity<FeeResponse> createFee(
+            @RequestParam UUID merchantId,
+            @Valid @RequestBody FeeCreateRequest request) {
+        log.info("POST /api/pricing/fees - Creating fee for merchant: {}, name: {}",
+                merchantId, request.getName());
+        FeeResponse response = mapToFeeResponse(pricingService.createFee(merchantId, request));
+        log.info("Fee created successfully with ID: {}", response.getId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/fees/{id}")
+    public ResponseEntity<FeeResponse> getFeeById(@PathVariable UUID id) {
+        log.info("GET /api/pricing/fees/{} - Fetching fee", id);
+        FeeResponse response = mapToFeeResponse(pricingService.getFeeById(id));
+        log.debug("Retrieved fee: {}", response.getName());
+        return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/fees/{id}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    public ResponseEntity<FeeResponse> updateFee(
+            @PathVariable UUID id,
+            @Valid @RequestBody FeeUpdateRequest request) {
+        log.info("PUT /api/pricing/fees/{} - Updating fee", id);
+        FeeResponse response = mapToFeeResponse(pricingService.updateFee(id, request));
+        log.info("Fee updated successfully: {}", id);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/fees")
+    public ResponseEntity<List<FeeResponse>> getActiveFees(@RequestParam UUID merchantId) {
+        log.info("GET /api/pricing/fees - Fetching active fees for merchant: {}", merchantId);
+        List<Fee> fees = pricingService.getActiveFees(merchantId);
+        log.info("Found {} active fees", fees.size());
+        List<FeeResponse> responses = fees.stream()
+                .map(this::mapToFeeResponse)
+                .toList();
+        return ResponseEntity.ok(responses);
+    }
+
+    @GetMapping("/fees/all")
+    public ResponseEntity<List<FeeResponse>> getAllFees(@RequestParam UUID merchantId) {
+        log.info("GET /api/pricing/fees/all - Fetching all fees for merchant: {}", merchantId);
+        List<Fee> fees = pricingService.getAllFees(merchantId);
+        log.info("Found {} total fees for merchant", fees.size());
+        List<FeeResponse> responses = fees.stream()
+                .map(this::mapToFeeResponse)
+                .toList();
+        return ResponseEntity.ok(responses);
+    }
+
+    @GetMapping("/fees/paged")
+    public ResponseEntity<Page<FeeResponse>> getActiveFeesPaged(
+            @RequestParam UUID merchantId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "name") String sortBy,
+            @RequestParam(defaultValue = "true") boolean ascending
+    ) {
+        Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<Fee> fees = pricingService.getActiveFeesPaged(merchantId, pageable);
+        Page<FeeResponse> responses = fees.map(this::mapToFeeResponse);
+        return ResponseEntity.ok(responses);
+    }
+
+    @DeleteMapping("/fees/{id}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    public ResponseEntity<Void> deactivateFee(@PathVariable UUID id) {
+        log.info("DELETE /api/pricing/fees/{} - Deactivating fee", id);
+        pricingService.deactivateFee(id);
+        log.info("Fee deactivated successfully: {}", id);
+        return ResponseEntity.noContent().build();
+    }
+
     private TaxResponse mapToTaxResponse(Tax tax) {
         return TaxResponse.builder()
                 .id(tax.getId())
@@ -247,5 +325,16 @@ public class PricingController {
             return code;
         }
         return code.substring(0, 2) + "****" + code.substring(code.length() - 2);
+    }
+
+    private FeeResponse mapToFeeResponse(Fee fee) {
+        return FeeResponse.builder()
+                .id(fee.getId())
+                .name(fee.getName())
+                .value(fee.getValue())
+                .isActive(fee.getIsActive())
+                .merchantId(fee.getMerchant().getId())
+                .displayValue(fee.getDisplayValue())
+                .build();
     }
 }
