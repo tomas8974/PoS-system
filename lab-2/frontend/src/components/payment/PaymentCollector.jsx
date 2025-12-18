@@ -7,13 +7,11 @@ import {
   Paper,
   Tabs,
   Tab,
-  TextField,
   LinearProgress,
   Chip,
   Alert,
 } from "@mui/material";
 import CreditCardIcon from "@mui/icons-material/CreditCard";
-import CardGiftcardIcon from "@mui/icons-material/CardGiftcard";
 import LocalAtmIcon from "@mui/icons-material/LocalAtm";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import { Elements } from "@stripe/react-stripe-js";
@@ -21,27 +19,19 @@ import { loadStripe } from "@stripe/stripe-js";
 import StripePaymentForm from "../forms/StripePaymentForm";
 import { STRIPE_CONFIG } from "../../config/stripe";
 import paymentApi from "../../api/paymentApi";
-import giftCardApi from "../../api/giftCardApi";
-import { useAuth } from "../../context/AuthContext";
 import { formatApiError } from "../../utils/errorUtils";
 
 const stripePromise = loadStripe(STRIPE_CONFIG.publicKey);
 
 /**
  * PaymentCollector - Sequential payment collection for split payments
- * Processes each split payment one at a time with Card/Cash/Gift Card options
+ * Processes each split payment one at a time with Card/Cash options
  */
 export default function PaymentCollector({ order, splits, onPaymentComplete, onAllComplete, onError }) {
-  const { user } = useAuth();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [completedPayments, setCompletedPayments] = useState([]);
-  const [paymentMethod, setPaymentMethod] = useState(0); // 0=Card, 1=Gift Card, 2=Cash
+  const [paymentMethod, setPaymentMethod] = useState(0); // 0=Card, 1=Cash
   const [processing, setProcessing] = useState(false);
-
-  // Gift card state
-  const [giftCardCode, setGiftCardCode] = useState("");
-  const [giftCardBalance, setGiftCardBalance] = useState(null);
-  const [checkingBalance, setCheckingBalance] = useState(false);
 
   // Filter splits with non-zero amounts
   const validSplits = splits.filter((s) => s.amountCents > 0);
@@ -65,8 +55,6 @@ export default function PaymentCollector({ order, splits, onPaymentComplete, onA
     onPaymentComplete();
 
     // Reset state for next payment
-    setGiftCardCode("");
-    setGiftCardBalance(null);
     setPaymentMethod(0);
 
     if (isLastPayment) {
@@ -95,39 +83,6 @@ export default function PaymentCollector({ order, splits, onPaymentComplete, onA
     try {
       await paymentApi.recordCashPayment(order.id, currentSplit.amountCents);
       handlePaymentSuccess("CASH");
-    } catch (err) {
-      handlePaymentError(err);
-    } finally {
-      setProcessing(false);
-    }
-  };
-
-  // Gift card balance check
-  const handleCheckGiftCardBalance = async () => {
-    if (!giftCardCode || !user?.merchantId) return;
-    setCheckingBalance(true);
-    setGiftCardBalance(null);
-    onError(null);
-
-    try {
-      const result = await giftCardApi.getGiftCardBalance(giftCardCode, user.merchantId);
-      setGiftCardBalance(result);
-    } catch (err) {
-      onError(formatApiError(err, "Gift card not found or invalid."));
-    } finally {
-      setCheckingBalance(false);
-    }
-  };
-
-  // Gift card payment
-  const handleGiftCardPayment = async () => {
-    if (!order?.id || !giftCardCode || !user?.merchantId) return;
-    setProcessing(true);
-    onError(null);
-
-    try {
-      await giftCardApi.payWithGiftCard(order.id, giftCardCode, currentSplit.amountCents, user.merchantId);
-      handlePaymentSuccess("GIFT_CARD");
     } catch (err) {
       handlePaymentError(err);
     } finally {
@@ -181,7 +136,6 @@ export default function PaymentCollector({ order, splits, onPaymentComplete, onA
         variant="fullWidth"
       >
         <Tab icon={<CreditCardIcon />} label="Card" disabled={processing} />
-        <Tab icon={<CardGiftcardIcon />} label="Gift Card" disabled={processing} />
         <Tab icon={<LocalAtmIcon />} label="Cash" disabled={processing} />
       </Tabs>
 
@@ -197,71 +151,8 @@ export default function PaymentCollector({ order, splits, onPaymentComplete, onA
         </Elements>
       )}
 
-      {/* Gift Card Payment */}
-      {paymentMethod === 1 && (
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <Box sx={{ display: "flex", gap: 2 }}>
-            <TextField
-              label="Gift Card Code"
-              value={giftCardCode}
-              onChange={(e) => setGiftCardCode(e.target.value.toUpperCase())}
-              fullWidth
-              placeholder="e.g., GIFT25"
-              disabled={processing}
-            />
-            <Button
-              variant="outlined"
-              onClick={handleCheckGiftCardBalance}
-              disabled={!giftCardCode || checkingBalance || processing}
-              sx={{ minWidth: 100 }}
-            >
-              {checkingBalance ? "..." : "Check"}
-            </Button>
-          </Box>
-
-          {giftCardBalance && (
-            <Paper sx={{ p: 2, bgcolor: giftCardBalance.isValid ? "#e8f5e9" : "#ffebee" }}>
-              <Typography variant="body2" color="text.secondary">
-                Card: {giftCardBalance.code}
-              </Typography>
-              <Typography
-                variant="h6"
-                sx={{ fontWeight: "bold", color: giftCardBalance.isValid ? "success.main" : "error.main" }}
-              >
-                Balance: {(giftCardBalance.balanceCents / 100).toFixed(2)} €
-              </Typography>
-              {!giftCardBalance.isValid && (
-                <Typography color="error" variant="body2">
-                  Card is invalid or expired
-                </Typography>
-              )}
-              {giftCardBalance.isValid && giftCardBalance.balanceCents < currentSplit.amountCents && (
-                <Typography color="warning.main" variant="body2">
-                  Insufficient balance for this payment
-                </Typography>
-              )}
-            </Paper>
-          )}
-
-          <Button
-            variant="contained"
-            fullWidth
-            onClick={handleGiftCardPayment}
-            disabled={
-              !giftCardCode ||
-              !giftCardBalance?.isValid ||
-              giftCardBalance?.balanceCents < currentSplit.amountCents ||
-              processing
-            }
-            sx={{ py: 1.5 }}
-          >
-            {processing ? "Processing..." : `Pay ${(currentSplit.amountCents / 100).toFixed(2)} €`}
-          </Button>
-        </Box>
-      )}
-
       {/* Cash Payment */}
-      {paymentMethod === 2 && (
+      {paymentMethod === 1 && (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <Paper sx={{ p: 3, bgcolor: "#f5f5f5", textAlign: "center" }}>
             <Typography variant="h4" sx={{ fontWeight: "bold", color: "success.main" }}>

@@ -140,12 +140,15 @@ public class PaymentServiceImpl implements PaymentService {
      */
     @Override
     public PaymentResponse recordCashPayment(UUID orderId, CashPaymentRequest request) {
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findDetailedById(orderId)
                 .orElseThrow(() -> {
                     log.error("Order not found for cash payment: {}", orderId);
                     return new ResourceNotFoundException("Order", orderId);
                 });
         log.debug("Found order: {}, current payment status: {}", orderId, order.getPaymentStatus());
+
+        // Ensure order has computed totals (may be null if not yet computed)
+        ensureOrderTotalsComputed(order);
 
         // Determine payment amount: use provided amount or remaining balance
         int amountCents;
@@ -397,18 +400,22 @@ public class PaymentServiceImpl implements PaymentService {
             UUID parsedOrderId = UUID.fromString(orderId);
             log.debug("Parsed orderId from metadata: {}", parsedOrderId);
 
-            Order order = orderRepository.findById(parsedOrderId)
-                    .orElseThrow(() -> {
-                        log.error("Order not found during payment processing: {}", parsedOrderId);
-                        return new ResourceNotFoundException("Order", parsedOrderId);
-                    });
+            // Retry logic to handle race condition where webhook arrives before order transaction commits
+            Order order = findOrderWithRetry(parsedOrderId, 5, 200);
+            if (order == null) {
+                log.error("Order not found after retries during payment processing: {}", parsedOrderId);
+                throw new ResourceNotFoundException("Order", parsedOrderId);
+            }
+
+            // Ensure order has computed totals (may be null if not yet computed)
+            ensureOrderTotalsComputed(order);
 
             log.debug("Creating OrderPayment record for intent: {}", paymentIntent.getId());
             OrderPayment payment = OrderPayment.builder()
                     .order(order)
                     .paymentMethod(PaymentMethod.CARD)
                     .gatewayRefId(paymentIntent.getId())
-                    .amountCents((int) (paymentIntent.getAmount() / 100))
+                    .amountCents(paymentIntent.getAmount().intValue())
                     .status(PaymentTransactionStatus.CAPTURED)
                     .build();
 
@@ -576,5 +583,79 @@ public class PaymentServiceImpl implements PaymentService {
             data.put("gatewayRefId", payment.getGatewayRefId());
         }
         return data;
+    }
+
+    /**
+     * Ensures order totals are computed. If totalCents is null, compute from lines.
+     */
+    private void ensureOrderTotalsComputed(Order order) {
+        if (order.getTotalCents() == null) {
+            log.debug("Order {} has null totalCents, computing from lines", order.getId());
+            int subtotalCents = order.getLines().stream()
+                    .mapToInt(line -> line.getLineTotalCents() != null ? line.getLineTotalCents() : 0)
+                    .sum();
+            int taxCents = order.getTaxes() != null ? order.getTaxes().stream()
+                    .mapToInt(t -> t.getTaxAmountCents() != null ? t.getTaxAmountCents() : 0)
+                    .sum() : 0;
+            int feeCents = order.getFees() != null ? order.getFees().stream()
+                    .mapToInt(f -> f.getFeeAmountCents() != null ? f.getFeeAmountCents() : 0)
+                    .sum() : 0;
+            int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
+            int discountCents = 0;
+            if (order.getDiscount() != null && order.getDiscountCents() != null) {
+                discountCents = order.getDiscountCents();
+            }
+            int totalCents = Math.max(0, subtotalCents + taxCents + feeCents + tipCents - discountCents);
+            order.setTotalCents(totalCents);
+            order.setSubtotalCents(subtotalCents);
+            log.debug("Computed totalCents: {} for order {}", totalCents, order.getId());
+        }
+    }
+
+    /**
+     * Finds an order by ID with retry logic to handle race conditions.
+     * This is needed because Stripe webhooks can arrive before the order transaction
+     * is fully committed to the database.
+     *
+     * @param orderId the order ID to find
+     * @param maxRetries maximum number of retry attempts
+     * @param initialDelayMs initial delay between retries in milliseconds (doubles each retry)
+     * @return the Order if found, or null if not found after all retries
+     */
+    private Order findOrderWithRetry(UUID orderId, int maxRetries, long initialDelayMs) {
+        long delayMs = initialDelayMs;
+
+        // Also try the standard findById to diagnose potential @EntityGraph issues
+        var basicCheck = orderRepository.findById(orderId);
+        log.debug("Basic findById check for order {}: found={}", orderId, basicCheck.isPresent());
+
+        for (int attempt = 1; attempt <= maxRetries; attempt++) {
+            var orderOpt = orderRepository.findDetailedById(orderId);
+            if (orderOpt.isPresent()) {
+                if (attempt > 1) {
+                    log.info("Order {} found on retry attempt {}", orderId, attempt);
+                }
+                return orderOpt.get();
+            }
+
+            if (attempt < maxRetries) {
+                log.debug("Order {} not found on attempt {}, retrying in {}ms", orderId, attempt, delayMs);
+                try {
+                    Thread.sleep(delayMs);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    log.warn("Retry interrupted while waiting for order {}", orderId);
+                    break;
+                }
+                delayMs *= 2; // Exponential backoff
+            }
+        }
+
+        // Final diagnostic - check all orders to see if UUID format issue
+        log.error("Order {} not found. Checking if any orders exist at all...", orderId);
+        long totalOrders = orderRepository.count();
+        log.error("Total orders in database: {}", totalOrders);
+
+        return null;
     }
 }
