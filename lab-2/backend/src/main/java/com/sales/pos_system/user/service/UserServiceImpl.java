@@ -49,6 +49,7 @@ public class UserServiceImpl implements UserService {
         var user = User.builder()
                 .merchant(merchant)
                 .email(request.getEmail())
+                .username(request.getFullName())
                 .fullName(request.getFullName())
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .role(request.getRole())

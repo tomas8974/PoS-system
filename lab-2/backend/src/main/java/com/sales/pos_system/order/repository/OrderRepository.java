@@ -26,6 +26,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             "lines.employee",
             "lines.taxes",
             "taxes",
+            "taxes.tax",
             "fees",
             "fees.fee"
     })
@@ -38,6 +39,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             "lines.employee",
             "lines.taxes",
             "taxes",
+            "taxes.tax",
             "fees",
             "fees.fee"
     })
@@ -56,6 +58,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             "lines.employee",
             "lines.taxes",
             "taxes",
+            "taxes.tax",
             "fees",
             "fees.fee"
     })
@@ -69,6 +72,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             "lines.employee",
             "lines.taxes",
             "taxes",
+            "taxes.tax",
             "fees",
             "fees.fee"
     })
@@ -82,6 +86,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             "lines.employee",
             "lines.taxes",
             "taxes",
+            "taxes.tax",
             "fees",
             "fees.fee"
     })

@@ -333,17 +333,16 @@ public class OrderServiceImpl implements OrderService {
 
                             // Determine discount to apply
                             com.sales.pos_system.pricing.entity.Discount discountToApply = null;
-                            if (itemUpdate.getDiscountId() != null) {
+
                                 try {
-                                    discountToApply = pricingService.getDiscountById(itemUpdate.getDiscountId());
+                                    if (itemUpdate.getDiscountId() != null) {
+                                        discountToApply = pricingService.getDiscountById(itemUpdate.getDiscountId());
+                                    }
                                     line.setDiscount(discountToApply);
                                 } catch (Exception e) {
                                     log.warn("Discount {} not found for line {}", itemUpdate.getDiscountId(), line.getId());
                                 }
-                            } else {
-                                discountToApply = orderDiscount;
-                                line.setDiscount(orderDiscount);
-                            }
+
 
                             // Calculate discount amount and update line total
                             int discountAmount = 0;
