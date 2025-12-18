@@ -398,7 +398,6 @@ public class PaymentServiceImpl implements PaymentService {
 
         try {
             UUID parsedOrderId = UUID.fromString(orderId);
-            log.debug("Parsed orderId from metadata: {}", parsedOrderId);
 
             // Retry logic to handle race condition where webhook arrives before order transaction commits
             Order order = findOrderWithRetry(parsedOrderId, 5, 200);
@@ -625,10 +624,6 @@ public class PaymentServiceImpl implements PaymentService {
     private Order findOrderWithRetry(UUID orderId, int maxRetries, long initialDelayMs) {
         long delayMs = initialDelayMs;
 
-        // Also try the standard findById to diagnose potential @EntityGraph issues
-        var basicCheck = orderRepository.findById(orderId);
-        log.debug("Basic findById check for order {}: found={}", orderId, basicCheck.isPresent());
-
         for (int attempt = 1; attempt <= maxRetries; attempt++) {
             var orderOpt = orderRepository.findDetailedById(orderId);
             if (orderOpt.isPresent()) {
@@ -651,11 +646,8 @@ public class PaymentServiceImpl implements PaymentService {
             }
         }
 
-        // Final diagnostic - check all orders to see if UUID format issue
-        log.error("Order {} not found. Checking if any orders exist at all...", orderId);
-        long totalOrders = orderRepository.count();
-        log.error("Total orders in database: {}", totalOrders);
-
+        // Stale webhook from previous session - log as warning, not error
+        log.warn("Order {} not found after {} retries (likely stale webhook from previous session)", orderId, maxRetries);
         return null;
     }
 }

@@ -135,27 +135,33 @@ public class OrderServiceImpl implements OrderService {
     public PaymentIntentResponse initiatePayment(UUID orderId, InitiatePaymentRequest request) {
         log.info("Initiating payment for order: {}, method: {}", orderId, request.getMethod());
         Order order = getOrderOrThrow(orderId);
-        Merchant merchant = order.getMerchant();
 
         if (order.getLines().isEmpty()) {
             log.error("Cannot initiate payment for empty order: {}", orderId);
             throw new BusinessException("Cannot initiate payment for an empty order");
         }
-        log.debug("Computing order total for order: {}", orderId);
-        PricingResponse pricing = pricingService.computeTotals(merchant.getId(), order.getLines());
 
-        // Calculate final amount: subtotal + tax + fees + tip - discount
-        int subtotalCents = pricing.getSubtotalCents().intValue();
-        int taxCents = pricing.getTaxCents().intValue();
-        int feeCents = order.getFees().stream()
-                .mapToInt(OrderFee::getFeeAmountCents)
+        // Calculate final amount from actual order data (not recomputed)
+        // This ensures taxes/fees added to the order are included
+        int subtotalCents = order.getLines().stream()
+                .mapToInt(line -> line.getLineTotalCents() != null ? line.getLineTotalCents() : 0)
                 .sum();
+        int taxCents = order.getTaxes() != null ? order.getTaxes().stream()
+                .mapToInt(t -> t.getTaxAmountCents() != null ? t.getTaxAmountCents() : 0)
+                .sum() : 0;
+        int feeCents = order.getFees() != null ? order.getFees().stream()
+                .mapToInt(f -> f.getFeeAmountCents() != null ? f.getFeeAmountCents() : 0)
+                .sum() : 0;
         int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
         int discountCents = 0;
 
-        // Calculate discount if order has one
+        // Use stored discount amount if available, otherwise calculate
         if (order.getDiscount() != null) {
-            discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+            if (order.getDiscountCents() != null) {
+                discountCents = order.getDiscountCents();
+            } else {
+                discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+            }
         }
 
         int totalCents = Math.max(0, subtotalCents + taxCents + feeCents + tipCents - discountCents);
