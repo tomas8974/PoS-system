@@ -208,7 +208,7 @@ export default function SplitByItems({ order, items, totalCents, onSplitsCalcula
                   {item.quantity || 1}x {item.itemName || item.name}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {(itemTotal / 100).toFixed(2)} EUR
+                  {(itemTotal / 100).toFixed(2)} €
                   {isShared && ` (${(itemTotal / assignedTo.length / 100).toFixed(2)} each)`}
                 </Typography>
               </Box>
@@ -251,14 +251,14 @@ export default function SplitByItems({ order, items, totalCents, onSplitsCalcula
               <Box>
                 <Typography>{split.label}</Typography>
                 <Typography variant="caption" color="text.secondary">
-                  Items: {(split.subtotalCents / 100).toFixed(2)} EUR
+                  Items: {(split.subtotalCents / 100).toFixed(2)} €
                   {split.extrasCents !== 0 && (
-                    <> + Extras: {(split.extrasCents / 100).toFixed(2)} EUR</>
+                    <> + Extras: {(split.extrasCents / 100).toFixed(2)} €</>
                   )}
                 </Typography>
               </Box>
               <Typography sx={{ fontWeight: "bold" }}>
-                {(split.amountCents / 100).toFixed(2)} EUR
+                {(split.amountCents / 100).toFixed(2)} €
               </Typography>
             </Box>
           ))}
@@ -272,7 +272,7 @@ export default function SplitByItems({ order, items, totalCents, onSplitsCalcula
               color: Math.abs(totalSplitCents - totalCents) < 2 ? "success.main" : "warning.main",
             }}
           >
-            {(totalSplitCents / 100).toFixed(2)} EUR
+            {(totalSplitCents / 100).toFixed(2)} €
           </Typography>
         </Box>
       </Paper>

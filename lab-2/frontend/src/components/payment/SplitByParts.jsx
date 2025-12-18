@@ -123,7 +123,7 @@ export default function SplitByParts({ totalCents, onSplitsCalculated, onStartCo
                 )}
               </Typography>
               <Typography sx={{ fontWeight: "bold" }}>
-                {(split.amountCents / 100).toFixed(2)} EUR
+                {(split.amountCents / 100).toFixed(2)} €
               </Typography>
             </Box>
           ))}
@@ -133,7 +133,7 @@ export default function SplitByParts({ totalCents, onSplitsCalculated, onStartCo
         <Box sx={{ display: "flex", justifyContent: "space-between", mt: 2, pt: 2, borderTop: "1px solid #ddd" }}>
           <Typography sx={{ fontWeight: "bold" }}>Total:</Typography>
           <Typography sx={{ fontWeight: "bold", color: isValid ? "success.main" : "error.main" }}>
-            {(totalSplitCents / 100).toFixed(2)} EUR
+            {(totalSplitCents / 100).toFixed(2)} €
           </Typography>
         </Box>
       </Paper>

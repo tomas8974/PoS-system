@@ -39,6 +39,7 @@ import { useAuth } from "../../context/AuthContext";
 import { fetchOrderById, closeOrder } from "../../api/orderApi";
 import paymentApi from "../../api/paymentApi";
 import { STRIPE_CONFIG } from "../../config/stripe";
+import { formatDateTime } from "../../utils/formatters";
 
 // Load Stripe
 const stripePromise = loadStripe(STRIPE_CONFIG.publicKey);
@@ -234,7 +235,7 @@ export default function OrderDetails() {
           <Divider sx={{ mb: 2 }} />
           <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
             <Typography><strong>Order ID:</strong> {order?.id}</Typography>
-            <Typography><strong>Created:</strong> {order?.createdAt ? new Date(order.createdAt).toLocaleString() : "N/A"}</Typography>
+            <Typography><strong>Created:</strong> {formatDateTime(order?.createdAt)}</Typography>
             <Typography><strong>Status:</strong> {order?.status}</Typography>
             <Typography><strong>Payment Status:</strong> {order?.paymentStatus}</Typography>
           </Box>

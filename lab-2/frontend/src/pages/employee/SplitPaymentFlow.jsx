@@ -107,7 +107,7 @@ export default function SplitPaymentFlow() {
   const handleAllPaymentsComplete = () => {
     setSuccess(true);
     setTimeout(() => {
-      navigate("/employee/dashboard");
+      navigate("/employee/dashboard", { state: { refresh: true } });
     }, 2000);
   };
 
@@ -181,21 +181,21 @@ export default function SplitPaymentFlow() {
             <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
               <Typography>Total:</Typography>
               <Typography sx={{ fontWeight: "bold" }}>
-                {(totalCents / 100).toFixed(2)} EUR
+                {(totalCents / 100).toFixed(2)} €
               </Typography>
             </Box>
             {paidCents > 0 && (
               <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
                 <Typography color="success.main">Already Paid:</Typography>
                 <Typography color="success.main">
-                  {(paidCents / 100).toFixed(2)} EUR
+                  {(paidCents / 100).toFixed(2)} €
                 </Typography>
               </Box>
             )}
             <Box sx={{ display: "flex", justifyContent: "space-between" }}>
               <Typography sx={{ fontWeight: "bold" }}>Remaining:</Typography>
               <Typography sx={{ fontWeight: "bold", color: "primary.main" }}>
-                {(remainingCents / 100).toFixed(2)} EUR
+                {(remainingCents / 100).toFixed(2)} €
               </Typography>
             </Box>
             {loadingBalance && (

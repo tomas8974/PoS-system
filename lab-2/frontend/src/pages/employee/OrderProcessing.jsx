@@ -577,7 +577,7 @@ export default function OrderProcessing() {
   // Payment handlers
   const handlePaymentSuccess = () => {
     setPaymentSuccess(true);
-    setTimeout(() => navigate("/employee/dashboard"), 2000);
+    setTimeout(() => navigate("/employee/dashboard", { state: { refresh: true } }), 2000);
   };
 
   const handlePaymentError = (err) => {
