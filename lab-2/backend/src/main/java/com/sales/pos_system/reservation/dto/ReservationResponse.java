@@ -21,4 +21,5 @@ public class ReservationResponse {
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private ReservationStatus status;
+    private Boolean smsSent;
 }

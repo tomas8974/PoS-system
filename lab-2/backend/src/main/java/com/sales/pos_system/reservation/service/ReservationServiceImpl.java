@@ -46,7 +46,7 @@ public class ReservationServiceImpl implements ReservationService {
     private final AuditService auditService;
 
     @Override
-    public Reservation createReservation(UUID merchantId, ReservationCreateRequest request) {
+    public ReservationCreateResult createReservation(UUID merchantId, ReservationCreateRequest request) {
         // 1. Fetch entities
         Merchant merchant = merchantService.getMerchantById(merchantId);
 
@@ -80,7 +80,7 @@ public class ReservationServiceImpl implements ReservationService {
         Reservation saved = reservationRepository.save(reservation);
 
         // 5. Send SMS notification (non-blocking - failure doesn't break flow)
-        sendReservationSms(merchant, service, saved);
+        boolean smsSent = sendReservationSms(merchant, service, saved);
 
         // Audit log: reservation created
         auditService.logAction(
@@ -92,7 +92,7 @@ public class ReservationServiceImpl implements ReservationService {
                 buildReservationAuditData(saved)
         );
 
-        return saved;
+        return new ReservationCreateResult(saved, smsSent);
     }
 
     @Override
@@ -296,30 +296,37 @@ public class ReservationServiceImpl implements ReservationService {
         }
     }
 
-    private void sendReservationSms(Merchant merchant,
+    private boolean sendReservationSms(Merchant merchant,
                                     com.sales.pos_system.catalog.entity.Service service,
                                     Reservation reservation) {
         Map<String, String> contact = reservation.getCustomerContact();
         if (contact == null || contact.get("phone") == null) {
             log.debug("No phone number for reservation SMS");
-            return;
+            return false;
         }
 
-        String customerName = contact.getOrDefault("name", "Customer");
-        String customerPhone = contact.get("phone");
-        String serviceName = service.getName();
-        // Use European date format with 24-hour military time
-        String dateTime = reservation.getStartTime().format(
-                DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " (UTC+2)";
-        String merchantAddress = formatMerchantAddress(merchant.getAddress());
+        try {
+            String customerName = contact.getOrDefault("name", "Customer");
+            String customerPhone = contact.get("phone");
+            String serviceName = service.getName();
+            // Use European date format with 24-hour military time
+            String dateTime = reservation.getStartTime().format(
+                    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " (UTC+2)";
+            String merchantAddress = formatMerchantAddress(merchant.getAddress());
 
-        smsService.sendReservationConfirmation(
-                merchant.getId(),
-                customerPhone,
-                customerName,
-                serviceName,
-                dateTime,
-                merchantAddress);
+            smsService.sendReservationConfirmation(
+                    merchant.getId(),
+                    customerPhone,
+                    customerName,
+                    serviceName,
+                    dateTime,
+                    merchantAddress);
+            log.info("SMS sent successfully for reservation {}", reservation.getId());
+            return true;
+        } catch (Exception e) {
+            log.warn("Failed to send SMS for reservation {}: {}", reservation.getId(), e.getMessage());
+            return false;
+        }
     }
 
     private String formatMerchantAddress(Map<String, Object> address) {

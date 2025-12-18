@@ -125,7 +125,7 @@ BEGIN
 
     INSERT INTO merchants (id, name, phone, email, plan, created_at, updated_at, version)
     VALUES
-        (cps_food_id, 'CPS Food', '+1-555-1001', 'food@cps.test', 'FREE', NOW(), NOW(), 0),
+        (cps_food_id, 'CPS Food', '+1-555-1001', 'food@cps.test', 'BASIC', NOW(), NOW(), 0),
         (cps_beauty_id, 'CPS Beauty', '+1-555-1002', 'beauty@cps.test', 'PRO', NOW(), NOW(), 0);
 
     -- ============================================================

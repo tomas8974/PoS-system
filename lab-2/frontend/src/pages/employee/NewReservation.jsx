@@ -71,7 +71,7 @@ export default function NewReservation() {
 
   // Submission state
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [successMessage, setSuccessMessage] = useState(null);
 
   // Load services and employees
   useEffect(() => {
@@ -159,13 +159,19 @@ export default function NewReservation() {
         },
       };
 
-      await createReservation(merchantId, reservationData);
-      setSuccess(true);
+      const response = await createReservation(merchantId, reservationData);
+
+      // Show success message with SMS status
+      if (response.smsSent) {
+        setSuccessMessage("Reservation created! SMS confirmation sent to customer.");
+      } else {
+        setSuccessMessage("Reservation created! (SMS not sent - check phone number or Twilio config)");
+      }
 
       // Navigate to dashboard after success
       setTimeout(() => {
         navigate("/employee/dashboard");
-      }, 1500);
+      }, 2000);
     } catch (err) {
       setError(formatApiError(err, "Failed to create reservation"));
     } finally {
@@ -199,9 +205,9 @@ export default function NewReservation() {
         </Typography>
 
         {/* Success Snackbar */}
-        <Snackbar open={success} autoHideDuration={1500}>
+        <Snackbar open={!!successMessage} autoHideDuration={3000}>
           <Alert severity="success" sx={{ width: "100%" }}>
-            Reservation created successfully!
+            {successMessage}
           </Alert>
         </Snackbar>
 
