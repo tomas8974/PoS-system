@@ -3,11 +3,16 @@ package com.sales.pos_system.auth.service.impl;
 import com.sales.pos_system.auth.dto.LoginRequest;
 import com.sales.pos_system.auth.dto.LoginResponse;
 import com.sales.pos_system.auth.dto.RefreshTokenRequest;
+import com.sales.pos_system.auth.dto.RegisterRequest;
 import com.sales.pos_system.auth.service.AuthService;
 import com.sales.pos_system.common.enums.EmployeeType;
 import com.sales.pos_system.common.enums.UserRole;
 import com.sales.pos_system.common.enums.UserStatus;
 import com.sales.pos_system.config.JwtTokenProvider;
+import com.sales.pos_system.merchant.dto.MerchantCreateRequest;
+import com.sales.pos_system.merchant.entity.Merchant;
+import com.sales.pos_system.merchant.repository.MerchantRepository;
+import com.sales.pos_system.merchant.service.MerchantService;
 import com.sales.pos_system.user.entity.User;
 import com.sales.pos_system.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +30,8 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
+    private final MerchantService merchantService;
+    private final MerchantRepository merchantRepository;
 
     @Override
     public LoginResponse login(LoginRequest request) {
@@ -140,6 +147,66 @@ public class AuthServiceImpl implements AuthService {
                 .accessToken(newAccessToken)
                 .refreshToken(newRefreshToken)
                 .message("Token refreshed successfully")
+                .build();
+    }
+
+    @Override
+    public LoginResponse register(RegisterRequest request) {
+
+        // Check email uniqueness
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Email is already registered");
+        }
+
+        // Check username uniqueness
+        if (userRepository.existsByUsername(request.getUsername())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Username is already taken");
+        }
+
+        // Create first merchant for user
+        Merchant merchant = merchantService.createMerchant(MerchantCreateRequest.builder()
+                .name(request.getUsername() + "'s Business")
+                .email(request.getEmail())
+                .build());
+
+        User user = User.builder()
+                .username(request.getUsername())
+                .email(request.getEmail())
+                .passwordHash(passwordEncoder.encode(request.getPassword()))
+                .role(UserRole.ADMIN)
+                .status(UserStatus.ACTIVE)
+                .fullName(request.getUsername())
+                .merchant(merchant)
+                .build();
+
+        User savedUser = userRepository.save(user);
+        merchant.setOwnerUserId(savedUser.getId());
+        merchantRepository.save(merchant);
+
+        var accessToken = jwtTokenProvider.generateAccessToken(
+                savedUser.getId(),
+                savedUser.getEmail(),
+                savedUser.getRole(),
+                savedUser.getMerchant().getId(),
+                savedUser.isSuperAdmin()
+        );
+
+        var refreshToken = jwtTokenProvider.generateRefreshToken(savedUser.getId());
+
+        return LoginResponse.builder()
+                .id(savedUser.getId())
+                .merchantId(savedUser.getMerchant().getId())
+                .email(savedUser.getEmail())
+                .username(savedUser.getUsername())
+                .fullName(savedUser.getFullName())
+                .role(savedUser.getRole())
+                .employeeType(null)
+                .isSuperAdmin(false)
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .message("Business owner registered successfully")
                 .build();
     }
 }

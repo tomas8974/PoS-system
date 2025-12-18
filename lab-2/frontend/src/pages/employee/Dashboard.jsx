@@ -23,6 +23,7 @@ import EmployeeLayout from "../../components/layout/EmployeeLayout";
 import { fetchOrders } from "../../api/orderApi";
 import { fetchReservationsByMerchant } from "../../api/reservationApi";
 import { formatApiError } from "../../utils/errorUtils";
+import { utcDateStringToLocalDate } from "../../utils/formatters";
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -81,7 +82,7 @@ export default function Dashboard() {
           const mappedOrders = orders
             .filter(o => o.status === "OPEN")
             .map(order => {
-              const createdDate = order.createdAt ? new Date(order.createdAt) : new Date();
+              const createdDate = order.createdAt ? utcDateStringToLocalDate(order.createdAt) : new Date();
               return {
                 id: order.id,
                 name: order.createdBy?.fullName || "Customer",

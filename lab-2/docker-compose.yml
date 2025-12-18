@@ -139,5 +139,19 @@ services:
       backend-local:
         condition: service_started
 
+  stripe-cli:
+    image: stripe/stripe-cli
+    container_name: cps-stripe-cli
+    profiles: ["local"]
+    environment:
+      - STRIPE_API_KEY=${STRIPE_API_KEY}
+    # Using 'backend-local' because they share the same Docker network
+    command: >
+      listen --forward-to backend-local:8080/api/payments/webhook
+      --api-key ${STRIPE_API_KEY}
+    depends_on:
+      - backend-local
+
 volumes:
   postgres_data:
+

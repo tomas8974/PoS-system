@@ -38,17 +38,6 @@ public class MerchantServiceImpl implements MerchantService {
 
         var savedMerchant = merchantRepository.save(newMerchant);
 
-        var response = userService.createUser(UserCreateRequest.builder()
-                .merchantId(savedMerchant.getId())
-                .email(request.getEmail())
-                .fullName(request.getName())
-                .role(UserRole.ADMIN)
-                .password(request.getPassword())
-                .build());
-
-        newMerchant.setOwnerUserId(response.getId());
-        savedMerchant = merchantRepository.save(newMerchant);
-
         return savedMerchant;
     }
 

@@ -46,6 +46,8 @@ import com.sales.pos_system.user.entity.User;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 
 
 @Service
@@ -65,9 +67,12 @@ public class OrderServiceImpl implements OrderService {
     private final TaxRepository taxRepository;
     private final OrderTaxRepository orderTaxRepository;
     private final OrderLineTaxRepository orderLineTaxRepository;
-    private final PaymentService paymentService;
     private final OrderValidator orderValidator;
     private final AuditService auditService;
+
+    @Autowired
+    @Lazy
+    private PaymentService paymentService;
 
     @Override
     public Order createOrder(UUID merchantId, UUID userId, OrderCreateRequest request) {

@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { Container, TextField, Button, Typography, Checkbox, FormControlLabel, Alert } from "@mui/material";
 import { useNavigate } from "react-router-dom";
-import { createMerchant } from "../../api/merchantApi.js";
 import { formatApiError } from "../../utils/errorUtils";
+import { useAuth } from "../../context/AuthContext";
 
 export default function Register() {
   const navigate = useNavigate();
+  const { register } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [validationErrors, setValidationErrors] = useState({});
   const [form, setForm] = useState({
-    name: "",
+    username: "",
     email: "",
     password: ""
   });
@@ -32,8 +33,8 @@ export default function Register() {
     // Client-side validation
     const errors = {};
 
-    if (!form.name.trim()) {
-      errors.name = "Username is required";
+    if (!form.username.trim()) {
+      errors.username = "Username is required";
     }
 
     if (!form.email.trim()) {
@@ -57,7 +58,7 @@ export default function Register() {
     setError(null);
     setLoading(true);
     try {
-      await createMerchant(form);
+      await register(form);
       navigate("/");
     } catch (err) {
       setError(formatApiError(err, "Unable to create account. Please try again."));
@@ -82,13 +83,13 @@ export default function Register() {
 
       <TextField
         fullWidth
-        name="name"
+        name="username"
         label="Username"
-        value={form.name}
+        value={form.username}
         sx={{ mb: 1 }}
         onChange={handleChange}
-        error={!!validationErrors.name}
-        helperText={validationErrors.name}
+        error={!!validationErrors.username}
+        helperText={validationErrors.username}
         disabled={loading}
       />
       <TextField

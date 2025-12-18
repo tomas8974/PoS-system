@@ -10,6 +10,7 @@ import com.sales.pos_system.common.exception.PaymentWebhookException;
 import com.sales.pos_system.common.exception.ResourceNotFoundException;
 import com.sales.pos_system.order.entity.Order;
 import com.sales.pos_system.order.repository.OrderRepository;
+import com.sales.pos_system.order.service.OrderService;
 import com.sales.pos_system.payment.dto.*;
 import com.sales.pos_system.payment.entity.OrderPayment;
 import com.sales.pos_system.payment.repository.OrderPaymentRepository;
@@ -19,6 +20,7 @@ import com.stripe.exception.SignatureVerificationException;
 import com.stripe.model.Event;
 import com.stripe.model.PaymentIntent;
 import com.stripe.net.Webhook;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -46,6 +48,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final OrderRepository orderRepository;
     private final AuditService auditService;
     private final PricingService pricingService;
+    private final OrderService orderService;
 
     @Value("${stripe.webhook.secret}")
     private String stripeWebhookSecret;
@@ -159,6 +162,7 @@ public class PaymentServiceImpl implements PaymentService {
         log.debug("Updating order {} payment status after cash payment", orderId);
         updateOrderPaymentStatus(order);
         orderRepository.save(order);
+        orderService.closeOrder(orderId);
 
         log.info("Cash payment recorded successfully - paymentId: {}, order: {}, amount: {} cents",
                 savedPayment.getId(), orderId, request.getAmountCents());
@@ -235,6 +239,7 @@ public class PaymentServiceImpl implements PaymentService {
 
         updateOrderPaymentStatus(order);
         orderRepository.save(order);
+        orderService.closeOrder(orderId);
 
         log.info("Gift card payment recorded - paymentId: {}, order: {}, amount: {} cents",
                 savedPayment.getId(), orderId, paymentAmount);
@@ -342,6 +347,7 @@ public class PaymentServiceImpl implements PaymentService {
             log.debug("Updating order payment status");
             updateOrderPaymentStatus(order);
             orderRepository.save(order);
+            orderService.closeOrder(parsedOrderId);
 
             log.info("Successfully processed card payment via intent {} for order {}",
                     paymentIntent.getId(), parsedOrderId);
