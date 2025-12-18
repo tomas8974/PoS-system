@@ -9,6 +9,7 @@ import com.sales.pos_system.order.entity.OrderFee;
 import com.sales.pos_system.order.entity.OrderLine;
 import com.sales.pos_system.order.entity.OrderLineTax;
 import com.sales.pos_system.order.entity.OrderTax;
+import com.sales.pos_system.pricing.entity.Discount;
 import com.sales.pos_system.pricing.entity.Tax;
 
 import org.springframework.stereotype.Component;
@@ -46,7 +47,9 @@ public class OrderMapper {
                     .mapToInt(f -> f.getFeeAmountCents() != null ? f.getFeeAmountCents() : 0)
                     .sum() : 0);
         Integer tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
-        Integer discountCents = order.getDiscountCents() != null ? order.getDiscountCents() : 0;
+        Integer discountCents = order.getDiscountCents() != null
+                ? order.getDiscountCents()
+                : (order.getDiscount() != null ? calculateDiscountFromEntity(order.getDiscount(), subtotalCents) : 0);
 
         // Use persisted total or compute: subtotal + tax + fees + tip - discount
         java.math.BigDecimal totalCents = order.getTotalCents() != null
@@ -198,5 +201,22 @@ public class OrderMapper {
         BigDecimal amount = BigDecimal.valueOf(valueCents)
                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         return amount.toPlainString();
+    }
+
+    /**
+     * Calculate discount amount from entity when persisted value is not available.
+     * PERCENTAGE: value is whole number (e.g., 10 = 10%), calculates as subtotal * value / 100
+     * FIXED_AMOUNT: value is in cents, capped at subtotal
+     */
+    private int calculateDiscountFromEntity(Discount discount, int subtotalCents) {
+        if (discount == null || discount.getValue() == null || discount.getValue() <= 0) {
+            return 0;
+        }
+        if (discount.getDiscountType() == Discount.DiscountType.PERCENTAGE) {
+            return (int) Math.round(subtotalCents * discount.getValue() / 100.0);
+        } else if (discount.getDiscountType() == Discount.DiscountType.FIXED_AMOUNT) {
+            return Math.min(discount.getValue(), subtotalCents);
+        }
+        return 0;
     }
 }

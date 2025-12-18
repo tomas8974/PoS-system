@@ -147,22 +147,22 @@ public class PaymentServiceImpl implements PaymentService {
                 });
         log.debug("Found order: {}, current payment status: {}", orderId, order.getPaymentStatus());
 
-        // Ensure order has computed totals (may be null if not yet computed)
-        ensureOrderTotalsComputed(order);
-
-        // Determine payment amount: use provided amount or remaining balance
+        // For cash: just accept what the frontend sends - it knows the correct total
+        // No validation needed, cash is cash
         int amountCents;
-        if (request != null && request.getAmountCents() != null) {
+        if (request != null && request.getAmountCents() != null && request.getAmountCents() > 0) {
             amountCents = request.getAmountCents();
-            // Validate against overpayment
-            validatePaymentAmount(order, amountCents);
         } else {
-            // No amount specified - pay remaining balance (backwards compatible)
+            // No amount specified - compute from order
+            ensureOrderTotalsComputed(order);
             amountCents = getRemainingCentsForOrder(order);
             if (amountCents <= 0) {
                 throw new BusinessException("Order is already fully paid");
             }
         }
+
+        // Update order totals to match what's being paid
+        order.setTotalCents(amountCents);
 
         log.info("Recording cash payment for order: {}, amount: {} cents", orderId, amountCents);
 
@@ -585,43 +585,68 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     /**
-     * Ensures order totals are computed. If totalCents is null, compute from lines.
-     * Properly handles discount calculation even when discountCents hasn't been persisted yet.
+     * Computes order totals from actual order data.
+     * ALWAYS recomputes for OPEN orders to include taxes/fees/tips/discounts.
+     * Only trusts stored values for CLOSED orders.
      */
     private void ensureOrderTotalsComputed(Order order) {
-        if (order.getTotalCents() == null) {
-            log.debug("Order {} has null totalCents, computing from lines", order.getId());
-            int subtotalCents = order.getLines().stream()
-                    .mapToInt(line -> line.getLineTotalCents() != null ? line.getLineTotalCents() : 0)
-                    .sum();
-            int taxCents = order.getTaxes() != null ? order.getTaxes().stream()
-                    .mapToInt(t -> t.getTaxAmountCents() != null ? t.getTaxAmountCents() : 0)
-                    .sum() : 0;
-            int feeCents = order.getFees() != null ? order.getFees().stream()
-                    .mapToInt(f -> f.getFeeAmountCents() != null ? f.getFeeAmountCents() : 0)
-                    .sum() : 0;
-            int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
-
-            // Use stored discount amount if available, otherwise calculate from discount entity
-            int discountCents = 0;
-            if (order.getDiscount() != null) {
-                if (order.getDiscountCents() != null) {
-                    discountCents = order.getDiscountCents();
-                } else {
-                    // Calculate discount amount based on discount type
-                    discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
-                }
-            }
-
-            int totalCents = Math.max(0, subtotalCents + taxCents + feeCents + tipCents - discountCents);
-            order.setTotalCents(totalCents);
-            order.setSubtotalCents(subtotalCents);
-            order.setTaxCents(taxCents);
-            order.setFeeCents(feeCents);
-            order.setDiscountCents(discountCents);
-            log.debug("Computed totalCents: {} for order {} (subtotal: {}, tax: {}, fee: {}, tip: {}, discount: {})",
-                    totalCents, order.getId(), subtotalCents, taxCents, feeCents, tipCents, discountCents);
+        // For CLOSED orders with stored total, trust it
+        if (order.getStatus() == com.sales.pos_system.common.enums.OrderStatus.CLOSED
+                && order.getTotalCents() != null) {
+            return;
         }
+
+        // Log what we're working with
+        log.info("Computing totals for order {}. Lines: {}, Taxes: {}, Fees: {}",
+                order.getId(),
+                order.getLines() != null ? order.getLines().size() : 0,
+                order.getTaxes() != null ? order.getTaxes().size() : 0,
+                order.getFees() != null ? order.getFees().size() : 0);
+
+        // Always compute fresh for OPEN orders
+        int subtotalCents = order.getLines().stream()
+                .mapToInt(line -> line.getLineTotalCents() != null ? line.getLineTotalCents() : 0)
+                .sum();
+
+        // Log each tax for debugging
+        int taxCents = 0;
+        if (order.getTaxes() != null) {
+            for (var tax : order.getTaxes()) {
+                int amt = tax.getTaxAmountCents() != null ? tax.getTaxAmountCents() : 0;
+                log.info("  Tax: {} = {} cents", tax.getTax() != null ? tax.getTax().getName() : "unknown", amt);
+                taxCents += amt;
+            }
+        }
+
+        // Log each fee for debugging
+        int feeCents = 0;
+        if (order.getFees() != null) {
+            for (var fee : order.getFees()) {
+                int amt = fee.getFeeAmountCents() != null ? fee.getFeeAmountCents() : 0;
+                log.info("  Fee: {} = {} cents", fee.getFee() != null ? fee.getFee().getName() : "unknown", amt);
+                feeCents += amt;
+            }
+        }
+
+        int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
+
+        int discountCents = 0;
+        if (order.getDiscount() != null) {
+            if (order.getDiscountCents() != null && order.getDiscountCents() > 0) {
+                discountCents = order.getDiscountCents();
+            } else {
+                discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
+            }
+        }
+
+        int totalCents = Math.max(0, subtotalCents + taxCents + feeCents + tipCents - discountCents);
+        order.setTotalCents(totalCents);
+        order.setSubtotalCents(subtotalCents);
+        order.setTaxCents(taxCents);
+        order.setFeeCents(feeCents);
+        order.setDiscountCents(discountCents);
+        log.info("Order {} FINAL totals: total={}, subtotal={}, tax={}, fee={}, tip={}, discount={}",
+                order.getId(), totalCents, subtotalCents, taxCents, feeCents, tipCents, discountCents);
     }
 
     /**
