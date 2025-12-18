@@ -240,15 +240,21 @@ BEGIN
         (gen_random_uuid(), 'Gift Card $100', 'GIFT100', 'FIXED_AMOUNT', 100.00, true, false, cps_food_id, NOW(), NOW(), 0);
 
     -- ============================================================
-    -- TAX RATES
+    -- TAXES
     -- ============================================================
 
-    INSERT INTO tax_rates (id, name, rate_percent, effective_from, merchant_id, created_at, updated_at, version)
+    INSERT INTO taxes (id, name, type, value, merchant_id, is_active, created_at, updated_at, version)
     VALUES
-        (gen_random_uuid(), 'Sales Tax', 8.50, '2024-01-01', cps_food_id, NOW(), NOW(), 0),
-        (gen_random_uuid(), 'Service Tax', 6.00, '2024-01-01', cps_beauty_id, NOW(), NOW(), 0),
-        (gen_random_uuid(), 'Standard Tax', 7.00, '2024-01-01', resto_id, NOW(), NOW(), 0),
-        (gen_random_uuid(), 'Spa Tax', 5.50, '2024-01-01', spa_id, NOW(), NOW(), 0);
+        -- CPS Food taxes
+        (gen_random_uuid(), 'VAT', 'PERCENTAGE', 21, cps_food_id, true, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Alcohol Tax', 'FLAT', 50, cps_food_id, true, NOW(), NOW(), 0),  -- 50 cents
+        -- CPS Beauty taxes
+        (gen_random_uuid(), 'Service Tax', 'PERCENTAGE', 6.00, cps_beauty_id, true, NOW(), NOW(), 0),
+        -- Restaurant Classic taxes
+        (gen_random_uuid(), 'Standard Tax', 'PERCENTAGE', 7.00, resto_id, true, NOW(), NOW(), 0),
+        (gen_random_uuid(), 'Bottle Deposit', 'FLAT', 25, resto_id, true, NOW(), NOW(), 0),  -- 25 cents
+        -- Spa Classic taxes
+        (gen_random_uuid(), 'Spa Tax', 'PERCENTAGE', 5.50, spa_id, true, NOW(), NOW(), 0);
 
     -- ============================================================
     -- PRODUCTS (CPS Food) - Hierarchical: 5 parents + 15 variants
@@ -460,7 +466,11 @@ END $$;
 --
 -- Gift Cards: GIFT10, GIFT25, GIFT50, GIFT100
 --
--- Tax Rates: Sales Tax (8.5%), Service Tax (6%), Standard Tax (7%), Spa Tax (5.5%)
+-- Taxes:
+--   CPS Food: VAT (21%), Alcohol Tax ($0.50 flat)
+--   CPS Beauty: Service Tax (6%)
+--   Restaurant Classic: Standard Tax (7%), Bottle Deposit ($0.25 flat)
+--   Spa Classic: Spa Tax (5.5%)
 --
 -- Products (CPS Food - 5 parents + 15 children with stock):
 --   Burgers (parent)

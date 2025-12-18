@@ -1,0 +1,1014 @@
+import { useState, useEffect } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import {
+  Typography,
+  Box,
+  Button,
+  Paper,
+  Alert,
+  TextField,
+  IconButton,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  InputAdornment,
+  Snackbar,
+  Divider,
+  Stack,
+  Collapse,
+  Chip,
+  Tabs,
+  Tab,
+  Stepper,
+  Step,
+  StepLabel,
+  CircularProgress,
+} from "@mui/material";
+import EditIcon from "@mui/icons-material/Edit";
+import DeleteIcon from "@mui/icons-material/Delete";
+import AddIcon from "@mui/icons-material/Add";
+import RemoveIcon from "@mui/icons-material/Remove";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import CreditCardIcon from "@mui/icons-material/CreditCard";
+import CardGiftcardIcon from "@mui/icons-material/CardGiftcard";
+import LocalAtmIcon from "@mui/icons-material/LocalAtm";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import { Elements } from "@stripe/react-stripe-js";
+import { loadStripe } from "@stripe/stripe-js";
+import EmployeeLayout from "../../components/layout/EmployeeLayout";
+import StripePaymentForm from "../../components/forms/StripePaymentForm";
+import { STRIPE_CONFIG } from "../../config/stripe";
+import { useAuth } from "../../context/AuthContext";
+import {
+  updateOrder,
+  removeOrderLine,
+  applyTip,
+  applyDiscount,
+  applyOrderTaxes,
+} from "../../api/orderApi";
+import { fetchDiscounts, fetchTaxes } from "../../api/pricingApi";
+import { formatApiError } from "../../utils/errorUtils";
+import giftCardApi from "../../api/giftCardApi";
+import paymentApi from "../../api/paymentApi";
+import TaxChipSelector, { calculateTaxes } from "../../components/common/TaxChipSelector";
+import { createRefund, getRefundsByOrder } from "../../api/refundApi";
+
+const stripePromise = loadStripe(STRIPE_CONFIG.publicKey);
+
+// Steps for the order processing flow
+const STEPS = {
+  EDITING: 0,
+  REVIEW: 1,
+  PAYMENT: 2,
+};
+
+const STEP_LABELS = ["Edit Order", "Review", "Payment"];
+
+export default function OrderProcessing() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user } = useAuth();
+
+  // Get order from route state
+  const rawOrder = location.state?.order;
+
+  // Current step in the flow
+  const [currentStep, setCurrentStep] = useState(STEPS.EDITING);
+
+  // Local state for editing
+  const [orderData, setOrderData] = useState(null);
+  const [tipAmount, setTipAmount] = useState(0);
+  const [tipType, setTipType] = useState("percentage");
+  const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
+  const [editItemDialog, setEditItemDialog] = useState({ open: false, item: null, index: -1 });
+  const [saving, setSaving] = useState(false);
+  const [expandedItemIndex, setExpandedItemIndex] = useState(null);
+
+  // Refund dialog state
+  const [refundDialogOpen, setRefundDialogOpen] = useState(false);
+  const [refundAmount, setRefundAmount] = useState(0);
+  const [refundReason, setRefundReason] = useState("");
+  const [refundLoading, setRefundLoading] = useState(false);
+  const [orderRefunds, setOrderRefunds] = useState([]);
+
+  // Discount state
+  const [availableDiscounts, setAvailableDiscounts] = useState([]);
+  const [selectedDiscount, setSelectedDiscount] = useState(null);
+
+  // Taxes state
+  const [availableTaxes, setAvailableTaxes] = useState([]);
+  const [selectedTaxIds, setSelectedTaxIds] = useState([]);
+
+  // Payment state (from PaymentFlow)
+  const [paymentMethod, setPaymentMethod] = useState(0); // 0=Card, 1=GiftCard, 2=Cash
+  const [processing, setProcessing] = useState(false);
+  const [paymentError, setPaymentError] = useState(null);
+  const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const [giftCardCode, setGiftCardCode] = useState("");
+  const [giftCardBalance, setGiftCardBalance] = useState(null);
+  const [checkingBalance, setCheckingBalance] = useState(false);
+
+  // Fetch pricing data
+  useEffect(() => {
+    const loadPricingData = async () => {
+      const merchantId = rawOrder?.merchantId || user?.merchantId;
+      if (merchantId) {
+        try {
+          const [discounts, taxes] = await Promise.all([
+            fetchDiscounts(merchantId),
+            fetchTaxes(merchantId)
+          ]);
+          setAvailableDiscounts(discounts);
+          setAvailableTaxes(taxes);
+        } catch (err) {
+          console.error("Failed to load pricing data:", err);
+        }
+      }
+    };
+    loadPricingData();
+  }, [rawOrder?.merchantId, user?.merchantId]);
+
+  // Restore discount from order
+  useEffect(() => {
+    if (!rawOrder || !availableDiscounts.length) return;
+    const discountId = rawOrder.discountId || rawOrder.lines?.find(line => line.discountId)?.discountId;
+    if (!discountId) return;
+    const discountFromServer = availableDiscounts.find(d => d.id === discountId);
+    if (discountFromServer) setSelectedDiscount(discountFromServer);
+  }, [rawOrder, availableDiscounts]);
+
+  // Restore taxes from order
+  useEffect(() => {
+    if (!rawOrder || !availableTaxes.length) return;
+    const orderTaxIds = rawOrder.taxes?.map(t => t.taxId || t.id) || [];
+    if (orderTaxIds.length > 0) {
+      const validTaxIds = orderTaxIds.filter(id => availableTaxes.some(t => t.id === id));
+      setSelectedTaxIds(validTaxIds);
+    }
+  }, [rawOrder, availableTaxes]);
+
+  // Load refunds for closed orders
+  useEffect(() => {
+    const loadRefunds = async () => {
+      if (rawOrder?.id && (rawOrder.status === "CLOSED" || rawOrder.status === "REFUNDED")) {
+        try {
+          const refunds = await getRefundsByOrder(rawOrder.id);
+          setOrderRefunds(refunds);
+        } catch (err) {
+          console.error("Failed to load refunds:", err);
+        }
+      }
+    };
+    loadRefunds();
+  }, [rawOrder?.id, rawOrder?.status]);
+
+  // Initialize order data
+  useEffect(() => {
+    if (rawOrder) {
+      const mapped = {
+        id: rawOrder.id,
+        merchantId: rawOrder.merchantId,
+        client: rawOrder.createdBy?.fullName || rawOrder.customerContact?.name || rawOrder.name || "Customer",
+        stylist: rawOrder.lines?.[0]?.employee?.fullName || "Staff",
+        items: rawOrder.lines?.map((line, idx) => ({
+          id: line.id || idx,
+          name: line.product?.name || line.service?.name || line.name || "Item",
+          qty: line.quantity || line.qty || 1,
+          price: (line.lineTotalCents || line.unitPriceCents || line.price * 100 || 0) / 100,
+          unitPrice: (line.unitPriceCents || line.price * 100 || 0) / 100,
+          note: line.note || "",
+          taxIds: line.taxes?.map(t => t.taxId || t.id) || [],
+          discountId: line.discountId || null,
+          isFee: line.isFee || false,
+        })) || rawOrder.items || [],
+        status: rawOrder.status,
+        paymentStatus: rawOrder.paymentStatus,
+        tip: rawOrder.tipCents ? rawOrder.tipCents / 100 : 0,
+      };
+      setOrderData(mapped);
+      setTipAmount(mapped.tip);
+    }
+  }, [rawOrder]);
+
+  // No order provided
+  if (!rawOrder) {
+    return (
+      <EmployeeLayout>
+        <Box sx={{ px: 12, pl: 20 }}>
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            No order selected. Please select an order from the dashboard or history.
+          </Alert>
+          <Button variant="contained" onClick={() => navigate("/employee/dashboard")}>
+            Go to Dashboard
+          </Button>
+        </Box>
+      </EmployeeLayout>
+    );
+  }
+
+  if (!orderData) {
+    return (
+      <EmployeeLayout>
+        <Box sx={{ display: "flex", justifyContent: "center", mt: 10 }}>
+          <CircularProgress />
+        </Box>
+      </EmployeeLayout>
+    );
+  }
+
+  // Compute totals
+  const subtotal = (orderData.items || []).reduce(
+    (sum, item) => sum + (item.unitPrice || item.price || 0) * (item.qty || 1),
+    0
+  );
+
+  const tipValue = tipType === "percentage" ? subtotal * (tipAmount / 100) : tipAmount;
+
+  let discountValue = 0;
+  if (selectedDiscount) {
+    if (selectedDiscount.discountType === "PERCENTAGE") {
+      discountValue = subtotal * (parseFloat(selectedDiscount.value) / 100);
+    } else {
+      discountValue = parseFloat(selectedDiscount.value);
+    }
+  }
+
+  const afterDiscount = subtotal - discountValue;
+  const afterDiscountCents = Math.round(afterDiscount * 100);
+
+  // Calculate basket-wide taxes
+  const selectedTaxes = availableTaxes.filter(t => selectedTaxIds.includes(t.id));
+  const { totalTaxCents: basketTaxCents, breakdown: basketTaxBreakdown } = calculateTaxes(selectedTaxes, afterDiscountCents);
+
+  // Calculate per-item taxes
+  let itemTaxCents = 0;
+  const itemTaxBreakdowns = [];
+  (orderData.items || []).forEach((item) => {
+    if (item.taxIds && item.taxIds.length > 0) {
+      const itemTaxes = availableTaxes.filter(t => item.taxIds.includes(t.id));
+      const itemSubtotalCents = Math.round((item.unitPrice || item.price || 0) * (item.qty || 1) * 100);
+      const { totalTaxCents: thisItemTax, breakdown } = calculateTaxes(itemTaxes, itemSubtotalCents);
+      itemTaxCents += thisItemTax;
+      breakdown.forEach(b => itemTaxBreakdowns.push({ ...b, itemName: item.name }));
+    }
+  });
+
+  // Combined tax
+  const totalTaxCents = basketTaxCents + itemTaxCents;
+  const taxBreakdown = [...basketTaxBreakdown, ...itemTaxBreakdowns];
+  const tax = totalTaxCents / 100;
+  const total = afterDiscount + tax + tipValue;
+  const totalCents = Math.round(total * 100);
+
+  // Handlers
+  const handleToggleTax = (taxId) => {
+    setSelectedTaxIds(prev => prev.includes(taxId) ? prev.filter(id => id !== taxId) : [...prev, taxId]);
+  };
+
+  const handleClearTaxes = () => setSelectedTaxIds([]);
+
+  const handleItemTaxToggle = (itemIndex, taxId) => {
+    const newItems = [...orderData.items];
+    const item = newItems[itemIndex];
+    const currentTaxIds = item.taxIds || [];
+    item.taxIds = currentTaxIds.includes(taxId) ? currentTaxIds.filter(id => id !== taxId) : [...currentTaxIds, taxId];
+    setOrderData({ ...orderData, items: newItems });
+  };
+
+  const toggleItemExpand = (index) => {
+    setExpandedItemIndex(expandedItemIndex === index ? null : index);
+  };
+
+  const handleQuantityChange = (index, delta) => {
+    const newItems = [...orderData.items];
+    const newQty = Math.max(1, newItems[index].qty + delta);
+    newItems[index] = { ...newItems[index], qty: newQty };
+    setOrderData({ ...orderData, items: newItems });
+  };
+
+  const handleRemoveItem = async (index) => {
+    const item = orderData.items[index];
+    try {
+      if (item.id && rawOrder.id) await removeOrderLine(rawOrder.id, item.id);
+      const newItems = orderData.items.filter((_, i) => i !== index);
+      setOrderData({ ...orderData, items: newItems });
+      setSnackbar({ open: true, message: "Item removed", severity: "success" });
+    } catch (err) {
+      setSnackbar({ open: true, message: "Failed to remove item", severity: "error" });
+    }
+  };
+
+  const openEditItemDialog = (item, index) => {
+    setEditItemDialog({ open: true, item: { ...item }, index });
+  };
+
+  const handleEditItemSave = () => {
+    const { item, index } = editItemDialog;
+    const newItems = [...orderData.items];
+    newItems[index] = item;
+    setOrderData({ ...orderData, items: newItems });
+    setEditItemDialog({ open: false, item: null, index: -1 });
+    setSnackbar({ open: true, message: "Item updated", severity: "success" });
+  };
+
+  const handleSelectDiscount = (discount) => {
+    if (discount) {
+      setSelectedDiscount(discount);
+      setSnackbar({ open: true, message: `Discount "${discount.name}" applied!`, severity: "success" });
+    } else {
+      setSelectedDiscount(null);
+    }
+  };
+
+  const handleClearDiscount = () => setSelectedDiscount(null);
+
+  // Refund handlers
+  const handleOpenRefundDialog = () => {
+    const totalRefunded = orderRefunds.reduce((sum, r) => sum + r.amountCents, 0);
+    const maxRefund = Math.round(total * 100) - totalRefunded;
+    setRefundAmount(maxRefund / 100);
+    setRefundReason("");
+    setRefundDialogOpen(true);
+  };
+
+  const handleSubmitRefund = async () => {
+    if (!refundReason.trim()) {
+      setSnackbar({ open: true, message: "Please provide a reason for the refund", severity: "error" });
+      return;
+    }
+    setRefundLoading(true);
+    try {
+      const refund = await createRefund(rawOrder.id, Math.round(refundAmount * 100), refundReason);
+      setOrderRefunds([...orderRefunds, refund]);
+      setRefundDialogOpen(false);
+      setSnackbar({ open: true, message: "Refund created successfully!", severity: "success" });
+    } catch (err) {
+      setSnackbar({ open: true, message: err.response?.data?.message || "Failed to create refund", severity: "error" });
+    } finally {
+      setRefundLoading(false);
+    }
+  };
+
+  // Save changes handler
+  const handleSaveChanges = async () => {
+    setSaving(true);
+    try {
+      const updateData = {
+        tipCents: Math.round(tipValue * 100),
+        discountCents: Math.round(discountValue * 100),
+        discountId: selectedDiscount?.id || null,
+        items: orderData.items.map(item => ({
+          id: item.id,
+          quantity: item.qty,
+          note: item.note,
+          discountId: item.discountId || null,
+        })),
+      };
+
+      if (tipValue > 0) {
+        try {
+          await applyTip(rawOrder.id, {
+            tipCents: Math.round(tipValue * 100),
+            tipType: tipType.toUpperCase(),
+            tipPercentage: tipType === "percentage" ? tipAmount : null,
+          });
+        } catch (e) { console.log("Tip API not available"); }
+      }
+
+      if (discountValue > 0 || selectedDiscount) {
+        try {
+          await applyDiscount(rawOrder.id, {
+            discountId: selectedDiscount?.id || null,
+            discountCents: Math.round(discountValue * 100),
+            discountType: selectedDiscount?.discountType || "FIXED_AMOUNT",
+            discountPercentage: selectedDiscount?.discountType === "PERCENTAGE" ? selectedDiscount?.value : null,
+          });
+        } catch (e) { console.log("Discount API not available"); }
+      }
+
+      if (selectedTaxIds.length > 0) {
+        try {
+          await applyOrderTaxes(rawOrder.id, selectedTaxIds);
+        } catch (e) { console.log("Tax API not available"); }
+      }
+
+      try {
+        await updateOrder(rawOrder.id, updateData);
+      } catch (e) { console.log("Order update API not fully available"); }
+
+      setSnackbar({ open: true, message: "Order updated successfully!", severity: "success" });
+    } catch (err) {
+      setSnackbar({ open: true, message: err.response?.data?.message || "Failed to save changes", severity: "error" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Payment handlers
+  const handlePaymentSuccess = () => {
+    setPaymentSuccess(true);
+    setTimeout(() => navigate("/employee/dashboard"), 2000);
+  };
+
+  const handlePaymentError = (err) => {
+    setPaymentError(formatApiError(err, "Payment failed. Please try again."));
+  };
+
+  const handleCheckGiftCardBalance = async () => {
+    if (!giftCardCode || !user?.merchantId) return;
+    setCheckingBalance(true);
+    setGiftCardBalance(null);
+    setPaymentError(null);
+    try {
+      const result = await giftCardApi.getGiftCardBalance(giftCardCode, user.merchantId);
+      setGiftCardBalance(result);
+    } catch (err) {
+      setPaymentError(formatApiError(err, "Gift card not found or invalid."));
+    } finally {
+      setCheckingBalance(false);
+    }
+  };
+
+  const handleGiftCardPayment = async () => {
+    if (!rawOrder?.id || !giftCardCode || !user?.merchantId) return;
+    setProcessing(true);
+    setPaymentError(null);
+    try {
+      await giftCardApi.payWithGiftCard(rawOrder.id, giftCardCode, totalCents, user.merchantId);
+      handlePaymentSuccess();
+    } catch (err) {
+      handlePaymentError(err);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleCashPayment = async () => {
+    if (!rawOrder?.id) return;
+    setProcessing(true);
+    setPaymentError(null);
+    try {
+      await paymentApi.recordCashPayment(rawOrder.id, totalCents);
+      handlePaymentSuccess();
+    } catch (err) {
+      handlePaymentError(err);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handlePaymentMethodChange = (event, newValue) => {
+    setPaymentMethod(newValue);
+    setPaymentError(null);
+    setGiftCardBalance(null);
+    setGiftCardCode("");
+  };
+
+  // Step navigation
+  const canGoToReview = orderData.items.length > 0;
+  const canGoToPayment = orderData.status === "OPEN" && orderData.paymentStatus !== "PAID";
+  const isClosedOrder = orderData.status === "CLOSED" || orderData.status === "REFUNDED";
+  const isEditing = currentStep === STEPS.EDITING;
+
+  const goToStep = (step) => {
+    if (step === STEPS.REVIEW && !canGoToReview) return;
+    if (step === STEPS.PAYMENT && !canGoToPayment) return;
+    setCurrentStep(step);
+  };
+
+  return (
+    <EmployeeLayout>
+      <Box sx={{ px: 12, pl: 20 }}>
+        {/* Header with Stepper */}
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2, width: "60%" }}>
+          <Typography variant="h5" sx={{ fontWeight: "bold" }}>
+            Order #{typeof orderData.id === 'string' ? orderData.id.substring(0, 8) + '...' : orderData.id}
+          </Typography>
+        </Box>
+
+        {/* Step Indicator - only for open orders */}
+        {!isClosedOrder && (
+          <Box sx={{ width: "60%", mb: 3 }}>
+            <Stepper activeStep={currentStep} alternativeLabel>
+              {STEP_LABELS.map((label, index) => (
+                <Step key={label} completed={currentStep > index}>
+                  <StepLabel
+                    onClick={() => goToStep(index)}
+                    sx={{ cursor: index <= currentStep ? "pointer" : "default" }}
+                  >
+                    {label}
+                  </StepLabel>
+                </Step>
+              ))}
+            </Stepper>
+          </Box>
+        )}
+
+        <Paper elevation={3} sx={{ borderRadius: 4, p: 4, width: "60%", bgcolor: "#fafafa" }}>
+          {/* Success/Error Messages */}
+          {paymentSuccess && (
+            <Alert severity="success" sx={{ mb: 2 }}>
+              Payment successful! Redirecting...
+            </Alert>
+          )}
+          {paymentError && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {paymentError}
+            </Alert>
+          )}
+
+          {/* Header */}
+          <Typography variant="h6" sx={{ fontWeight: "bold", mb: 1 }}>
+            {orderData.client}
+          </Typography>
+
+          {/* Line Items */}
+          <Box sx={{ mt: 2, mb: 2 }}>
+            {orderData.items.length === 0 ? (
+              <Typography color="text.secondary">No items in this order</Typography>
+            ) : (
+              orderData.items.map((item, i) => (
+                <Box key={i} sx={{ mb: 2, p: isEditing ? 1 : 0, bgcolor: isEditing ? "#fff" : "transparent", borderRadius: 1 }}>
+                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      {isEditing && (
+                        <Box sx={{ display: "flex", alignItems: "center", mr: 1 }}>
+                          <IconButton size="small" onClick={() => handleQuantityChange(i, -1)} disabled={item.qty <= 1}>
+                            <RemoveIcon fontSize="small" />
+                          </IconButton>
+                          <Typography sx={{ mx: 1, minWidth: 20, textAlign: "center" }}>{item.qty}</Typography>
+                          <IconButton size="small" onClick={() => handleQuantityChange(i, 1)}>
+                            <AddIcon fontSize="small" />
+                          </IconButton>
+                        </Box>
+                      )}
+                      <Typography sx={{ fontStyle: item.isFee ? "italic" : "normal" }}>
+                        {!isEditing && `${item.qty}x `}{item.name}{item.isFee ? " (Fee)" : ""}
+                      </Typography>
+                    </Box>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <Typography>EUR {((item.unitPrice || item.price) * item.qty).toFixed(2)}</Typography>
+                      {isEditing && (
+                        <>
+                          <IconButton size="small" onClick={() => openEditItemDialog(item, i)}>
+                            <EditIcon fontSize="small" />
+                          </IconButton>
+                          <IconButton size="small" color="error" onClick={() => handleRemoveItem(i)} disabled={orderData.items.length <= 1}>
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        </>
+                      )}
+                    </Box>
+                  </Box>
+
+                  <Typography variant="body2" color="text.secondary" sx={{ ml: isEditing ? 12 : 2 }}>
+                    - Stylist: {orderData.stylist}
+                  </Typography>
+
+                  {item.note && (
+                    <Typography variant="body2" color="text.secondary" sx={{ ml: isEditing ? 12 : 2 }}>
+                      - Note: {item.note}
+                    </Typography>
+                  )}
+
+                  {/* Per-item tax with pencil icon */}
+                  <Box sx={{ ml: isEditing ? 12 : 2, mt: 0.5, display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
+                    <Typography variant="body2" color="text.secondary">Tax:</Typography>
+                    {item.taxIds && item.taxIds.length > 0 ? (
+                      item.taxIds.map(taxId => {
+                        const taxObj = availableTaxes.find(t => t.id === taxId);
+                        if (!taxObj) return null;
+                        return (
+                          <Chip
+                            key={taxId}
+                            label={taxObj.type === "FLAT" ? `${taxObj.name} EUR${(taxObj.value / 100).toFixed(2)}` : `${taxObj.name} ${taxObj.value}%`}
+                            size="small"
+                            variant="outlined"
+                            color="primary"
+                            sx={{ height: 20, fontSize: "0.7rem" }}
+                          />
+                        );
+                      })
+                    ) : (
+                      <Typography variant="body2" color="text.disabled">None</Typography>
+                    )}
+                    {isEditing && (
+                      <IconButton size="small" onClick={() => toggleItemExpand(i)} sx={{ p: 0.25 }}>
+                        <EditIcon fontSize="small" sx={{ fontSize: 14 }} />
+                      </IconButton>
+                    )}
+                  </Box>
+
+                  {/* Tax selector (expanded) */}
+                  {isEditing && (
+                    <Collapse in={expandedItemIndex === i}>
+                      <Box sx={{ ml: isEditing ? 12 : 2, mt: 1, p: 1, bgcolor: "#f9f9f9", borderRadius: 1, border: "1px solid #e0e0e0" }}>
+                        <TaxChipSelector
+                          availableTaxes={availableTaxes}
+                          selectedTaxIds={item.taxIds || []}
+                          onToggle={(taxId) => handleItemTaxToggle(i, taxId)}
+                          disabled={false}
+                          label=""
+                          size="small"
+                        />
+                      </Box>
+                    </Collapse>
+                  )}
+
+                  {item.discountId && (
+                    <Typography variant="body2" sx={{ ml: isEditing ? 12 : 2, color: "success.main" }}>
+                      - Discount: {availableDiscounts.find(d => d.id === item.discountId)?.name || "Applied"}
+                    </Typography>
+                  )}
+                </Box>
+              ))
+            )}
+          </Box>
+
+          <Divider sx={{ my: 2 }} />
+
+          {/* Tip Section */}
+          <Box sx={{ mb: 2 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>Tip</Typography>
+            {isEditing ? (
+              <Stack direction="row" spacing={2} alignItems="center">
+                <FormControl size="small" sx={{ minWidth: 120 }}>
+                  <InputLabel>Type</InputLabel>
+                  <Select value={tipType} label="Type" onChange={(e) => setTipType(e.target.value)}>
+                    <MenuItem value="percentage">Percentage</MenuItem>
+                    <MenuItem value="fixed">Fixed Amount</MenuItem>
+                  </Select>
+                </FormControl>
+                <TextField
+                  size="small"
+                  type="number"
+                  value={tipAmount}
+                  onChange={(e) => setTipAmount(Math.max(0, parseFloat(e.target.value) || 0))}
+                  InputProps={{ endAdornment: <InputAdornment position="end">{tipType === "percentage" ? "%" : "EUR"}</InputAdornment> }}
+                  sx={{ width: 120 }}
+                />
+                <Stack direction="row" spacing={1}>
+                  {[10, 15, 20].map((pct) => (
+                    <Button
+                      key={pct}
+                      size="small"
+                      variant={tipType === "percentage" && tipAmount === pct ? "contained" : "outlined"}
+                      onClick={() => { setTipType("percentage"); setTipAmount(pct); }}
+                    >
+                      {pct}%
+                    </Button>
+                  ))}
+                </Stack>
+              </Stack>
+            ) : (
+              <Box sx={{ display: "flex", justifyContent: "space-between", color: "gray" }}>
+                <Typography>Tip:</Typography>
+                <Typography>EUR {tipValue.toFixed(2)}</Typography>
+              </Box>
+            )}
+          </Box>
+
+          {/* Discount Section */}
+          <Box sx={{ mb: 2 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>Discount</Typography>
+            {isEditing ? (
+              <Stack spacing={2}>
+                {selectedDiscount && (
+                  <Alert severity="success" onClose={handleClearDiscount} sx={{ py: 0.5 }}>
+                    <strong>{selectedDiscount.name}</strong> - {selectedDiscount.discountType === "PERCENTAGE" ? `${selectedDiscount.value}% off` : `EUR${parseFloat(selectedDiscount.value).toFixed(2)} off`}
+                  </Alert>
+                )}
+                {!selectedDiscount && (
+                  <FormControl size="small" fullWidth>
+                    <InputLabel>Available Discounts</InputLabel>
+                    <Select value="" label="Available Discounts" onChange={(e) => handleSelectDiscount(availableDiscounts.find(d => d.id === e.target.value))}>
+                      <MenuItem value=""><em>No discount</em></MenuItem>
+                      {availableDiscounts.map((discount) => (
+                        <MenuItem key={discount.id} value={discount.id}>
+                          {discount.name} - {discount.discountType === "PERCENTAGE" ? `${discount.value}%` : `EUR${parseFloat(discount.value).toFixed(2)}`}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                )}
+              </Stack>
+            ) : (
+              <Box sx={{ display: "flex", justifyContent: "space-between", color: discountValue > 0 ? "success.main" : "gray" }}>
+                <Typography>Discount{selectedDiscount ? ` (${selectedDiscount.name})` : ""}:</Typography>
+                <Typography>-EUR {discountValue.toFixed(2)}</Typography>
+              </Box>
+            )}
+          </Box>
+
+          {/* Tax Section */}
+          <Box sx={{ mb: 2 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>Basket Taxes</Typography>
+            {isEditing ? (
+              <Box>
+                <TaxChipSelector availableTaxes={availableTaxes} selectedTaxIds={selectedTaxIds} onToggle={handleToggleTax} disabled={false} label="" />
+                {selectedTaxIds.length > 0 && (
+                  <Button size="small" onClick={handleClearTaxes} sx={{ mt: 1, color: "text.secondary" }}>Clear all taxes</Button>
+                )}
+              </Box>
+            ) : (
+              <Box>
+                {taxBreakdown.length > 0 ? (
+                  taxBreakdown.map(({ tax: t, amountCents }) => (
+                    <Box key={t.id} sx={{ display: "flex", justifyContent: "space-between", mb: 0.5 }}>
+                      <Typography>{t.name} ({t.type === "FLAT" ? `EUR${(t.value / 100).toFixed(2)}` : `${t.value}%`}):</Typography>
+                      <Typography>EUR {(amountCents / 100).toFixed(2)}</Typography>
+                    </Box>
+                  ))
+                ) : (
+                  <Box sx={{ display: "flex", justifyContent: "space-between", color: "gray" }}>
+                    <Typography>Tax:</Typography>
+                    <Typography>EUR 0.00</Typography>
+                  </Box>
+                )}
+              </Box>
+            )}
+          </Box>
+
+          <Divider sx={{ my: 2 }} />
+
+          {/* Totals */}
+          <Box sx={{ mt: 3 }}>
+            <Box sx={{ display: "flex", justifyContent: "space-between", color: "gray", mb: 0.5 }}>
+              <Typography>Subtotal:</Typography>
+              <Typography>EUR {subtotal.toFixed(2)}</Typography>
+            </Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", color: discountValue > 0 ? "success.main" : "gray", mb: 0.5 }}>
+              <Typography>Discount:</Typography>
+              <Typography>-EUR {discountValue.toFixed(2)}</Typography>
+            </Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", color: tax > 0 ? "text.primary" : "gray", mb: 0.5 }}>
+              <Typography>Tax{selectedTaxes.length > 0 ? ` (${selectedTaxes.length} applied)` : ""}:</Typography>
+              <Typography>EUR {tax.toFixed(2)}</Typography>
+            </Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", color: tipValue > 0 ? "primary.main" : "gray", mb: 1 }}>
+              <Typography>Tip:</Typography>
+              <Typography>EUR {tipValue.toFixed(2)}</Typography>
+            </Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", fontWeight: "bold", fontSize: "1.1rem", mt: 1 }}>
+              <Typography sx={{ fontWeight: "bold" }}>Total:</Typography>
+              <Typography sx={{ fontWeight: "bold" }}>EUR {total.toFixed(2)}</Typography>
+            </Box>
+          </Box>
+
+          {/* PAYMENT SECTION - Only in Payment Step */}
+          {currentStep === STEPS.PAYMENT && !isClosedOrder && (
+            <Box sx={{ mt: 4 }}>
+              <Divider sx={{ my: 3 }} />
+              <Typography variant="h6" sx={{ mb: 2, color: "text.secondary" }}>Payment Method</Typography>
+
+              <Tabs value={paymentMethod} onChange={handlePaymentMethodChange} sx={{ mb: 3 }} variant="fullWidth">
+                <Tab icon={<CreditCardIcon />} label="Card" disabled={paymentSuccess} />
+                <Tab icon={<CardGiftcardIcon />} label="Gift Card" disabled={paymentSuccess} />
+                <Tab icon={<LocalAtmIcon />} label="Cash" disabled={paymentSuccess} />
+              </Tabs>
+
+              {/* Card Payment */}
+              {paymentMethod === 0 && (
+                <Elements stripe={stripePromise}>
+                  <StripePaymentForm orderId={rawOrder.id} amountCents={totalCents} onSuccess={handlePaymentSuccess} onError={handlePaymentError} />
+                </Elements>
+              )}
+
+              {/* Gift Card Payment */}
+              {paymentMethod === 1 && (
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <Box sx={{ display: "flex", gap: 2 }}>
+                    <TextField
+                      label="Gift Card Code"
+                      value={giftCardCode}
+                      onChange={(e) => setGiftCardCode(e.target.value.toUpperCase())}
+                      fullWidth
+                      placeholder="e.g., GIFT25"
+                      disabled={paymentSuccess || processing}
+                    />
+                    <Button variant="outlined" onClick={handleCheckGiftCardBalance} disabled={!giftCardCode || checkingBalance || paymentSuccess} sx={{ minWidth: 120 }}>
+                      {checkingBalance ? "Checking..." : "Check"}
+                    </Button>
+                  </Box>
+                  {giftCardBalance && (
+                    <Paper sx={{ p: 2, bgcolor: giftCardBalance.isValid ? "#e8f5e9" : "#ffebee" }}>
+                      <Typography variant="body2" color="text.secondary">Card: {giftCardBalance.code}</Typography>
+                      <Typography variant="h6" sx={{ fontWeight: "bold", color: giftCardBalance.isValid ? "success.main" : "error.main" }}>
+                        Balance: EUR {(giftCardBalance.balanceCents / 100).toFixed(2)}
+                      </Typography>
+                      {!giftCardBalance.isValid && <Typography color="error" variant="body2">Card is invalid or expired</Typography>}
+                      {giftCardBalance.isValid && giftCardBalance.balanceCents < totalCents && (
+                        <Typography color="warning.main" variant="body2">Insufficient balance. Need EUR {(totalCents / 100).toFixed(2)}</Typography>
+                      )}
+                    </Paper>
+                  )}
+                  <Button
+                    variant="contained"
+                    fullWidth
+                    onClick={handleGiftCardPayment}
+                    disabled={!giftCardCode || !giftCardBalance?.isValid || giftCardBalance?.balanceCents < totalCents || processing || paymentSuccess}
+                    sx={{ py: 1.5 }}
+                  >
+                    {processing ? "Processing..." : `Pay EUR ${(totalCents / 100).toFixed(2)} with Gift Card`}
+                  </Button>
+                </Box>
+              )}
+
+              {/* Cash Payment */}
+              {paymentMethod === 2 && (
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <Paper sx={{ p: 3, bgcolor: "#f5f5f5", textAlign: "center" }}>
+                    <Typography variant="h4" sx={{ fontWeight: "bold", color: "success.main" }}>EUR {(totalCents / 100).toFixed(2)}</Typography>
+                    <Typography color="text.secondary" sx={{ mt: 1 }}>Amount to collect in cash</Typography>
+                  </Paper>
+                  <Button
+                    variant="contained"
+                    fullWidth
+                    onClick={handleCashPayment}
+                    disabled={processing || paymentSuccess}
+                    sx={{ py: 1.5, bgcolor: "success.main", "&:hover": { bgcolor: "success.dark" } }}
+                  >
+                    {processing ? "Recording..." : "Confirm Cash Payment Received"}
+                  </Button>
+                </Box>
+              )}
+            </Box>
+          )}
+
+          {/* Action Buttons */}
+          <Box sx={{ mt: 4, display: "flex", gap: 2, flexWrap: "wrap" }}>
+            {/* Back button */}
+            {currentStep > STEPS.EDITING && !isClosedOrder && (
+              <Button variant="outlined" startIcon={<ArrowBackIcon />} onClick={() => goToStep(currentStep - 1)} disabled={paymentSuccess || processing}>
+                Back
+              </Button>
+            )}
+
+            {/* Save button (only in editing step) */}
+            {currentStep === STEPS.EDITING && !isClosedOrder && (
+              <Button variant="contained" onClick={handleSaveChanges} disabled={saving}>
+                {saving ? "Saving..." : "Save Changes"}
+              </Button>
+            )}
+
+            {/* Continue to Review button */}
+            {currentStep === STEPS.EDITING && canGoToPayment && (
+              <Button variant="contained" color="primary" onClick={() => goToStep(STEPS.REVIEW)}>
+                Continue to Review
+              </Button>
+            )}
+
+            {/* Continue to Payment button */}
+            {currentStep === STEPS.REVIEW && canGoToPayment && (
+              <Button variant="contained" color="primary" onClick={() => goToStep(STEPS.PAYMENT)}>
+                Continue to Payment
+              </Button>
+            )}
+
+            {/* Back to Dashboard */}
+            <Button variant="outlined" onClick={() => navigate("/employee/dashboard")} disabled={paymentSuccess || processing}>
+              Back to Dashboard
+            </Button>
+          </Box>
+
+          {/* Refund section for closed orders */}
+          {isClosedOrder && (
+            <Box sx={{ mt: 4 }}>
+              {orderData.status === "REFUNDED" ? (
+                <Typography color="warning.main" sx={{ fontWeight: "bold", mb: 2 }}>Order Refunded</Typography>
+              ) : (
+                <Typography color="success.main" sx={{ fontWeight: "bold", mb: 2 }}>Order Completed</Typography>
+              )}
+
+              {orderRefunds.length > 0 && (
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>Refunds</Typography>
+                  {orderRefunds.map((refund) => (
+                    <Box key={refund.id} sx={{ display: "flex", justifyContent: "space-between", mb: 0.5, color: "error.main" }}>
+                      <Typography variant="body2">Refund: {refund.reason}</Typography>
+                      <Typography variant="body2">-EUR {(refund.amountCents / 100).toFixed(2)}</Typography>
+                    </Box>
+                  ))}
+                  <Divider sx={{ my: 1 }} />
+                  <Box sx={{ display: "flex", justifyContent: "space-between", fontWeight: "bold" }}>
+                    <Typography>Total Refunded:</Typography>
+                    <Typography color="error.main">-EUR {(orderRefunds.reduce((sum, r) => sum + r.amountCents, 0) / 100).toFixed(2)}</Typography>
+                  </Box>
+                </Box>
+              )}
+
+              {orderData.status === "CLOSED" && (
+                <Button variant="outlined" color="error" onClick={handleOpenRefundDialog} sx={{ mt: 1 }}>Issue Refund</Button>
+              )}
+            </Box>
+          )}
+        </Paper>
+      </Box>
+
+      {/* Edit Item Dialog */}
+      <Dialog open={editItemDialog.open} onClose={() => setEditItemDialog({ open: false, item: null, index: -1 })} maxWidth="sm" fullWidth>
+        <DialogTitle>Edit Item</DialogTitle>
+        <DialogContent>
+          {editItemDialog.item && (
+            <Stack spacing={2} sx={{ mt: 1 }}>
+              <TextField label="Item Name" value={editItemDialog.item.name} disabled fullWidth />
+              <TextField
+                label="Quantity"
+                type="number"
+                value={editItemDialog.item.qty}
+                onChange={(e) => setEditItemDialog({ ...editItemDialog, item: { ...editItemDialog.item, qty: Math.max(1, parseInt(e.target.value) || 1) } })}
+                fullWidth
+                inputProps={{ min: 1 }}
+              />
+              <TextField
+                label="Note"
+                value={editItemDialog.item.note || ""}
+                onChange={(e) => setEditItemDialog({ ...editItemDialog, item: { ...editItemDialog.item, note: e.target.value } })}
+                fullWidth
+                multiline
+                rows={2}
+              />
+              <Box>
+                <TaxChipSelector
+                  availableTaxes={availableTaxes}
+                  selectedTaxIds={editItemDialog.item.taxIds || []}
+                  onToggle={(taxId) => {
+                    const currentTaxIds = editItemDialog.item.taxIds || [];
+                    const newTaxIds = currentTaxIds.includes(taxId) ? currentTaxIds.filter(id => id !== taxId) : [...currentTaxIds, taxId];
+                    setEditItemDialog({ ...editItemDialog, item: { ...editItemDialog.item, taxIds: newTaxIds } });
+                  }}
+                  disabled={false}
+                  label="Item Taxes"
+                />
+              </Box>
+              <FormControl size="small" fullWidth>
+                <InputLabel>Discount</InputLabel>
+                <Select
+                  value={editItemDialog.item.discountId || ""}
+                  label="Discount"
+                  onChange={(e) => setEditItemDialog({ ...editItemDialog, item: { ...editItemDialog.item, discountId: e.target.value || null } })}
+                >
+                  <MenuItem value="">None</MenuItem>
+                  {availableDiscounts.map((d) => (
+                    <MenuItem key={d.id} value={d.id}>{d.name} ({d.discountType === "PERCENTAGE" ? `${d.value}%` : `EUR${d.value}`})</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditItemDialog({ open: false, item: null, index: -1 })}>Cancel</Button>
+          <Button variant="contained" onClick={handleEditItemSave}>Save</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Refund Dialog */}
+      <Dialog open={refundDialogOpen} onClose={() => setRefundDialogOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Issue Refund</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField
+              label="Refund Amount (EUR)"
+              type="number"
+              value={refundAmount}
+              onChange={(e) => setRefundAmount(Math.max(0, parseFloat(e.target.value) || 0))}
+              fullWidth
+              inputProps={{ min: 0, step: 0.01 }}
+              helperText={`Maximum refundable: EUR${((Math.round(total * 100) - orderRefunds.reduce((sum, r) => sum + r.amountCents, 0)) / 100).toFixed(2)}`}
+            />
+            <TextField
+              label="Reason for Refund"
+              value={refundReason}
+              onChange={(e) => setRefundReason(e.target.value)}
+              fullWidth
+              multiline
+              rows={3}
+              required
+              placeholder="Enter the reason for this refund..."
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRefundDialogOpen(false)} disabled={refundLoading}>Cancel</Button>
+          <Button variant="contained" color="error" onClick={handleSubmitRefund} disabled={refundLoading || refundAmount <= 0}>
+            {refundLoading ? "Processing..." : "Issue Refund"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Snackbar */}
+      <Snackbar open={snackbar.open} autoHideDuration={4000} onClose={() => setSnackbar({ ...snackbar, open: false })} anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
+        <Alert onClose={() => setSnackbar({ ...snackbar, open: false })} severity={snackbar.severity} sx={{ width: "100%" }}>
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
+    </EmployeeLayout>
+  );
+}

@@ -12,7 +12,7 @@ public class OrderLineResponse {
     private UUID productId;
     private UUID serviceId;
     private UUID employeeId;
-    private UUID taxRateId;
+    private java.util.List<OrderTaxResponse> taxes;
     private UUID discountId;
     private UUID variationId;
     private String variationName;

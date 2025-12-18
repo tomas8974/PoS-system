@@ -6,6 +6,7 @@ import com.sales.pos_system.order.mapper.OrderMapper;
 import com.sales.pos_system.order.service.OrderService;
 import com.sales.pos_system.payment.dto.InitiatePaymentRequest;
 import com.sales.pos_system.payment.dto.PaymentIntentResponse;
+import com.sales.pos_system.pricing.dto.ApplyTaxRequest;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -207,6 +208,53 @@ public class OrderController {
         log.info("PATCH /api/orders/{}/discount - Applying discount: {}", id, request.getDiscountId());
         OrderResponse response = orderMapper.toResponse(orderService.applyDiscount(id, request.getDiscountId()));
         log.info("Discount applied to order: {}", id);
+        return ResponseEntity.ok(response);
+    }
+
+    // Tax endpoints
+    @PostMapping("/{orderId}/taxes")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<OrderResponse> applyTaxesToOrder(
+            @PathVariable UUID orderId,
+            @Valid @RequestBody ApplyTaxRequest request) {
+        log.info("POST /api/orders/{}/taxes - Applying {} taxes", orderId, request.getTaxIds().size());
+        OrderResponse response = orderMapper.toResponse(orderService.applyTaxesToOrder(orderId, request.getTaxIds()));
+        log.info("Taxes applied to order: {}", orderId);
+        return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/{orderId}/taxes/{taxId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<OrderResponse> removeTaxFromOrder(
+            @PathVariable UUID orderId,
+            @PathVariable UUID taxId) {
+        log.info("DELETE /api/orders/{}/taxes/{} - Removing tax from order", orderId, taxId);
+        OrderResponse response = orderMapper.toResponse(orderService.removeTaxFromOrder(orderId, taxId));
+        log.info("Tax removed from order: {}", orderId);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{orderId}/lines/{lineId}/taxes")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<OrderResponse> applyTaxesToLine(
+            @PathVariable UUID orderId,
+            @PathVariable UUID lineId,
+            @Valid @RequestBody ApplyTaxRequest request) {
+        log.info("POST /api/orders/{}/lines/{}/taxes - Applying {} taxes to line", orderId, lineId, request.getTaxIds().size());
+        OrderResponse response = orderMapper.toResponse(orderService.applyTaxesToLine(orderId, lineId, request.getTaxIds()));
+        log.info("Taxes applied to order line: {}", lineId);
+        return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/{orderId}/lines/{lineId}/taxes/{taxId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<OrderResponse> removeTaxFromLine(
+            @PathVariable UUID orderId,
+            @PathVariable UUID lineId,
+            @PathVariable UUID taxId) {
+        log.info("DELETE /api/orders/{}/lines/{}/taxes/{} - Removing tax from line", orderId, lineId, taxId);
+        OrderResponse response = orderMapper.toResponse(orderService.removeTaxFromLine(orderId, lineId, taxId));
+        log.info("Tax removed from order line: {}", lineId);
         return ResponseEntity.ok(response);
     }
 

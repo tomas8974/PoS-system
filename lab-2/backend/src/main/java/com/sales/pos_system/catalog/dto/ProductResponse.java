@@ -15,7 +15,6 @@ public class ProductResponse {
     private String sku;
     private String description;
     private BigDecimal basePrice;
-    private UUID taxRateId;
     private UUID parentId;
     private String parentName;
     private List<ProductChildInfo> children;

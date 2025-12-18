@@ -23,7 +23,7 @@ public class OrderResponse {
     private LocalDateTime createdAt;
     private LocalDateTime closedAt;
     private UUID discountId;
-    private UUID taxRateId;
+    private List<OrderTaxResponse> taxes;
 
     // Order-level totals (persisted when order closes)
     private Integer tipCents;

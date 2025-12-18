@@ -7,14 +7,13 @@ import com.sales.pos_system.merchant.entity.Merchant;
 import com.sales.pos_system.payment.entity.OrderPayment;
 import com.sales.pos_system.payment.entity.Refund;
 import com.sales.pos_system.pricing.entity.Discount;
-import com.sales.pos_system.pricing.entity.TaxRate;
 import com.sales.pos_system.user.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "orders")
@@ -48,23 +47,23 @@ public class Order extends BaseEntity {
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
-    private List<OrderLine> lines = new ArrayList<>();
+    private Set<OrderLine> lines = new HashSet<>();
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     @Builder.Default
-    private List<OrderPayment> payments = new ArrayList<>();
+    private Set<OrderPayment> payments = new HashSet<>();
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     @Builder.Default
-    private List<Refund> refunds = new ArrayList<>();
+    private Set<Refund> refunds = new HashSet<>();
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "discount_id")
     private Discount discount;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "tax_rate_id")
-    private TaxRate taxRate;
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private Set<OrderTax> taxes = new HashSet<>();
 
     @Column(name = "tip_cents")
     @Builder.Default
@@ -91,5 +90,15 @@ public class Order extends BaseEntity {
     public void removeLine(OrderLine line) {
         lines.remove(line);
         line.setOrder(null);
+    }
+
+    public void addTax(OrderTax orderTax) {
+        taxes.add(orderTax);
+        orderTax.setOrder(this);
+    }
+
+    public void removeTax(OrderTax orderTax) {
+        taxes.remove(orderTax);
+        orderTax.setOrder(null);
     }
 }

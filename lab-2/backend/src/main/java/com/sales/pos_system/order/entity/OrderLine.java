@@ -5,10 +5,12 @@ import com.sales.pos_system.catalog.entity.ProductVariation;
 import com.sales.pos_system.catalog.entity.Service;
 import com.sales.pos_system.common.entity.BaseEntity;
 import com.sales.pos_system.pricing.entity.Discount;
-import com.sales.pos_system.pricing.entity.TaxRate;
 import com.sales.pos_system.user.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
+
+import java.util.HashSet;
+import java.util.Set;
 
 
 @Entity
@@ -51,10 +53,10 @@ public class OrderLine extends BaseEntity {
     @Column(name = "unit_price_cents", nullable = false)
     private Integer unitPriceCents;
 
-    // Immutable reference to tax rate version used
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "tax_rate_id")
-    private TaxRate taxRate;
+    // Taxes applied to this order line
+    @OneToMany(mappedBy = "orderLine", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private Set<OrderLineTax> taxes = new HashSet<>();
 
     // Discount applied to this line
     @ManyToOne(fetch = FetchType.LAZY)
@@ -63,4 +65,14 @@ public class OrderLine extends BaseEntity {
 
     @Column(name = "line_total_cents", nullable = false)
     private Integer lineTotalCents;
+
+    public void addTax(OrderLineTax tax) {
+        taxes.add(tax);
+        tax.setOrderLine(this);
+    }
+
+    public void removeTax(OrderLineTax tax) {
+        taxes.remove(tax);
+        tax.setOrderLine(null);
+    }
 }

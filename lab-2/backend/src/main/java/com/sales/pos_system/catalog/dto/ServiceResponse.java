@@ -15,7 +15,6 @@ public class ServiceResponse {
     private String description;
     private Integer durationMinutes;
     private BigDecimal basePrice;
-    private UUID taxRateId;
     private Boolean isFee;
     private UUID parentId;
     private String parentName;

@@ -8,8 +8,9 @@ import com.sales.pos_system.merchant.repository.MerchantRepository;
 import com.sales.pos_system.pricing.dto.*;
 import com.sales.pos_system.pricing.entity.*;
 import com.sales.pos_system.pricing.repository.DiscountRepository;
-import com.sales.pos_system.pricing.repository.TaxRateRepository;
+import com.sales.pos_system.pricing.repository.TaxRepository;
 import com.sales.pos_system.order.entity.OrderLine;
+import com.sales.pos_system.order.entity.OrderLineTax;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,10 +23,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -33,7 +37,7 @@ import java.util.UUID;
 @Transactional
 public class PricingServiceImpl implements PricingService {
 
-    private final TaxRateRepository taxRateRepository;
+    private final TaxRepository taxRepository;
     private final DiscountRepository discountRepository;
     private final MerchantRepository merchantRepository;
     private final ProductRepository productRepository;
@@ -41,7 +45,7 @@ public class PricingServiceImpl implements PricingService {
 
     @Override
     @Transactional(readOnly = true)
-    public PricingResponse computeTotals(UUID merchantId, List<OrderLine> items) {
+    public PricingResponse computeTotals(UUID merchantId, Collection<OrderLine> items) {
         log.debug("Computing totals for merchant: {} with {} items", merchantId, items != null ? items.size() : 0);
         if (items == null || items.isEmpty()) {
             log.info("Empty items list for merchant: {}, returning zero totals", merchantId);
@@ -59,22 +63,20 @@ public class PricingServiceImpl implements PricingService {
                 .sum();
         log.debug("Calculated subtotal: {} cents", subtotalCents);
 
+        // Calculate taxes for each line
         int taxCents = 0;
         for (OrderLine line : items) {
-            if (line.getTaxRate() != null && line.getTaxRate().getRatePercent() != null) {
-                BigDecimal taxRate = line.getTaxRate().getRatePercent()
-                        .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
-                int lineTax = BigDecimal.valueOf(line.getLineTotalCents())
-                        .multiply(taxRate)
-                        .setScale(0, RoundingMode.HALF_UP)
-                        .intValue();
-                taxCents += lineTax;
+            if (line.getTaxes() != null && !line.getTaxes().isEmpty()) {
+                // Collect all taxes from this line
+                List<Tax> lineTaxes = line.getTaxes().stream()
+                        .map(OrderLineTax::getTax)
+                        .collect(Collectors.toList());
+                taxCents += calculateTaxes(line.getLineTotalCents(), lineTaxes);
             }
         }
         log.debug("Total tax calculated: {} cents", taxCents);
 
         int serviceChargeCents = 0;
-
         int discountCents = 0;
 
         int totalCents = subtotalCents + taxCents + serviceChargeCents - discountCents;
@@ -90,61 +92,135 @@ public class PricingServiceImpl implements PricingService {
     }
 
     @Override
-    public TaxRate createTaxRate(UUID merchantId, TaxRateCreateRequest request) {
-        log.info("Creating tax rate for merchant: {} with name: {} and rate: {}%",
-                merchantId, request.getName(), request.getRatePercent());
+    public int calculateTaxes(int subtotalCents, List<Tax> taxes) {
+        if (taxes == null || taxes.isEmpty()) {
+            return 0;
+        }
+
+        // Separate FLAT and PERCENTAGE taxes
+        List<Tax> flatTaxes = taxes.stream()
+                .filter(t -> t.getType() == Tax.TaxType.FLAT)
+                .collect(Collectors.toList());
+        List<Tax> percentageTaxes = taxes.stream()
+                .filter(t -> t.getType() == Tax.TaxType.PERCENTAGE)
+                .collect(Collectors.toList());
+
+        // Calculate FLAT taxes first (value is already in cents)
+        int flatTaxCents = flatTaxes.stream()
+                .mapToInt(t -> t.calculateTaxCents(0))
+                .sum();
+
+        // Base for percentage taxes = subtotal + flat taxes
+        int percentageBase = subtotalCents + flatTaxCents;
+
+        // Calculate PERCENTAGE taxes on the combined base
+        int percentageTaxCents = percentageTaxes.stream()
+                .mapToInt(t -> t.calculateTaxCents(percentageBase))
+                .sum();
+
+        log.debug("Tax calculation: subtotal={}, flat={}, percentageBase={}, percentage={}, total={}",
+                subtotalCents, flatTaxCents, percentageBase, percentageTaxCents, flatTaxCents + percentageTaxCents);
+
+        return flatTaxCents + percentageTaxCents;
+    }
+
+    @Override
+    public Tax createTax(UUID merchantId, TaxCreateRequest request) {
+        log.info("Creating tax for merchant: {} with name: {}, type: {}, value: {}",
+                merchantId, request.getName(), request.getType(), request.getValue());
         Merchant merchant = merchantRepository.findById(merchantId)
                 .orElseThrow(() -> {
                     log.error("Merchant not found: {}", merchantId);
                     return new EntityNotFoundException("Merchant not found: " + merchantId);
                 });
 
-        TaxRate taxRate = TaxRate.builder()
+        Tax tax = Tax.builder()
                 .merchant(merchant)
                 .name(request.getName())
-                .ratePercent(request.getRatePercent())
-                .effectiveFrom(request.getEffectiveFrom())
-                .effectiveTo(request.getEffectiveTo())
+                .type(request.getType())
+                .value(request.getValue())
+                .isActive(true)
                 .build();
 
-        TaxRate savedTaxRate = taxRateRepository.save(taxRate);
-        log.info("Tax rate created successfully with ID: {}", savedTaxRate.getId());
-        return savedTaxRate;
+        Tax savedTax = taxRepository.save(tax);
+        log.info("Tax created successfully with ID: {}", savedTax.getId());
+        return savedTax;
+    }
+
+    @Override
+    public Tax updateTax(UUID taxId, TaxUpdateRequest request) {
+        log.debug("Updating tax: {}", taxId);
+        Tax tax = taxRepository.findById(taxId)
+                .orElseThrow(() -> {
+                    log.error("Tax not found: {}", taxId);
+                    return new EntityNotFoundException("Tax not found: " + taxId);
+                });
+
+        if (request.getName() != null) {
+            tax.setName(request.getName());
+        }
+        if (request.getType() != null) {
+            tax.setType(request.getType());
+        }
+        if (request.getValue() != null) {
+            tax.setValue(request.getValue());
+        }
+        if (request.getIsActive() != null) {
+            tax.setIsActive(request.getIsActive());
+        }
+
+        Tax updatedTax = taxRepository.save(tax);
+        log.info("Tax updated successfully: {}", taxId);
+        return updatedTax;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public TaxRate getTaxRateById(UUID id) {
-        log.debug("Fetching tax rate with ID: {}", id);
-        return taxRateRepository.findById(id)
+    public Tax getTaxById(UUID id) {
+        log.debug("Fetching tax with ID: {}", id);
+        return taxRepository.findById(id)
                 .orElseThrow(() -> {
-                    log.error("TaxRate not found: {}", id);
-                    return new EntityNotFoundException("TaxRate not found: " + id);
+                    log.error("Tax not found: {}", id);
+                    return new EntityNotFoundException("Tax not found: " + id);
                 });
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<TaxRate> getActiveTaxRates(UUID merchantId) {
-        log.debug("Fetching active tax rates for merchant: {}", merchantId);
-        List<TaxRate> taxRates = taxRateRepository.findActiveTaxRates(merchantId, LocalDateTime.now());
-        log.info("Found {} active tax rates for merchant: {}", taxRates.size(), merchantId);
-        return taxRates;
+    public List<Tax> getActiveTaxes(UUID merchantId) {
+        log.debug("Fetching active taxes for merchant: {}", merchantId);
+        List<Tax> taxes = taxRepository.findActiveTaxesByMerchantId(merchantId);
+        log.info("Found {} active taxes for merchant: {}", taxes.size(), merchantId);
+        return taxes;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<TaxRate> getAllTaxRates() {
-        log.debug("Fetching all tax rates");
-        List<TaxRate> taxRates = taxRateRepository.findAllTaxRates();
-        log.info("Found {} total tax rates in database", taxRates.size());
-        return taxRates;
+    public List<Tax> getAllTaxes(UUID merchantId) {
+        log.debug("Fetching all taxes for merchant: {}", merchantId);
+        List<Tax> taxes = taxRepository.findAllByMerchantId(merchantId);
+        log.info("Found {} total taxes for merchant: {}", taxes.size(), merchantId);
+        return taxes;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<TaxRate> findAllActiveTaxRates(UUID merchantId, Pageable pageable) {
-        return taxRateRepository.findAllActiveTaxRates(merchantId, LocalDateTime.now(), pageable);
+    public Page<Tax> getActiveTaxesPaged(UUID merchantId, Pageable pageable) {
+        return taxRepository.findActiveTaxesByMerchantId(merchantId, pageable);
+    }
+
+    @Override
+    public void deactivateTax(UUID taxId) {
+        log.debug("Deactivating tax: {}", taxId);
+        Tax tax = taxRepository.findById(taxId)
+                .orElseThrow(() -> {
+                    log.error("Tax not found: {}", taxId);
+                    return new EntityNotFoundException("Tax not found: " + taxId);
+                });
+
+        tax.setIsActive(false);
+        taxRepository.save(tax);
+        log.info("Tax {} deactivated", taxId);
     }
 
     @Override

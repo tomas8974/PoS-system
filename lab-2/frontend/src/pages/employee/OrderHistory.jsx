@@ -320,7 +320,7 @@ export default function OrderHistory() {
                         variant="outlined"
                         size="small"
                         onClick={() =>
-                          navigate("/employee/orders", {
+                          navigate("/employee/processing", {
                             state: { order: order.rawOrder },
                           })
                         }

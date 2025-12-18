@@ -14,6 +14,7 @@ import ActionLogs from "../pages/admin/ActionLogs";
 import PaymentFlow from "../pages/employee/PaymentFlow";
 import OrderHistory from "../pages/employee/OrderHistory";
 import EmployeeOrderManagement from "../pages/employee/OrderManagement";
+import OrderProcessing from "../pages/employee/OrderProcessing";
 import EmployeeReservationManagement from "../pages/employee/ReservationManagement"
 import ProtectedRoute from "./ProtectedRoute";
 import NewOrder from "../pages/employee/NewOrder";
@@ -35,6 +36,8 @@ export default function AppRouter() {
         <Route path="/employee/reservations" element={<EmployeeReservationManagement />} />
         <Route path="/employee/payment" element={<PaymentFlow />} />
         <Route path="/employee/history" element={<OrderHistory />} />
+        {/* New unified order processing route */}
+        <Route path="/employee/processing" element={<OrderProcessing />} />
       </Route>
 
       {/* Admin/Manager View - MANAGER role maps to 'admin' in mapRole() */}

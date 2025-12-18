@@ -23,8 +23,6 @@ public class ProductCreateRequest {
     @Positive
     private BigDecimal basePrice;
 
-    private UUID taxRateId;
-
     /**
      * Parent product ID for creating sub-variants (e.g., "Chocolate Milkshake" -> parent: "Milkshake")
      */

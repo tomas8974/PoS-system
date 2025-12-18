@@ -145,7 +145,7 @@ export default function NewOrder() {
       };
 
       const order = await createOrder(merchantId, user.id, orderData);
-      navigate("/employee/payment", { state: { order } });
+      navigate("/employee/processing", { state: { order } });
     } catch (err) {
       setError(formatApiError(err, "Failed to create order"));
     } finally {

@@ -3,7 +3,9 @@ package com.sales.pos_system.order.service;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -35,7 +37,8 @@ import com.sales.pos_system.payment.dto.InitiatePaymentRequest;
 import com.sales.pos_system.payment.entity.OrderPayment;
 import com.sales.pos_system.payment.service.PaymentService;
 import com.sales.pos_system.pricing.dto.PricingResponse;
-import com.sales.pos_system.pricing.entity.TaxRate;
+import com.sales.pos_system.pricing.entity.Tax;
+import com.sales.pos_system.pricing.repository.TaxRepository;
 import com.sales.pos_system.pricing.service.PricingService;
 import com.sales.pos_system.user.service.UserService;
 import com.sales.pos_system.user.entity.User;
@@ -59,6 +62,9 @@ public class OrderServiceImpl implements OrderService {
     private final MerchantService merchantService;
     private final UserService userService;
     private final PricingService pricingService;
+    private final TaxRepository taxRepository;
+    private final OrderTaxRepository orderTaxRepository;
+    private final OrderLineTaxRepository orderLineTaxRepository;
     private final PaymentService paymentService;
     private final OrderValidator orderValidator;
     private final AuditService auditService;
@@ -99,7 +105,7 @@ public class OrderServiceImpl implements OrderService {
             order.addLine(savedOrderLine);
 
         }
-        savedOrder.setLines(orderLines);
+        savedOrder.setLines(new HashSet<>(orderLines));
         savedOrder = orderRepository.save(savedOrder);
         log.info("Order created successfully with ID: {}, lines: {}", savedOrder.getId(), orderLines.size());
 
@@ -290,19 +296,15 @@ public class OrderServiceImpl implements OrderService {
                 request.getItems() != null ? request.getItems().size() : 0);
         Order order = getOrderOrThrow(orderId);
 
-        // Get order-level tax rate and discount if provided (final for lambda)
-        final TaxRate orderTaxRate = request.getTaxRateId() != null
-                ? pricingService.getTaxRateById(request.getTaxRateId())
-                : null;
+        // Get order-level discount if provided
         final com.sales.pos_system.pricing.entity.Discount orderDiscount = request.getDiscountId() != null
                 ? pricingService.getDiscountById(request.getDiscountId())
                 : null;
 
-        // Persist order-level discount and tax rate
+        // Persist order-level discount
         order.setDiscount(orderDiscount);
-        order.setTaxRate(orderTaxRate);
 
-        // Update line quantities, tax rates, and discounts if provided
+        // Update line quantities and discounts if provided
         if (request.getItems() != null) {
             for (OrderUpdateRequest.OrderLineUpdateRequest itemUpdate : request.getItems()) {
                 order.getLines().stream()
@@ -316,14 +318,6 @@ public class OrderServiceImpl implements OrderService {
 
                             // Calculate base line total (quantity * unit price)
                             int baseTotal = line.getUnitPriceCents() * line.getQuantity();
-
-                            // Update line-level tax rate (or use order-level)
-                            if (itemUpdate.getTaxRateId() != null) {
-                                TaxRate lineTaxRate = pricingService.getTaxRateById(itemUpdate.getTaxRateId());
-                                line.setTaxRate(lineTaxRate);
-                            } else {
-                                line.setTaxRate(orderTaxRate);
-                            }
 
                             // Determine discount to apply
                             com.sales.pos_system.pricing.entity.Discount discountToApply = null;
@@ -603,6 +597,173 @@ public class OrderServiceImpl implements OrderService {
         return savedOrder;
     }
 
+    @Override
+    public Order applyTaxesToOrder(UUID orderId, List<UUID> taxIds) {
+        log.info("Applying {} taxes to order: {}", taxIds.size(), orderId);
+        Order order = getOrderOrThrow(orderId);
+
+        if (order.getStatus() != OrderStatus.OPEN) {
+            log.error("Cannot apply taxes to non-open order {}: status={}", orderId, order.getStatus());
+            throw new BusinessException("Cannot modify a closed, cancelled or refunded order");
+        }
+
+        // Load all taxes
+        List<Tax> taxes = taxRepository.findAllByIdInAndIsActiveTrue(taxIds);
+        if (taxes.size() != taxIds.size()) {
+            log.error("Some taxes not found or inactive. Requested: {}, found: {}", taxIds.size(), taxes.size());
+            throw new BusinessException("Some taxes were not found or are inactive");
+        }
+
+        // Calculate order subtotal for tax calculation
+        int subtotalCents = order.getLines().stream()
+                .mapToInt(OrderLine::getLineTotalCents)
+                .sum();
+
+        // Add each tax to the order
+        for (Tax tax : taxes) {
+            // Skip if already applied
+            if (orderTaxRepository.existsByOrderIdAndTaxId(orderId, tax.getId())) {
+                log.warn("Tax {} already applied to order {}, skipping", tax.getId(), orderId);
+                continue;
+            }
+
+            // Calculate tax amount
+            int taxAmountCents = tax.calculateTaxCents(subtotalCents);
+
+            OrderTax orderTax = OrderTax.fromTax(tax, order);
+            orderTax.setTaxAmountCents(taxAmountCents);
+            order.addTax(orderTax);
+            log.debug("Applied tax {} ({}) to order {}: {} cents", tax.getName(), tax.getType(), orderId, taxAmountCents);
+        }
+
+        // Recalculate order totals with taxes
+        int totalTaxCents = order.getTaxes().stream()
+                .mapToInt(OrderTax::getTaxAmountCents)
+                .sum();
+        order.setTaxCents(totalTaxCents);
+
+        order.setUpdatedAt(LocalDateTime.now());
+        var savedOrder = orderRepository.save(order);
+        log.info("Taxes applied to order: {}. Total tax: {} cents", orderId, totalTaxCents);
+        return savedOrder;
+    }
+
+    @Override
+    public Order removeTaxFromOrder(UUID orderId, UUID taxId) {
+        log.info("Removing tax {} from order: {}", taxId, orderId);
+        Order order = getOrderOrThrow(orderId);
+
+        if (order.getStatus() != OrderStatus.OPEN) {
+            log.error("Cannot remove tax from non-open order {}: status={}", orderId, order.getStatus());
+            throw new BusinessException("Cannot modify a closed, cancelled or refunded order");
+        }
+
+        OrderTax orderTax = order.getTaxes().stream()
+                .filter(ot -> ot.getTax().getId().equals(taxId))
+                .findFirst()
+                .orElseThrow(() -> {
+                    log.error("Tax {} not found on order {}", taxId, orderId);
+                    return new BusinessException("Tax not applied to this order");
+                });
+
+        order.removeTax(orderTax);
+        orderTaxRepository.delete(orderTax);
+
+        // Recalculate order totals
+        int totalTaxCents = order.getTaxes().stream()
+                .mapToInt(OrderTax::getTaxAmountCents)
+                .sum();
+        order.setTaxCents(totalTaxCents);
+
+        order.setUpdatedAt(LocalDateTime.now());
+        var savedOrder = orderRepository.save(order);
+        log.info("Tax removed from order: {}. New total tax: {} cents", orderId, totalTaxCents);
+        return savedOrder;
+    }
+
+    @Override
+    public Order applyTaxesToLine(UUID orderId, UUID lineId, List<UUID> taxIds) {
+        log.info("Applying {} taxes to order line: {} on order: {}", taxIds.size(), lineId, orderId);
+        Order order = getOrderOrThrow(orderId);
+
+        if (order.getStatus() != OrderStatus.OPEN) {
+            log.error("Cannot apply taxes to line on non-open order {}: status={}", orderId, order.getStatus());
+            throw new BusinessException("Cannot modify a closed, cancelled or refunded order");
+        }
+
+        OrderLine orderLine = order.getLines().stream()
+                .filter(line -> line.getId().equals(lineId))
+                .findFirst()
+                .orElseThrow(() -> {
+                    log.error("Order line {} not found on order {}", lineId, orderId);
+                    return new BusinessException("Order line not found on this order");
+                });
+
+        // Load all taxes
+        List<Tax> taxes = taxRepository.findAllByIdInAndIsActiveTrue(taxIds);
+        if (taxes.size() != taxIds.size()) {
+            log.error("Some taxes not found or inactive. Requested: {}, found: {}", taxIds.size(), taxes.size());
+            throw new BusinessException("Some taxes were not found or are inactive");
+        }
+
+        // Add each tax to the line
+        for (Tax tax : taxes) {
+            // Skip if already applied
+            if (orderLineTaxRepository.existsByOrderLineIdAndTaxId(lineId, tax.getId())) {
+                log.warn("Tax {} already applied to line {}, skipping", tax.getId(), lineId);
+                continue;
+            }
+
+            // Calculate tax amount for this line
+            int taxAmountCents = tax.calculateTaxCents(orderLine.getLineTotalCents());
+
+            OrderLineTax lineTax = OrderLineTax.fromTax(tax, orderLine);
+            lineTax.setTaxAmountCents(taxAmountCents);
+            orderLine.addTax(lineTax);
+            log.debug("Applied tax {} ({}) to line {}: {} cents", tax.getName(), tax.getType(), lineId, taxAmountCents);
+        }
+
+        order.setUpdatedAt(LocalDateTime.now());
+        var savedOrder = orderRepository.save(order);
+        log.info("Taxes applied to order line: {}", lineId);
+        return savedOrder;
+    }
+
+    @Override
+    public Order removeTaxFromLine(UUID orderId, UUID lineId, UUID taxId) {
+        log.info("Removing tax {} from order line: {} on order: {}", taxId, lineId, orderId);
+        Order order = getOrderOrThrow(orderId);
+
+        if (order.getStatus() != OrderStatus.OPEN) {
+            log.error("Cannot remove tax from line on non-open order {}: status={}", orderId, order.getStatus());
+            throw new BusinessException("Cannot modify a closed, cancelled or refunded order");
+        }
+
+        OrderLine orderLine = order.getLines().stream()
+                .filter(line -> line.getId().equals(lineId))
+                .findFirst()
+                .orElseThrow(() -> {
+                    log.error("Order line {} not found on order {}", lineId, orderId);
+                    return new BusinessException("Order line not found on this order");
+                });
+
+        OrderLineTax lineTax = orderLine.getTaxes().stream()
+                .filter(lt -> lt.getTax().getId().equals(taxId))
+                .findFirst()
+                .orElseThrow(() -> {
+                    log.error("Tax {} not found on line {}", taxId, lineId);
+                    return new BusinessException("Tax not applied to this order line");
+                });
+
+        orderLine.removeTax(lineTax);
+        orderLineTaxRepository.delete(lineTax);
+
+        order.setUpdatedAt(LocalDateTime.now());
+        var savedOrder = orderRepository.save(order);
+        log.info("Tax removed from order line: {}", lineId);
+        return savedOrder;
+    }
+
     /* ----- PRIVATE HELPER FUNCTIONS ----- */
 
     private void reserveStock(List<OrderLineCreateRequest> items) {
@@ -613,7 +774,7 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
-    private void commitStock(List<OrderLine> orderLines) {
+    private void commitStock(Collection<OrderLine> orderLines) {
         for (OrderLine orderLine : orderLines) {
             if (orderLine.getProduct() != null) {
                 inventoryService.commitReservation(orderLine.getProduct().getId(), orderLine.getQuantity());
@@ -635,7 +796,6 @@ public class OrderServiceImpl implements OrderService {
 
     private OrderLine createOrderLine(Order order, OrderLineCreateRequest item) {
         User employee = null;
-        TaxRate taxRate = null;
         Integer unitPriceCents = null;
         ProductVariation variation = null;
 
@@ -648,7 +808,6 @@ public class OrderServiceImpl implements OrderService {
                 : null;
 
         if (product != null) {
-            taxRate = product.getTaxRate();
             unitPriceCents = product.getBasePrice().multiply(BigDecimal.valueOf(100)).intValue();
 
             // Handle variation if provided
@@ -665,11 +824,10 @@ public class OrderServiceImpl implements OrderService {
                 }
             }
         } else if (service != null) {
-            taxRate = service.getTaxRate();
             employee = userService.getUserById(item.getEmployeeId());
             unitPriceCents = service.getBasePrice().multiply(BigDecimal.valueOf(100)).intValue();
         }
-        Integer lineTotal = unitPriceCents * item.getQuantity(); // TEMPORARY MUST BE CHANGED
+        Integer lineTotal = unitPriceCents * item.getQuantity();
         OrderLine orderLine = OrderLine.builder()
                 .order(order)
                 .product(product)
@@ -678,7 +836,6 @@ public class OrderServiceImpl implements OrderService {
                 .employee(employee)
                 .quantity(item.getQuantity())
                 .unitPriceCents(unitPriceCents)
-                .taxRate(taxRate)
                 .lineTotalCents(lineTotal)
                 .build();
 

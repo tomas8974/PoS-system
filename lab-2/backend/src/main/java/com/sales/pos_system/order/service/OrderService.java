@@ -41,6 +41,15 @@ public interface OrderService {
 
     Order applyDiscount(UUID orderId, UUID discountId);
 
+    // Tax application
+    Order applyTaxesToOrder(UUID orderId, List<UUID> taxIds);
+
+    Order removeTaxFromOrder(UUID orderId, UUID taxId);
+
+    Order applyTaxesToLine(UUID orderId, UUID lineId, List<UUID> taxIds);
+
+    Order removeTaxFromLine(UUID orderId, UUID lineId, UUID taxId);
+
     Page<Order> getActiveOrders(UUID merchantId, Pageable pageable);
 
     Page<Order> getOrderHistory(UUID merchantId, Pageable pageable);

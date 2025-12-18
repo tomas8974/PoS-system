@@ -12,5 +12,4 @@ public class PricingLineItem {
     private UUID itemId;
     private BigDecimal quantity;
     private BigDecimal unitPriceCents;
-    private UUID taxRateId;
 }
