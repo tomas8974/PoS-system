@@ -65,6 +65,10 @@ public class Order extends BaseEntity {
     @Builder.Default
     private Set<OrderTax> taxes = new HashSet<>();
 
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private Set<OrderFee> fees = new HashSet<>();
+
     @Column(name = "tip_cents")
     @Builder.Default
     private Integer tipCents = 0;
@@ -78,6 +82,10 @@ public class Order extends BaseEntity {
     @Column(name = "discount_cents")
     @Builder.Default
     private Integer discountCents = 0;
+
+    @Column(name = "fee_cents")
+    @Builder.Default
+    private Integer feeCents = 0;
 
     @Column(name = "total_cents")
     private Integer totalCents;
@@ -100,5 +108,15 @@ public class Order extends BaseEntity {
     public void removeTax(OrderTax orderTax) {
         taxes.remove(orderTax);
         orderTax.setOrder(null);
+    }
+
+    public void addFee(OrderFee orderFee) {
+        fees.add(orderFee);
+        orderFee.setOrder(this);
+    }
+
+    public void removeFee(OrderFee orderFee) {
+        fees.remove(orderFee);
+        orderFee.setOrder(null);
     }
 }

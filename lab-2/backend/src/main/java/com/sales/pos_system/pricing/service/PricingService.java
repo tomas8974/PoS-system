@@ -62,4 +62,19 @@ public interface PricingService {
     Discount deductFromDiscount(UUID discountId, BigDecimal amount);
 
     void deactivateDiscount(UUID discountId);
+
+    // Fee management
+    Fee createFee(UUID merchantId, FeeCreateRequest request);
+
+    Fee updateFee(UUID feeId, FeeUpdateRequest request);
+
+    Fee getFeeById(UUID id);
+
+    List<Fee> getActiveFees(UUID merchantId);
+
+    List<Fee> getAllFees(UUID merchantId);
+
+    Page<Fee> getActiveFeesPaged(UUID merchantId, Pageable pageable);
+
+    void deactivateFee(UUID feeId);
 }

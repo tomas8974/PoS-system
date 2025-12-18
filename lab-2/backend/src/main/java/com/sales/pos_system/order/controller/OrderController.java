@@ -258,6 +258,29 @@ public class OrderController {
         return ResponseEntity.ok(response);
     }
 
+    // Fee endpoints
+    @PostMapping("/{orderId}/fees")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<OrderResponse> applyFeesToOrder(
+            @PathVariable UUID orderId,
+            @Valid @RequestBody ApplyFeeRequest request) {
+        log.info("POST /api/orders/{}/fees - Applying {} fees", orderId, request.getFeeIds().size());
+        OrderResponse response = orderMapper.toResponse(orderService.applyFeesToOrder(orderId, request.getFeeIds()));
+        log.info("Fees applied to order: {}", orderId);
+        return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/{orderId}/fees/{feeId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<OrderResponse> removeFeeFromOrder(
+            @PathVariable UUID orderId,
+            @PathVariable UUID feeId) {
+        log.info("DELETE /api/orders/{}/fees/{} - Removing fee from order", orderId, feeId);
+        OrderResponse response = orderMapper.toResponse(orderService.removeFeeFromOrder(orderId, feeId));
+        log.info("Fee removed from order: {}", orderId);
+        return ResponseEntity.ok(response);
+    }
+
     @PostMapping("/{orderId}/payment")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<PaymentIntentResponse> initiatePayment(

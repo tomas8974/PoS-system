@@ -1,9 +1,11 @@
 package com.sales.pos_system.order.mapper;
 
+import com.sales.pos_system.order.dto.OrderFeeResponse;
 import com.sales.pos_system.order.dto.OrderLineResponse;
 import com.sales.pos_system.order.dto.OrderResponse;
 import com.sales.pos_system.order.dto.OrderTaxResponse;
 import com.sales.pos_system.order.entity.Order;
+import com.sales.pos_system.order.entity.OrderFee;
 import com.sales.pos_system.order.entity.OrderLine;
 import com.sales.pos_system.order.entity.OrderLineTax;
 import com.sales.pos_system.order.entity.OrderTax;
@@ -42,13 +44,16 @@ public class OrderMapper {
         Integer taxCents = order.getTaxCents() != null
                 ? order.getTaxCents()
                 : computed.getTaxCents().intValue();
+        Integer feeCents = order.getFeeCents() != null
+                ? order.getFeeCents()
+                : order.getFees().stream().mapToInt(OrderFee::getFeeAmountCents).sum();
         Integer tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
         Integer discountCents = order.getDiscountCents() != null ? order.getDiscountCents() : 0;
 
-        // Use persisted total or compute: subtotal + tax + tip - discount
+        // Use persisted total or compute: subtotal + tax + fees + tip - discount
         java.math.BigDecimal totalCents = order.getTotalCents() != null
                 ? java.math.BigDecimal.valueOf(order.getTotalCents())
-                : java.math.BigDecimal.valueOf(subtotalCents + taxCents + tipCents - discountCents);
+                : java.math.BigDecimal.valueOf(subtotalCents + taxCents + feeCents + tipCents - discountCents);
 
         return OrderResponse.builder()
                 .id(order.getId())
@@ -62,10 +67,12 @@ public class OrderMapper {
                 .closedAt(order.getClosedAt())
                 .discountId(order.getDiscount() != null ? order.getDiscount().getId() : null)
                 .taxes(mapOrderTaxes(order.getTaxes()))
+                .fees(mapOrderFees(order.getFees()))
                 .tipCents(tipCents)
                 .subtotalCents(subtotalCents)
                 .taxCents(taxCents)
                 .discountCents(discountCents)
+                .feeCents(feeCents)
                 .build();
     }
 
@@ -164,5 +171,34 @@ public class OrderMapper {
         } else {
             return value.stripTrailingZeros().toPlainString() + "%";
         }
+    }
+
+    private List<OrderFeeResponse> mapOrderFees(Set<OrderFee> fees) {
+        if (fees == null || fees.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return fees.stream()
+                .map(this::mapOrderFee)
+                .collect(Collectors.toList());
+    }
+
+    private OrderFeeResponse mapOrderFee(OrderFee orderFee) {
+        return OrderFeeResponse.builder()
+                .id(orderFee.getId())
+                .feeId(orderFee.getFee().getId())
+                .feeName(orderFee.getFee().getName())
+                .appliedValue(orderFee.getAppliedValue())
+                .feeAmountCents(orderFee.getFeeAmountCents())
+                .displayValue(getFeeDisplayValue(orderFee.getAppliedValue()))
+                .build();
+    }
+
+    private String getFeeDisplayValue(Integer valueCents) {
+        if (valueCents == null) {
+            return "N/A";
+        }
+        BigDecimal amount = BigDecimal.valueOf(valueCents)
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        return amount.toPlainString();
     }
 }

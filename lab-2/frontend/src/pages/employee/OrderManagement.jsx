@@ -1003,7 +1003,7 @@ export default function OrderManagement() {
                         Refund: {refund.reason}
                       </Typography>
                       <Typography variant="body2">
-                        -EUR {(refund.amountCents / 100).toFixed(2)}
+                        -{(refund.amountCents / 100).toFixed(2)} €
                       </Typography>
                     </Box>
                   ))}
@@ -1011,7 +1011,7 @@ export default function OrderManagement() {
                   <Box sx={{ display: "flex", justifyContent: "space-between", fontWeight: "bold" }}>
                     <Typography>Total Refunded:</Typography>
                     <Typography color="error.main">
-                      -EUR {(orderRefunds.reduce((sum, r) => sum + r.amountCents, 0) / 100).toFixed(2)}
+                      -{(orderRefunds.reduce((sum, r) => sum + r.amountCents, 0) / 100).toFixed(2)} €
                     </Typography>
                   </Box>
                 </Box>

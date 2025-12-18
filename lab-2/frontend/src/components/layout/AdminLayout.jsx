@@ -9,6 +9,8 @@ const NAV_ITEMS = [
   { label: "Order", path: "/admin/order-management" },
   { label: "Catalogue", path: "/admin/catalogue-management" },
   { label: "Discounts", path: "/admin/discounts" },
+  { label: "Taxes", path: "/admin/taxes" },
+  { label: "Fees", path: "/admin/fees" },
   { label: "Stock", path: "/admin/stock" },
   { label: "Logs", path: "/admin/action-logs" },
 ];

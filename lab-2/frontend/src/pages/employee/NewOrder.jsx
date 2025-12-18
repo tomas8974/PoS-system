@@ -353,7 +353,7 @@ export default function NewOrder() {
                       </Stack>
                       <Stack direction="row" alignItems="center" spacing={1}>
                         <Typography variant="body2" color="text.secondary">
-                          EUR {cartItem.item.basePrice?.toFixed(2)} each
+                          {cartItem.item.basePrice?.toFixed(2)} € each
                         </Typography>
                         {/* Show duration for services */}
                         {cartItem.type === "service" && cartItem.item.durationMinutes > 0 && (
@@ -414,7 +414,7 @@ export default function NewOrder() {
                       fontWeight="bold"
                       sx={{ ml: 1, minWidth: 60, textAlign: "right" }}
                     >
-                      EUR {(cartItem.item.basePrice * cartItem.quantity).toFixed(2)}
+                      {(cartItem.item.basePrice * cartItem.quantity).toFixed(2)} €
                     </Typography>
                   </Box>
                 ))}
@@ -432,7 +432,7 @@ export default function NewOrder() {
                     Subtotal
                   </Typography>
                   <Typography variant="h6" fontWeight="bold">
-                    EUR {totals.subtotal.toFixed(2)}
+                    {totals.subtotal.toFixed(2)} €
                   </Typography>
                 </Box>
 

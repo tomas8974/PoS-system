@@ -90,7 +90,7 @@ export default function CatalogueManagement() {
     name: prod.name,
     sku: prod.sku || "",
     description: prod.description || "",
-    price: `EUR ${((prod.basePrice || 0) / 100).toFixed(2)}`,
+    price: `${((prod.basePrice || 0) / 100).toFixed(2)} €`,
     basePriceCents: prod.basePrice || 0,
     variations: prod.variations || [],
   });
@@ -101,7 +101,7 @@ export default function CatalogueManagement() {
     name: serv.name,
     description: serv.description || "",
     duration: serv.durationMinutes || 0,
-    price: `EUR ${((serv.basePrice || 0) / 100).toFixed(2)}`,
+    price: `${((serv.basePrice || 0) / 100).toFixed(2)} €`,
     basePriceCents: serv.basePrice || 0,
   });
 

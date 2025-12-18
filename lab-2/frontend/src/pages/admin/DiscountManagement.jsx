@@ -225,7 +225,8 @@ export default function DiscountManagement() {
     if (discount.discountType === "PERCENTAGE") {
       return `${discount.value}%`;
     }
-    return `EUR ${discount.value?.toFixed(2) || "0.00"}`;
+    // FIXED_AMOUNT value is stored in cents, convert to euros
+    return `${(discount.value / 100)?.toFixed(2) || "0.00"} €`;
   };
 
   const formatDate = (dateString) => {
@@ -405,11 +406,11 @@ export default function DiscountManagement() {
                 onChange={handleFormChange}
               >
                 <MenuItem value="PERCENTAGE">Percentage (%)</MenuItem>
-                <MenuItem value="FIXED_AMOUNT">Fixed Amount (EUR)</MenuItem>
+                <MenuItem value="FIXED_AMOUNT">Fixed Amount (€)</MenuItem>
               </Select>
             </FormControl>
             <TextField
-              label={formData.discountType === "PERCENTAGE" ? "Discount (%)" : "Value (EUR)"}
+              label={formData.discountType === "PERCENTAGE" ? "Discount (%)" : "Value (€)"}
               name="value"
               type="number"
               value={formData.value}
@@ -495,7 +496,9 @@ export default function DiscountManagement() {
                       Code: {balanceResult.code}
                     </Typography>
                     <Typography variant="h5" sx={{ fontWeight: "bold", color: "success.main", mt: 1 }}>
-                      EUR {balanceResult.balance?.toFixed(2) || "0.00"}
+                      {balanceResult.discountType === "PERCENTAGE"
+                        ? `${balanceResult.balance || 0}%`
+                        : `${(balanceResult.balance / 100)?.toFixed(2) || "0.00"} €`}
                     </Typography>
                     <Chip
                       label={balanceResult.isValid ? "Valid" : "Invalid"}

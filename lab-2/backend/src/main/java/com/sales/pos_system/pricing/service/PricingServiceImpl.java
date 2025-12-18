@@ -7,6 +7,7 @@ import com.sales.pos_system.merchant.repository.MerchantRepository;
 import com.sales.pos_system.pricing.dto.*;
 import com.sales.pos_system.pricing.entity.*;
 import com.sales.pos_system.pricing.repository.DiscountRepository;
+import com.sales.pos_system.pricing.repository.FeeRepository;
 import com.sales.pos_system.pricing.repository.TaxRepository;
 import com.sales.pos_system.order.entity.OrderLine;
 import com.sales.pos_system.order.entity.OrderLineTax;
@@ -33,6 +34,7 @@ import java.util.stream.Collectors;
 public class PricingServiceImpl implements PricingService {
 
     private final TaxRepository taxRepository;
+    private final FeeRepository feeRepository;
     private final DiscountRepository discountRepository;
     private final MerchantRepository merchantRepository;
     private final ProductRepository productRepository;
@@ -334,5 +336,82 @@ public class PricingServiceImpl implements PricingService {
                 .orElseThrow(() -> new EntityNotFoundException("Discount not found: " + discountId));
         discount.setIsActive(false);
         discountRepository.save(discount);
+    }
+
+    // Fee management methods
+
+    @Override
+    public Fee createFee(UUID merchantId, FeeCreateRequest request) {
+        log.info("Creating fee for merchant: {} with name: {}, value: {} cents",
+                merchantId, request.getName(), request.getValue());
+        Merchant merchant = merchantRepository.findById(merchantId)
+                .orElseThrow(() -> new EntityNotFoundException("Merchant not found: " + merchantId));
+
+        Fee fee = Fee.builder()
+                .merchant(merchant)
+                .name(request.getName())
+                .value(request.getValue())
+                .isActive(true)
+                .build();
+
+        Fee savedFee = feeRepository.save(fee);
+        log.info("Fee created successfully with ID: {}", savedFee.getId());
+        return savedFee;
+    }
+
+    @Override
+    public Fee updateFee(UUID feeId, FeeUpdateRequest request) {
+        log.info("Updating fee: {}", feeId);
+        Fee fee = feeRepository.findById(feeId)
+                .orElseThrow(() -> new EntityNotFoundException("Fee not found: " + feeId));
+
+        if (request.getName() != null) {
+            fee.setName(request.getName());
+        }
+        if (request.getValue() != null) {
+            fee.setValue(request.getValue());
+        }
+        if (request.getIsActive() != null) {
+            fee.setIsActive(request.getIsActive());
+        }
+
+        Fee savedFee = feeRepository.save(fee);
+        log.info("Fee updated successfully: {}", feeId);
+        return savedFee;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Fee getFeeById(UUID id) {
+        return feeRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Fee not found: " + id));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Fee> getActiveFees(UUID merchantId) {
+        return feeRepository.findActiveFeesByMerchantId(merchantId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Fee> getAllFees(UUID merchantId) {
+        return feeRepository.findAllByMerchantId(merchantId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Fee> getActiveFeesPaged(UUID merchantId, Pageable pageable) {
+        return feeRepository.findActiveFeesByMerchantId(merchantId, pageable);
+    }
+
+    @Override
+    public void deactivateFee(UUID feeId) {
+        log.info("Deactivating fee: {}", feeId);
+        Fee fee = feeRepository.findById(feeId)
+                .orElseThrow(() -> new EntityNotFoundException("Fee not found: " + feeId));
+        fee.setIsActive(false);
+        feeRepository.save(fee);
+        log.info("Fee deactivated successfully: {}", feeId);
     }
 }

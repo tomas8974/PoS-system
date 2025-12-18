@@ -48,6 +48,11 @@ public interface OrderService {
 
     Order removeTaxFromLine(UUID orderId, UUID lineId, UUID taxId);
 
+    // Fee application
+    Order applyFeesToOrder(UUID orderId, List<UUID> feeIds);
+
+    Order removeFeeFromOrder(UUID orderId, UUID feeId);
+
     Page<Order> getActiveOrders(UUID merchantId, Pageable pageable);
 
     Page<Order> getOrderHistory(UUID merchantId, Pageable pageable);

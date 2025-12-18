@@ -50,8 +50,9 @@ import {
   applyTip,
   applyDiscount,
   applyOrderTaxes,
+  applyOrderFees,
 } from "../../api/orderApi";
-import { fetchDiscounts, fetchTaxes } from "../../api/pricingApi";
+import { fetchDiscounts, fetchTaxes, fetchFees } from "../../api/pricingApi";
 import { formatApiError } from "../../utils/errorUtils";
 import paymentApi from "../../api/paymentApi";
 import TaxChipSelector, { calculateTaxes } from "../../components/common/TaxChipSelector";
@@ -105,6 +106,10 @@ export default function OrderProcessing() {
   const [availableTaxes, setAvailableTaxes] = useState([]);
   const [selectedTaxIds, setSelectedTaxIds] = useState([]);
 
+  // Fees state
+  const [availableFees, setAvailableFees] = useState([]);
+  const [selectedFeeIds, setSelectedFeeIds] = useState([]);
+
   // Payment state (from PaymentFlow)
   const [paymentMethod, setPaymentMethod] = useState(0); // 0=Card, 1=Cash
   const [processing, setProcessing] = useState(false);
@@ -117,12 +122,14 @@ export default function OrderProcessing() {
       const merchantId = rawOrder?.merchantId || user?.merchantId;
       if (merchantId) {
         try {
-          const [discounts, taxes] = await Promise.all([
+          const [discounts, taxes, fees] = await Promise.all([
             fetchDiscounts(merchantId),
-            fetchTaxes(merchantId)
+            fetchTaxes(merchantId),
+            fetchFees(merchantId)
           ]);
           setAvailableDiscounts(discounts);
           setAvailableTaxes(taxes);
+          setAvailableFees(fees);
         } catch (err) {
           console.error("Failed to load pricing data:", err);
         }
@@ -149,6 +156,16 @@ export default function OrderProcessing() {
       setSelectedTaxIds(validTaxIds);
     }
   }, [rawOrder, availableTaxes]);
+
+  // Restore fees from order
+  useEffect(() => {
+    if (!rawOrder || !availableFees.length) return;
+    const orderFeeIds = rawOrder.fees?.map(f => f.feeId || f.id) || [];
+    if (orderFeeIds.length > 0) {
+      const validFeeIds = orderFeeIds.filter(id => availableFees.some(f => f.id === id));
+      setSelectedFeeIds(validFeeIds);
+    }
+  }, [rawOrder, availableFees]);
 
   // Load refunds for closed orders
   useEffect(() => {
@@ -371,8 +388,13 @@ export default function OrderProcessing() {
   const taxBreakdown = [...basketTaxBreakdown, ...itemTaxBreakdowns];
   const tax = totalTaxCents / 100;
 
-  // Step 6: Final total (never below 0)
-  const total = Math.max(0, afterDiscount + tax + tipValue);
+  // Step 6: Calculate fees (flat amounts in cents)
+  const selectedFees = availableFees.filter(f => selectedFeeIds.includes(f.id));
+  const totalFeeCents = selectedFees.reduce((sum, fee) => sum + (fee.value || 0), 0);
+  const fees = totalFeeCents / 100;
+
+  // Step 7: Final total (never below 0)
+  const total = Math.max(0, afterDiscount + tax + fees + tipValue);
   const totalCents = Math.round(total * 100);
 
   // Handlers
@@ -381,6 +403,12 @@ export default function OrderProcessing() {
   };
 
   const handleClearTaxes = () => setSelectedTaxIds([]);
+
+  const handleToggleFee = (feeId) => {
+    setSelectedFeeIds(prev => prev.includes(feeId) ? prev.filter(id => id !== feeId) : [...prev, feeId]);
+  };
+
+  const handleClearFees = () => setSelectedFeeIds([]);
 
   const handleItemTaxToggle = (itemIndex, taxId) => {
     const newItems = [...orderData.items];
@@ -518,6 +546,12 @@ export default function OrderProcessing() {
         } catch (e) { console.log("Tax API not available"); }
       }
 
+      if (selectedFeeIds.length > 0) {
+        try {
+          await applyOrderFees(rawOrder.id, selectedFeeIds);
+        } catch (e) { console.log("Fee API not available"); }
+      }
+
       try {
         await updateOrder(rawOrder.id, updateData);
       } catch (e) { console.log("Order update API not fully available"); }
@@ -642,7 +676,7 @@ export default function OrderProcessing() {
                       </Typography>
                     </Box>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                      <Typography>EUR {((item.unitPrice || item.price) * item.qty).toFixed(2)}</Typography>
+                      <Typography>{((item.unitPrice || item.price) * item.qty).toFixed(2)} €</Typography>
                       {isEditing && (
                         <>
                           <IconButton size="small" onClick={() => openEditItemDialog(item, i)}>
@@ -672,7 +706,7 @@ export default function OrderProcessing() {
                         return (
                           <Chip
                             key={taxId}
-                            label={taxObj.type === "FLAT" ? `${taxObj.name} EUR${(taxObj.value / 100).toFixed(2)}` : `${taxObj.name} ${taxObj.value}%`}
+                            label={taxObj.type === "FLAT" ? `${taxObj.name} ${(taxObj.value / 100).toFixed(2)} €` : `${taxObj.name} ${taxObj.value}%`}
                             size="small"
                             variant="outlined"
                             color="primary"
@@ -716,7 +750,7 @@ export default function OrderProcessing() {
                           <Chip
                             label={isGiftCard(itemDiscount)
                               ? `${itemDiscount.name} [Gift Card]`
-                              : `${itemDiscount.name} ${itemDiscount.discountType === "PERCENTAGE" ? `${itemDiscount.value}%` : `EUR${(itemDiscount.value / 100).toFixed(2)}`}`
+                              : `${itemDiscount.name} ${itemDiscount.discountType === "PERCENTAGE" ? `${itemDiscount.value}%` : `${(itemDiscount.value / 100).toFixed(2)} €`}`
                             }
                             size="small"
                             variant="outlined"
@@ -753,9 +787,9 @@ export default function OrderProcessing() {
                             {getEligibleDiscounts(item).map((discount) => (
                               <MenuItem key={discount.id} value={discount.id}>
                                 {isGiftCard(discount) ? (
-                                  <>{discount.name} [Gift Card] - EUR{(discount.value / 100).toFixed(2)}</>
+                                  <>{discount.name} [Gift Card] - {(discount.value / 100).toFixed(2)} €</>
                                 ) : (
-                                  <>{discount.name} - {discount.discountType === "PERCENTAGE" ? `${discount.value}%` : `EUR${(discount.value / 100).toFixed(2)}`}</>
+                                  <>{discount.name} - {discount.discountType === "PERCENTAGE" ? `${discount.value}%` : `${(discount.value / 100).toFixed(2)} €`}</>
                                 )}
                               </MenuItem>
                             ))}
@@ -837,7 +871,7 @@ export default function OrderProcessing() {
             ) : (
               <Box sx={{ display: "flex", justifyContent: "space-between", color: tipValue > 0 ? "primary.main" : "gray" }}>
                 <Typography>Tip:</Typography>
-                <Typography>EUR {tipValue.toFixed(2)}</Typography>
+                <Typography>{tipValue.toFixed(2)} €</Typography>
               </Box>
             )}
           </Box>
@@ -856,19 +890,19 @@ export default function OrderProcessing() {
                     >
                       <strong>{selectedDiscount.name}</strong>
                       {isGiftCard(selectedDiscount) ? (
-                        <> (Gift Card) - Balance: EUR{(selectedDiscount.value / 100).toFixed(2)}</>
+                        <> (Gift Card) - Balance: {(selectedDiscount.value / 100).toFixed(2)} €</>
                       ) : (
-                        <> - {selectedDiscount.discountType === "PERCENTAGE" ? `${selectedDiscount.value}% off` : `EUR${(selectedDiscount.value / 100).toFixed(2)} off`}</>
+                        <> - {selectedDiscount.discountType === "PERCENTAGE" ? `${selectedDiscount.value}% off` : `${(selectedDiscount.value / 100).toFixed(2)} € off`}</>
                       )}
                     </Alert>
                     {isGiftCard(selectedDiscount) && (
                       <Paper sx={{ p: 2, bgcolor: "#e3f2fd", border: "1px solid #90caf9" }}>
                         <Typography variant="body2" color="text.secondary">
-                          Using: <strong>EUR {giftCardAppliedAmount.toFixed(2)}</strong> of EUR {(selectedDiscount.value / 100).toFixed(2)} balance
+                          Using: <strong>{giftCardAppliedAmount.toFixed(2)} €</strong> of {(selectedDiscount.value / 100).toFixed(2)} € balance
                         </Typography>
                         {giftCardRemainingBalance > 0 && (
                           <Typography variant="body2" color="primary.main" sx={{ mt: 0.5 }}>
-                            Remaining after payment: EUR {giftCardRemainingBalance.toFixed(2)}
+                            Remaining after payment: {giftCardRemainingBalance.toFixed(2)} €
                           </Typography>
                         )}
                         {giftCardRemainingBalance === 0 && (
@@ -888,9 +922,9 @@ export default function OrderProcessing() {
                       {availableDiscounts.filter(d => !d.productId).map((discount) => (
                         <MenuItem key={discount.id} value={discount.id}>
                           {isGiftCard(discount) ? (
-                            <>{discount.name} [Gift Card] - EUR{(discount.value / 100).toFixed(2)} balance</>
+                            <>{discount.name} [Gift Card] - {(discount.value / 100).toFixed(2)} € balance</>
                           ) : (
-                            <>{discount.name} - {discount.discountType === "PERCENTAGE" ? `${discount.value}%` : `EUR${(discount.value / 100).toFixed(2)}`}</>
+                            <>{discount.name} - {discount.discountType === "PERCENTAGE" ? `${discount.value}%` : `${(discount.value / 100).toFixed(2)} €`}</>
                           )}
                         </MenuItem>
                       ))}
@@ -903,14 +937,14 @@ export default function OrderProcessing() {
                 <Typography>
                   Discount{selectedDiscount ? ` (${selectedDiscount.name}${isGiftCard(selectedDiscount) ? " - Gift Card" : ""})` : ""}:
                 </Typography>
-                <Typography>-EUR {discountValue.toFixed(2)}</Typography>
+                <Typography>-{discountValue.toFixed(2)} €</Typography>
               </Box>
             )}
           </Box>
 
           {/* Tax Section */}
           <Box sx={{ mb: 2 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>Basket Taxes</Typography>
+            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>Taxes</Typography>
             {isEditing ? (
               <Box>
                 <TaxChipSelector availableTaxes={availableTaxes} selectedTaxIds={selectedTaxIds} onToggle={handleToggleTax} disabled={false} label="" />
@@ -923,14 +957,57 @@ export default function OrderProcessing() {
                 {taxBreakdown.length > 0 ? (
                   taxBreakdown.map(({ tax: t, amountCents }) => (
                     <Box key={t.id} sx={{ display: "flex", justifyContent: "space-between", mb: 0.5 }}>
-                      <Typography>{t.name} ({t.type === "FLAT" ? `EUR${(t.value / 100).toFixed(2)}` : `${t.value}%`}):</Typography>
-                      <Typography>EUR {(amountCents / 100).toFixed(2)}</Typography>
+                      <Typography>{t.name} ({t.type === "FLAT" ? `${(t.value / 100).toFixed(2)} €` : `${t.value}%`}):</Typography>
+                      <Typography>{(amountCents / 100).toFixed(2)} €</Typography>
                     </Box>
                   ))
                 ) : (
                   <Box sx={{ display: "flex", justifyContent: "space-between", color: "gray" }}>
                     <Typography>Tax:</Typography>
-                    <Typography>EUR 0.00</Typography>
+                    <Typography>0.00 €</Typography>
+                  </Box>
+                )}
+              </Box>
+            )}
+          </Box>
+
+          {/* Fees Section */}
+          <Box sx={{ mb: 2 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>Fees</Typography>
+            {isEditing ? (
+              <Box>
+                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                  {availableFees.map((fee) => (
+                    <Chip
+                      key={fee.id}
+                      label={`${fee.name} ${(fee.value / 100).toFixed(2)} €`}
+                      onClick={() => handleToggleFee(fee.id)}
+                      color={selectedFeeIds.includes(fee.id) ? "primary" : "default"}
+                      variant={selectedFeeIds.includes(fee.id) ? "filled" : "outlined"}
+                      sx={{ mb: 0.5 }}
+                    />
+                  ))}
+                </Stack>
+                {availableFees.length === 0 && (
+                  <Typography variant="body2" color="text.secondary">No fees available</Typography>
+                )}
+                {selectedFeeIds.length > 0 && (
+                  <Button size="small" onClick={handleClearFees} sx={{ mt: 1, color: "text.secondary" }}>Clear all fees</Button>
+                )}
+              </Box>
+            ) : (
+              <Box>
+                {selectedFees.length > 0 ? (
+                  selectedFees.map((fee) => (
+                    <Box key={fee.id} sx={{ display: "flex", justifyContent: "space-between", mb: 0.5 }}>
+                      <Typography>{fee.name}:</Typography>
+                      <Typography>{(fee.value / 100).toFixed(2)} €</Typography>
+                    </Box>
+                  ))
+                ) : (
+                  <Box sx={{ display: "flex", justifyContent: "space-between", color: "gray" }}>
+                    <Typography>Fees:</Typography>
+                    <Typography>0.00 €</Typography>
                   </Box>
                 )}
               </Box>
@@ -943,23 +1020,27 @@ export default function OrderProcessing() {
           <Box sx={{ mt: 3 }}>
             <Box sx={{ display: "flex", justifyContent: "space-between", color: "gray", mb: 0.5 }}>
               <Typography>Subtotal:</Typography>
-              <Typography>EUR {subtotal.toFixed(2)}</Typography>
+              <Typography>{subtotal.toFixed(2)} €</Typography>
             </Box>
             <Box sx={{ display: "flex", justifyContent: "space-between", color: discountValue > 0 ? "success.main" : "gray", mb: 0.5 }}>
               <Typography>Discount:</Typography>
-              <Typography>-EUR {discountValue.toFixed(2)}</Typography>
+              <Typography>-{discountValue.toFixed(2)} €</Typography>
             </Box>
             <Box sx={{ display: "flex", justifyContent: "space-between", color: tax > 0 ? "text.primary" : "gray", mb: 0.5 }}>
               <Typography>Tax{selectedTaxes.length > 0 ? ` (${selectedTaxes.length} applied)` : ""}:</Typography>
-              <Typography>EUR {tax.toFixed(2)}</Typography>
+              <Typography>{tax.toFixed(2)} €</Typography>
+            </Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", color: fees > 0 ? "text.primary" : "gray", mb: 0.5 }}>
+              <Typography>Fees{selectedFees.length > 0 ? ` (${selectedFees.length} applied)` : ""}:</Typography>
+              <Typography>{fees.toFixed(2)} €</Typography>
             </Box>
             <Box sx={{ display: "flex", justifyContent: "space-between", color: tipValue > 0 ? "primary.main" : "gray", mb: 1 }}>
               <Typography>Tip:</Typography>
-              <Typography>EUR {tipValue.toFixed(2)}</Typography>
+              <Typography>{tipValue.toFixed(2)} €</Typography>
             </Box>
             <Box sx={{ display: "flex", justifyContent: "space-between", fontWeight: "bold", fontSize: "1.1rem", mt: 1 }}>
               <Typography sx={{ fontWeight: "bold" }}>Total:</Typography>
-              <Typography sx={{ fontWeight: "bold" }}>EUR {total.toFixed(2)}</Typography>
+              <Typography sx={{ fontWeight: "bold" }}>{total.toFixed(2)} €</Typography>
             </Box>
           </Box>
 
@@ -973,13 +1054,13 @@ export default function OrderProcessing() {
               {totalCents === 0 ? (
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                   <Paper sx={{ p: 3, bgcolor: "#e8f5e9", textAlign: "center", border: "1px solid #81c784" }}>
-                    <Typography variant="h4" sx={{ fontWeight: "bold", color: "success.main" }}>EUR 0.00</Typography>
+                    <Typography variant="h4" sx={{ fontWeight: "bold", color: "success.main" }}>0.00 €</Typography>
                     <Typography color="text.secondary" sx={{ mt: 1 }}>
                       Fully covered by {isGiftCard(selectedDiscount) ? "gift card" : "discount"}
                     </Typography>
                     {isGiftCard(selectedDiscount) && giftCardRemainingBalance > 0 && (
                       <Typography variant="body2" color="primary.main" sx={{ mt: 1 }}>
-                        Gift card remaining balance: EUR {giftCardRemainingBalance.toFixed(2)}
+                        Gift card remaining balance: {giftCardRemainingBalance.toFixed(2)} €
                       </Typography>
                     )}
                   </Paper>
@@ -1011,7 +1092,7 @@ export default function OrderProcessing() {
                   {paymentMethod === 1 && (
                     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                       <Paper sx={{ p: 3, bgcolor: "#f5f5f5", textAlign: "center" }}>
-                        <Typography variant="h4" sx={{ fontWeight: "bold", color: "success.main" }}>EUR {(totalCents / 100).toFixed(2)}</Typography>
+                        <Typography variant="h4" sx={{ fontWeight: "bold", color: "success.main" }}>{(totalCents / 100).toFixed(2)} €</Typography>
                         <Typography color="text.secondary" sx={{ mt: 1 }}>Amount to collect in cash</Typography>
                       </Paper>
                       <Button
@@ -1081,13 +1162,13 @@ export default function OrderProcessing() {
                   {orderRefunds.map((refund) => (
                     <Box key={refund.id} sx={{ display: "flex", justifyContent: "space-between", mb: 0.5, color: "error.main" }}>
                       <Typography variant="body2">Refund: {refund.reason}</Typography>
-                      <Typography variant="body2">-EUR {(refund.amountCents / 100).toFixed(2)}</Typography>
+                      <Typography variant="body2">-{(refund.amountCents / 100).toFixed(2)} €</Typography>
                     </Box>
                   ))}
                   <Divider sx={{ my: 1 }} />
                   <Box sx={{ display: "flex", justifyContent: "space-between", fontWeight: "bold" }}>
                     <Typography>Total Refunded:</Typography>
-                    <Typography color="error.main">-EUR {(orderRefunds.reduce((sum, r) => sum + r.amountCents, 0) / 100).toFixed(2)}</Typography>
+                    <Typography color="error.main">-{(orderRefunds.reduce((sum, r) => sum + r.amountCents, 0) / 100).toFixed(2)} €</Typography>
                   </Box>
                 </Box>
               )}
@@ -1147,8 +1228,8 @@ export default function OrderProcessing() {
                   {getEligibleDiscounts(editItemDialog.item).map((d) => (
                     <MenuItem key={d.id} value={d.id}>
                       {isGiftCard(d)
-                        ? `${d.name} [Gift Card] - EUR${(d.value / 100).toFixed(2)}`
-                        : `${d.name} (${d.discountType === "PERCENTAGE" ? `${d.value}%` : `EUR${(d.value / 100).toFixed(2)}`})`
+                        ? `${d.name} [Gift Card] - ${(d.value / 100).toFixed(2)} €`
+                        : `${d.name} (${d.discountType === "PERCENTAGE" ? `${d.value}%` : `${(d.value / 100).toFixed(2)} €`})`
                       }
                     </MenuItem>
                   ))}
@@ -1174,13 +1255,13 @@ export default function OrderProcessing() {
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField
-              label="Refund Amount (EUR)"
+              label="Refund Amount (€)"
               type="number"
               value={refundAmount}
               onChange={(e) => setRefundAmount(Math.max(0, parseFloat(e.target.value) || 0))}
               fullWidth
               inputProps={{ min: 0, step: 0.01 }}
-              helperText={`Maximum refundable: EUR${((Math.round(total * 100) - orderRefunds.reduce((sum, r) => sum + r.amountCents, 0)) / 100).toFixed(2)}`}
+              helperText={`Maximum refundable: ${((Math.round(total * 100) - orderRefunds.reduce((sum, r) => sum + r.amountCents, 0)) / 100).toFixed(2)} €`}
             />
             <TextField
               label="Reason for Refund"

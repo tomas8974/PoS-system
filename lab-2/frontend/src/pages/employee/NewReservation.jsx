@@ -265,7 +265,7 @@ export default function NewReservation() {
                   }}
                 >
                   <Chip
-                    label={`EUR ${selectedService.basePrice?.toFixed(2) || "0.00"}`}
+                    label={`${selectedService.basePrice?.toFixed(2) || "0.00"} €`}
                     color="primary"
                     size="small"
                   />
