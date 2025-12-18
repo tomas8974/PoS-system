@@ -53,7 +53,7 @@ export default function OrderHistory() {
 
       // Map paginated response content to display format
       const historyOrders = (data.content || data).map(order => {
-        const totalCents = order.lines?.reduce((sum, line) => sum + (line.lineTotalCents || 0), 0) || 0;
+        const totalCents = order.totalCents
         return {
           id: order.id,
           status: order.status,
