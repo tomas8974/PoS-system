@@ -402,8 +402,8 @@ public class PaymentServiceImpl implements PaymentService {
             // Retry logic to handle race condition where webhook arrives before order transaction commits
             Order order = findOrderWithRetry(parsedOrderId, 5, 200);
             if (order == null) {
-                log.error("Order not found after retries during payment processing: {}", parsedOrderId);
-                throw new ResourceNotFoundException("Order", parsedOrderId);
+                // Stale webhook from previous session - already logged as warning, just return
+                return;
             }
 
             // Ensure order has computed totals (may be null if not yet computed)
