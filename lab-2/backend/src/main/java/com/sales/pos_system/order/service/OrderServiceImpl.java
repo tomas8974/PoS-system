@@ -29,11 +29,7 @@ import com.sales.pos_system.order.dto.*;
 import com.sales.pos_system.order.entity.*;
 import com.sales.pos_system.order.repository.*;
 import com.sales.pos_system.order.validator.OrderValidator;
-import com.sales.pos_system.payment.dto.PaymentIntentRequest;
-import com.sales.pos_system.payment.dto.PaymentIntentResponse;
-import com.sales.pos_system.payment.dto.InitiatePaymentRequest;
 import com.sales.pos_system.payment.entity.OrderPayment;
-import com.sales.pos_system.payment.service.PaymentService;
 import com.sales.pos_system.pricing.dto.PricingResponse;
 import com.sales.pos_system.pricing.entity.TaxRate;
 import com.sales.pos_system.pricing.service.PricingService;
@@ -59,7 +55,7 @@ public class OrderServiceImpl implements OrderService {
     private final MerchantService merchantService;
     private final UserService userService;
     private final PricingService pricingService;
-    private final PaymentService paymentService;
+    //private final PaymentService paymentService;
     private final OrderValidator orderValidator;
     private final AuditService auditService;
 
@@ -114,58 +110,6 @@ public class OrderServiceImpl implements OrderService {
         );
 
         return savedOrder;
-    }
-
-    @Override
-    public PaymentIntentResponse initiatePayment(UUID orderId, InitiatePaymentRequest request) {
-        log.info("Initiating payment for order: {}, method: {}", orderId, request.getMethod());
-        Order order = getOrderOrThrow(orderId);
-        Merchant merchant = order.getMerchant();
-
-        if (order.getLines().isEmpty()) {
-            log.error("Cannot initiate payment for empty order: {}", orderId);
-            throw new BusinessException("Cannot initiate payment for an empty order");
-        }
-        log.debug("Computing order total for order: {}", orderId);
-        PricingResponse pricing = pricingService.computeTotals(merchant.getId(), order.getLines());
-
-        // Calculate final amount: subtotal + tax + tip - discount
-        int subtotalCents = pricing.getSubtotalCents().intValue();
-        int taxCents = pricing.getTaxCents().intValue();
-        int tipCents = order.getTipCents() != null ? order.getTipCents() : 0;
-        int discountCents = 0;
-
-        // Calculate discount if order has one
-        if (order.getDiscount() != null) {
-            discountCents = calculateDiscountAmount(order.getDiscount(), subtotalCents);
-        }
-
-        int totalCents = Math.max(0, subtotalCents + taxCents + tipCents - discountCents);
-
-        log.info("Initiating payment for order: {} with amount: {} cents (subtotal: {}, tax: {}, tip: {}, discount: {})",
-                orderId, totalCents, subtotalCents, taxCents, tipCents, discountCents);
-
-        // Handle zero-amount payment (fully covered by discount/gift card)
-        if (totalCents == 0) {
-            log.info("Order {} fully covered by discount, marking as paid without payment gateway", orderId);
-            // Create a zero-amount payment record to track that order was "paid"
-            order.setPaymentStatus(PaymentStatus.PAID);
-            orderRepository.save(order);
-
-            return PaymentIntentResponse.builder()
-                    .id("FREE_ORDER_" + orderId)
-                    .clientSecret(null)
-                    .status("succeeded")
-                    .build();
-        }
-
-        PaymentIntentRequest paymentRequest = PaymentIntentRequest.builder()
-                .orderId(orderId)
-                .amountCents(totalCents)
-                .method(request.getMethod())
-                .build();
-
-        return paymentService.createPaymentIntent(paymentRequest);
     }
 
     @Override

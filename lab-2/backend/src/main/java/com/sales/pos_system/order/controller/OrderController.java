@@ -209,15 +209,4 @@ public class OrderController {
         log.info("Discount applied to order: {}", id);
         return ResponseEntity.ok(response);
     }
-
-    @PostMapping("/{orderId}/payment")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
-    public ResponseEntity<PaymentIntentResponse> initiatePayment(
-            @PathVariable UUID orderId,
-            @Valid @RequestBody InitiatePaymentRequest request) {
-        log.info("POST /api/orders/{}/payment - Initiating payment, method: {}", orderId, request.getMethod());
-        PaymentIntentResponse response = orderService.initiatePayment(orderId, request);
-        log.info("Payment initiated for order: {}, clientSecret generated", orderId);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
 }
