@@ -40,11 +40,11 @@ export default function TaxChipSelector({
   const isSelected = (taxId) => selectedTaxIds.includes(taxId);
 
   const getDisplayLabel = (tax) => {
-    // Always construct display with EUR (backend uses $ but we use EUR)
+    // Construct display label for tax chip
     if (tax.type === "FLAT") {
       // value is in cents, convert to euros
       const euros = (tax.value / 100).toFixed(2);
-      return `${tax.name} €${euros}`;
+      return `${tax.name} ${euros} €`;
     } else {
       // PERCENTAGE
       return `${tax.name} ${tax.value}%`;

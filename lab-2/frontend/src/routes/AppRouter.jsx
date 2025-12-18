@@ -10,6 +10,8 @@ import BusinessManagement from "../pages/admin/BusinessManagement";
 import CatalogueManagement from "../pages/admin/CatalogueManagement";
 import EmployeeManagement from "../pages/admin/EmployeeManagement";
 import DiscountManagement from "../pages/admin/DiscountManagement";
+import TaxManagement from "../pages/admin/TaxManagement";
+import FeeManagement from "../pages/admin/FeeManagement";
 import StockManagement from "../pages/admin/StockManagement";
 import ActionLogs from "../pages/admin/ActionLogs";
 import PaymentFlow from "../pages/employee/PaymentFlow";
@@ -49,6 +51,8 @@ export default function AppRouter() {
         <Route path="/admin/order-management/:orderId" element={<OrderDetails />} />
         <Route path="/admin/catalogue-management" element={<CatalogueManagement />} />
         <Route path="/admin/discounts" element={<DiscountManagement />} />
+        <Route path="/admin/taxes" element={<TaxManagement />} />
+        <Route path="/admin/fees" element={<FeeManagement />} />
         <Route path="/admin/stock" element={<StockManagement />} />
         <Route path="/admin/action-logs" element={<ActionLogs />} />
       </Route>

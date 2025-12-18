@@ -268,7 +268,7 @@ export default function PaymentFlow() {
                     {qty}x {name}{isFee ? " (Fee)" : ""}
                   </Typography>
                   <Typography sx={{ fontStyle: isFee ? "italic" : "normal" }}>
-                    EUR {lineTotal.toFixed(2)}
+                    {lineTotal.toFixed(2)} €
                   </Typography>
                 </Box>
               );
@@ -287,7 +287,7 @@ export default function PaymentFlow() {
               }}
             >
               <Typography>Subtotal:</Typography>
-              <Typography>EUR {(subtotalCents / 100).toFixed(2)}</Typography>
+              <Typography>{(subtotalCents / 100).toFixed(2)} €</Typography>
             </Box>
             {discountCents > 0 && (
               <Box
@@ -298,7 +298,7 @@ export default function PaymentFlow() {
                 }}
               >
                 <Typography>Discount{discountName ? ` (${discountName})` : ""}:</Typography>
-                <Typography>-EUR {(discountCents / 100).toFixed(2)}</Typography>
+                <Typography>-{(discountCents / 100).toFixed(2)} €</Typography>
               </Box>
             )}
             {/* Tax Section with breakdown */}
@@ -313,9 +313,9 @@ export default function PaymentFlow() {
                   }}
                 >
                   <Typography>
-                    {t.name} ({t.type === "FLAT" ? `EUR ${(t.value / 100).toFixed(2)}` : `${t.value}%`}):
+                    {t.name} ({t.type === "FLAT" ? `${(t.value / 100).toFixed(2)} €` : `${t.value}%`}):
                   </Typography>
-                  <Typography>EUR {(amountCents / 100).toFixed(2)}</Typography>
+                  <Typography>{(amountCents / 100).toFixed(2)} €</Typography>
                 </Box>
               ))
             ) : taxCents > 0 ? (
@@ -327,7 +327,7 @@ export default function PaymentFlow() {
                 }}
               >
                 <Typography>Tax:</Typography>
-                <Typography>EUR {(taxCents / 100).toFixed(2)}</Typography>
+                <Typography>{(taxCents / 100).toFixed(2)} €</Typography>
               </Box>
             ) : null}
 
@@ -363,7 +363,7 @@ export default function PaymentFlow() {
                 }}
               >
                 <Typography>Tip:</Typography>
-                <Typography>EUR {(tipCents / 100).toFixed(2)}</Typography>
+                <Typography>{(tipCents / 100).toFixed(2)} €</Typography>
               </Box>
             )}
             <Box
@@ -376,7 +376,7 @@ export default function PaymentFlow() {
                 Total:
               </Typography>
               <Typography sx={{ fontWeight: "bold", fontSize: "1.1rem" }}>
-                EUR {(totalCents / 100).toFixed(2)}
+                {(totalCents / 100).toFixed(2)} €
               </Typography>
             </Box>
           </Stack>
@@ -439,14 +439,14 @@ export default function PaymentFlow() {
                     Card: {giftCardBalance.code}
                   </Typography>
                   <Typography variant="h6" sx={{ fontWeight: "bold", color: giftCardBalance.isValid ? "success.main" : "error.main" }}>
-                    Balance: EUR {(giftCardBalance.balanceCents / 100).toFixed(2)}
+                    Balance: {(giftCardBalance.balanceCents / 100).toFixed(2)} €
                   </Typography>
                   {!giftCardBalance.isValid && (
                     <Typography color="error" variant="body2">Card is invalid or expired</Typography>
                   )}
                   {giftCardBalance.isValid && giftCardBalance.balanceCents < totalCents && (
                     <Typography color="warning.main" variant="body2">
-                      Insufficient balance. Need EUR {(totalCents / 100).toFixed(2)}
+                      Insufficient balance. Need {(totalCents / 100).toFixed(2)} €
                     </Typography>
                   )}
                 </Paper>
@@ -465,7 +465,7 @@ export default function PaymentFlow() {
                 }
                 sx={{ py: 1.5 }}
               >
-                {processing ? "Processing..." : `Pay EUR ${(totalCents / 100).toFixed(2)} with Gift Card`}
+                {processing ? "Processing..." : `Pay ${(totalCents / 100).toFixed(2)} € with Gift Card`}
               </Button>
             </Box>
           )}
@@ -475,7 +475,7 @@ export default function PaymentFlow() {
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <Paper sx={{ p: 3, bgcolor: "#f5f5f5", textAlign: "center" }}>
                 <Typography variant="h4" sx={{ fontWeight: "bold", color: "success.main" }}>
-                  EUR {(totalCents / 100).toFixed(2)}
+                  {(totalCents / 100).toFixed(2)} €
                 </Typography>
                 <Typography color="text.secondary" sx={{ mt: 1 }}>
                   Amount to collect in cash

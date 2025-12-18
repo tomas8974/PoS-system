@@ -89,7 +89,7 @@ function ServiceRow({ service, onAddItem, cartItems, isVariant = false }) {
         color="primary"
         sx={{ minWidth: 65, textAlign: "right", mr: 1 }}
       >
-        EUR {service.basePrice?.toFixed(2) || "0.00"}
+        {service.basePrice?.toFixed(2) || "0.00"} €
       </Typography>
 
       {/* Duration chip */}
