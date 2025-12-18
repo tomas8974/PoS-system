@@ -87,4 +87,15 @@ public class PaymentController {
         log.info("Gift card payment recorded for order: {}, paymentId: {}", orderId, response.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
+
+    @GetMapping("/orders/{orderId}/balance")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER', 'EMPLOYEE')")
+    public ResponseEntity<BalanceResponse> getOrderBalance(@PathVariable UUID orderId) {
+        log.info("GET /api/payments/orders/{}/balance - Retrieving order balance", orderId);
+        BalanceResponse response = paymentService.getOrderBalance(orderId);
+        log.debug("Order {} balance: total={}, paid={}, remaining={}, status={}",
+                orderId, response.getTotalCents(), response.getPaidCents(),
+                response.getRemainingCents(), response.getPaymentStatus());
+        return ResponseEntity.ok(response);
+    }
 }

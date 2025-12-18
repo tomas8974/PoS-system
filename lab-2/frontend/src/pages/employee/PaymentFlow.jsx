@@ -16,12 +16,14 @@ import {
 import CreditCardIcon from "@mui/icons-material/CreditCard";
 import CardGiftcardIcon from "@mui/icons-material/CardGiftcard";
 import LocalAtmIcon from "@mui/icons-material/LocalAtm";
+import CallSplitIcon from "@mui/icons-material/CallSplit";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Elements } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
 import StripePaymentForm from "../../components/forms/StripePaymentForm";
+import PaymentCollector from "../../components/payment/PaymentCollector";
 import { STRIPE_CONFIG } from "../../config/stripe";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
 import { formatApiError } from "../../utils/errorUtils";
@@ -56,6 +58,8 @@ export default function PaymentFlow() {
   const location = useLocation();
 
   const order = location.state?.order;
+  const splits = location.state?.splits;
+  const isSplitMode = location.state?.splitMode && splits?.length > 0;
 
   // Redirect if no order data
   useEffect(() => {
@@ -63,6 +67,18 @@ export default function PaymentFlow() {
       navigate("/employee/orders");
     }
   }, [order, navigate]);
+
+  // Handle split payment completion
+  const handleSplitPaymentComplete = () => {
+    // Refresh could be done here if needed
+  };
+
+  const handleAllSplitsComplete = () => {
+    setSuccess(true);
+    setTimeout(() => {
+      navigate("/employee/dashboard");
+    }, 2000);
+  };
 
   // Load available taxes and restore selection from order
   useEffect(() => {
@@ -383,6 +399,22 @@ export default function PaymentFlow() {
 
           <Divider sx={{ my: 3 }} />
 
+          {/* Split Payment Mode */}
+          {isSplitMode ? (
+            <Box>
+              <Typography variant="h6" sx={{ mb: 2, color: "text.secondary" }}>
+                Split Payment ({splits.length} payments)
+              </Typography>
+              <PaymentCollector
+                order={order}
+                splits={splits}
+                onPaymentComplete={handleSplitPaymentComplete}
+                onAllComplete={handleAllSplitsComplete}
+                onError={setError}
+              />
+            </Box>
+          ) : (
+            <>
           {/* Payment Method Tabs */}
           <Typography variant="h6" sx={{ mb: 2, color: "text.secondary" }}>
             Payment Method
@@ -493,15 +525,17 @@ export default function PaymentFlow() {
               </Button>
             </Box>
           )}
+          </>
+          )}
 
-          {/* Cancel Button */}
-          <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
+          {/* Action Buttons */}
+          <Box sx={{ display: "flex", justifyContent: "center", gap: 2, mt: 3 }}>
             <Button
               variant="outlined"
               onClick={() => navigate("/employee/orders")}
               disabled={success || processing}
             >
-              Cancel
+              {isSplitMode ? "Back" : "Cancel"}
             </Button>
           </Box>
         </Paper>

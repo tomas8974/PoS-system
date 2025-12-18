@@ -15,4 +15,10 @@ public interface PaymentService {
     PaymentResponse recordCashPayment(UUID orderId, CashPaymentRequest request);
 
     PaymentResponse recordGiftCardPayment(UUID orderId, GiftCardPaymentRequest request, UUID merchantId);
+
+    /**
+     * Gets the remaining balance for an order (total - paid).
+     * Used for split payment UI to track progress.
+     */
+    BalanceResponse getOrderBalance(UUID orderId);
 }
