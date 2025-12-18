@@ -821,7 +821,10 @@ public class OrderServiceImpl implements OrderService {
                 }
             }
         } else if (service != null) {
-            employee = userService.getUserById(item.getEmployeeId());
+            // Employee is optional for service orders (walk-ins may not have assigned staff)
+            if (item.getEmployeeId() != null) {
+                employee = userService.getUserById(item.getEmployeeId());
+            }
             unitPriceCents = service.getBasePrice().multiply(BigDecimal.valueOf(100)).intValue();
         }
         Integer lineTotal = unitPriceCents * item.getQuantity();

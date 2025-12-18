@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import {
   Box,
   Typography,
-  Radio,
+  Button,
   Chip,
   IconButton,
   Collapse,
@@ -10,6 +10,7 @@ import {
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
+import AddIcon from "@mui/icons-material/Add";
 
 /**
  * Groups services by their parent.
@@ -41,40 +42,43 @@ function formatDuration(minutes) {
 /**
  * Single service row (used for both parents and variants)
  */
-function ServiceRow({ service, selectedService, onSelectService, isVariant = false }) {
-  const isSelected = selectedService?.id === service.id;
+function ServiceRow({ service, onAddItem, cartItems, isVariant = false }) {
+  // Get quantity of this service in cart
+  const getCartQuantity = (serviceId) => {
+    const item = cartItems.find(
+      (item) => item.type === "service" && item.item.id === serviceId
+    );
+    return item ? item.quantity : 0;
+  };
+
+  const cartQty = getCartQuantity(service.id);
+  // Services are non-depleting, cap at 99
+  const canAdd = cartQty < 99;
 
   return (
     <Box
       sx={{
         display: "flex",
+        justifyContent: "space-between",
         alignItems: "center",
         py: 1.5,
         px: 2,
         pl: isVariant ? 5 : 2,
-        bgcolor: isSelected ? "action.selected" : isVariant ? "grey.50" : "transparent",
+        bgcolor: isVariant ? "grey.50" : "transparent",
         borderBottom: "1px solid",
         borderColor: "divider",
-        cursor: "pointer",
-        "&:hover": { bgcolor: isSelected ? "action.selected" : "action.hover" },
-      }}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelectService(service);
       }}
     >
-      {/* Radio button */}
-      <Radio
-        checked={isSelected}
-        onChange={() => onSelectService(service)}
-        size="small"
-        sx={{ p: 0.5 }}
-      />
-
-      {/* Service name */}
-      <Box sx={{ flex: 1, ml: 1, minWidth: 0 }}>
+      {/* Service info */}
+      <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography fontWeight={isVariant ? "normal" : "bold"} noWrap>
-          {isVariant && "└─ "}{service.name}
+          {isVariant && "└─ "}
+          {service.name}
+          {service.isFee && (
+            <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 0.5 }}>
+              (Fee)
+            </Typography>
+          )}
         </Typography>
       </Box>
 
@@ -95,22 +99,48 @@ function ServiceRow({ service, selectedService, onSelectService, isVariant = fal
           label={formatDuration(service.durationMinutes)}
           size="small"
           variant="outlined"
-          sx={{ minWidth: 80 }}
+          sx={{ minWidth: 80, mr: 1 }}
         />
       )}
+
+      {/* Cart quantity indicator */}
+      {cartQty > 0 && (
+        <Chip
+          label={`x${cartQty}`}
+          size="small"
+          color="primary"
+          sx={{ minWidth: 40, mr: 1 }}
+        />
+      )}
+
+      {/* Add button */}
+      <Button
+        variant={isVariant ? "outlined" : "contained"}
+        size="small"
+        startIcon={<AddIcon />}
+        disabled={!canAdd}
+        onClick={(e) => {
+          e.stopPropagation();
+          onAddItem(service);
+        }}
+        sx={{ minWidth: 80 }}
+      >
+        Add
+      </Button>
     </Box>
   );
 }
 
 /**
- * ServiceMenu - Service list with expandable variants
+ * ServiceMenu - Service list with expandable variants and Add buttons
  *
- * Parents are selectable (default option), can expand to see variants.
+ * Parents are orderable (default option), can expand to see variants.
+ * Services are non-depleting (no stock tracking), qty capped at 99.
  */
 export default function ServiceMenu({
   services = [],
-  selectedService = null,
-  onSelectService,
+  onAddItem,
+  cartItems = [],
 }) {
   // Track which items are expanded
   const [expanded, setExpanded] = useState({});
@@ -166,8 +196,8 @@ export default function ServiceMenu({
               <Box sx={{ flex: 1 }}>
                 <ServiceRow
                   service={parent}
-                  selectedService={selectedService}
-                  onSelectService={onSelectService}
+                  onAddItem={onAddItem}
+                  cartItems={cartItems}
                   isVariant={false}
                 />
               </Box>
@@ -180,8 +210,8 @@ export default function ServiceMenu({
                   <ServiceRow
                     key={variant.id}
                     service={variant}
-                    selectedService={selectedService}
-                    onSelectService={onSelectService}
+                    onAddItem={onAddItem}
+                    cartItems={cartItems}
                     isVariant={true}
                   />
                 ))}

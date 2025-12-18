@@ -42,9 +42,8 @@ public class OrderValidator {
         if (item.getQuantity() <= 0) {
             throw new BusinessException("Quantity must be greater than zero.");
         }
-        if (item.getServiceId() != null && item.getEmployeeId() == null) {
-            throw new BusinessException("Employee ID is required for service items.");
-        }
+        // employeeId is optional for services - if not provided, the order creator will be used
+        // Products should not have employeeId assigned
         if (item.getProductId() != null && item.getEmployeeId() != null) {
             throw new BusinessException("Employee ID should not be specified for product items.");
         }
@@ -145,9 +144,7 @@ public class OrderValidator {
         if (employee.getStatus() != UserStatus.ACTIVE) {
             throw new BusinessException("The employee is not active");
         }
-        if (employee.getEmployeeType() != EmployeeType.BEAUTY_SPA) {
-            throw new BusinessException("The employee is not a beauty spa specialist.");
-        }
+        // Any active employee can handle service orders (for record-keeping)
     }
 
     private String toUniqueKey(OrderLineCreateRequest item) {
