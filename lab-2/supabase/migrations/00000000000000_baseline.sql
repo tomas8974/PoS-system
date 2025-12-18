@@ -126,17 +126,22 @@ CREATE TABLE IF NOT EXISTS "public"."employee_managers" (
     CONSTRAINT "employee_managers_check" CHECK ((employee_id <> manager_id))
 );
 
-CREATE TABLE IF NOT EXISTS "public"."tax_rates" (
-    "id" uuid NOT NULL,
-    "created_at" timestamp(6) without time zone NOT NULL,
+CREATE TABLE IF NOT EXISTS "public"."taxes" (
+    "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+    "created_at" timestamp(6) without time zone NOT NULL DEFAULT now(),
     "updated_at" timestamp(6) without time zone,
-    "version" bigint,
-    "effective_from" timestamp(6) without time zone NOT NULL,
-    "effective_to" timestamp(6) without time zone,
+    "version" bigint DEFAULT 0,
     "name" character varying(255) NOT NULL,
-    "rate_percent" numeric(5,2) NOT NULL,
-    "merchant_id" uuid NOT NULL
+    "type" character varying(20) NOT NULL DEFAULT 'PERCENTAGE',
+    "value" numeric(10,4) NOT NULL,
+    "merchant_id" uuid NOT NULL,
+    "is_active" boolean NOT NULL DEFAULT true,
+    CONSTRAINT "taxes_type_check" CHECK (((type)::text = ANY ((ARRAY['FLAT'::character varying, 'PERCENTAGE'::character varying])::text[])))
 );
+
+COMMENT ON TABLE "public"."taxes" IS 'Tax definitions with FLAT or PERCENTAGE types';
+COMMENT ON COLUMN "public"."taxes"."type" IS 'FLAT = fixed cent amount, PERCENTAGE = percentage of subtotal';
+COMMENT ON COLUMN "public"."taxes"."value" IS 'For FLAT: cent amount (e.g., 250 for $2.50). For PERCENTAGE: rate (e.g., 8.5 for 8.5%)';
 
 CREATE TABLE IF NOT EXISTS "public"."discounts" (
     "id" uuid NOT NULL,
@@ -149,23 +154,15 @@ CREATE TABLE IF NOT EXISTS "public"."discounts" (
     "effective_to" timestamp(6) without time zone,
     "is_active" boolean,
     "name" character varying(255) NOT NULL,
-    "discount_value" numeric(10,2),
+    "discount_value" integer NOT NULL,
     "merchant_id" uuid NOT NULL,
+    "product_id" uuid,
     "reusable" boolean DEFAULT true,
     CONSTRAINT "discounts_discount_type_check" CHECK (((discount_type)::text = ANY ((ARRAY['PERCENTAGE'::character varying, 'FIXED_AMOUNT'::character varying])::text[])))
 );
 
-CREATE TABLE IF NOT EXISTS "public"."discount_products" (
-    "discount_id" uuid NOT NULL,
-    "product_id" uuid NOT NULL,
-    "created_at" timestamp(6) without time zone DEFAULT now() NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS "public"."discount_services" (
-    "discount_id" uuid NOT NULL,
-    "service_id" uuid NOT NULL,
-    "created_at" timestamp(6) without time zone DEFAULT now() NOT NULL
-);
+COMMENT ON COLUMN "public"."discounts"."discount_value" IS 'For PERCENTAGE: whole number (5 = 5%). For FIXED_AMOUNT: cents (500 = €5.00)';
+COMMENT ON COLUMN "public"."discounts"."product_id" IS 'NULL = applies to whole order. Specific ID = applies only to that product';
 
 CREATE TABLE IF NOT EXISTS "public"."products" (
     "id" uuid NOT NULL,
@@ -177,7 +174,6 @@ CREATE TABLE IF NOT EXISTS "public"."products" (
     "name" character varying(255) NOT NULL,
     "sku" character varying(255),
     "merchant_id" uuid NOT NULL,
-    "tax_rate_id" uuid,
     "parent_id" uuid
 );
 
@@ -203,7 +199,6 @@ CREATE TABLE IF NOT EXISTS "public"."services" (
     "duration_minutes" integer,
     "name" character varying(255) NOT NULL,
     "merchant_id" uuid NOT NULL,
-    "tax_rate_id" uuid,
     "is_fee" boolean DEFAULT false NOT NULL,
     "parent_id" uuid
 );
@@ -233,13 +228,16 @@ CREATE TABLE IF NOT EXISTS "public"."orders" (
     "created_by" uuid NOT NULL,
     "merchant_id" uuid NOT NULL,
     "discount_id" uuid,
-    "tax_rate_id" uuid,
+    "tip_cents" integer,
+    "subtotal_cents" integer,
+    "tax_cents" integer,
+    "discount_cents" integer DEFAULT 0,
+    "total_cents" integer,
     CONSTRAINT "orders_payment_status_check" CHECK (((payment_status)::text = ANY ((ARRAY['UNPAID'::character varying, 'PARTIALLY_PAID'::character varying, 'PAID'::character varying])::text[]))),
-    CONSTRAINT "orders_status_check" CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'CLOSED'::character varying, 'CANCELLED'::character varying])::text[])))
+    CONSTRAINT "orders_status_check" CHECK (((status)::text = ANY ((ARRAY['OPEN'::character varying, 'CLOSED'::character varying, 'CANCELLED'::character varying, 'REFUNDED'::character varying])::text[])))
 );
 
 COMMENT ON COLUMN "public"."orders"."discount_id" IS 'Order-level discount applied to the entire order';
-COMMENT ON COLUMN "public"."orders"."tax_rate_id" IS 'Order-level tax rate applied to the entire order';
 
 CREATE TABLE IF NOT EXISTS "public"."order_lines" (
     "id" uuid NOT NULL,
@@ -253,12 +251,43 @@ CREATE TABLE IF NOT EXISTS "public"."order_lines" (
     "order_id" uuid NOT NULL,
     "product_id" uuid,
     "service_id" uuid,
-    "tax_rate_id" uuid,
     "discounts_id" uuid,
     "variation_id" uuid
 );
 
 COMMENT ON COLUMN "public"."order_lines"."variation_id" IS 'ProductVariation selected for this line';
+
+-- Order taxes junction table
+CREATE TABLE IF NOT EXISTS "public"."order_taxes" (
+    "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+    "order_id" uuid NOT NULL,
+    "tax_id" uuid NOT NULL,
+    "applied_value" numeric(10,4) NOT NULL,
+    "applied_type" character varying(20) NOT NULL,
+    "tax_amount_cents" integer NOT NULL DEFAULT 0,
+    "created_at" timestamp(6) without time zone NOT NULL DEFAULT now(),
+    CONSTRAINT "order_taxes_type_check" CHECK (((applied_type)::text = ANY ((ARRAY['FLAT'::character varying, 'PERCENTAGE'::character varying])::text[])))
+);
+
+COMMENT ON TABLE "public"."order_taxes" IS 'Junction table for multiple taxes applied to an order';
+COMMENT ON COLUMN "public"."order_taxes"."applied_value" IS 'Snapshot of tax value at time of application';
+COMMENT ON COLUMN "public"."order_taxes"."tax_amount_cents" IS 'Calculated tax amount in cents';
+
+-- Order line taxes junction table
+CREATE TABLE IF NOT EXISTS "public"."order_line_taxes" (
+    "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+    "order_line_id" uuid NOT NULL,
+    "tax_id" uuid NOT NULL,
+    "applied_value" numeric(10,4) NOT NULL,
+    "applied_type" character varying(20) NOT NULL,
+    "tax_amount_cents" integer NOT NULL DEFAULT 0,
+    "created_at" timestamp(6) without time zone NOT NULL DEFAULT now(),
+    CONSTRAINT "order_line_taxes_type_check" CHECK (((applied_type)::text = ANY ((ARRAY['FLAT'::character varying, 'PERCENTAGE'::character varying])::text[])))
+);
+
+COMMENT ON TABLE "public"."order_line_taxes" IS 'Junction table for taxes on individual order lines';
+COMMENT ON COLUMN "public"."order_line_taxes"."applied_value" IS 'Snapshot of tax value at time of application';
+COMMENT ON COLUMN "public"."order_line_taxes"."tax_amount_cents" IS 'Calculated tax amount in cents';
 
 CREATE TABLE IF NOT EXISTS "public"."order_payments" (
     "id" uuid NOT NULL,
@@ -307,8 +336,6 @@ CREATE TABLE IF NOT EXISTS "public"."reservations" (
 ALTER TABLE ONLY "public"."action_logs" ADD CONSTRAINT "action_logs_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."admin_merchants" ADD CONSTRAINT "admin_merchants_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."admins" ADD CONSTRAINT "admins_pkey" PRIMARY KEY ("id");
-ALTER TABLE ONLY "public"."discount_products" ADD CONSTRAINT "discount_products_pkey" PRIMARY KEY ("discount_id", "product_id");
-ALTER TABLE ONLY "public"."discount_services" ADD CONSTRAINT "discount_services_pkey" PRIMARY KEY ("discount_id", "service_id");
 ALTER TABLE ONLY "public"."discounts" ADD CONSTRAINT "discounts_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."employee_managers" ADD CONSTRAINT "employee_managers_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."employees" ADD CONSTRAINT "employees_pkey" PRIMARY KEY ("id");
@@ -324,7 +351,9 @@ ALTER TABLE ONLY "public"."refunds" ADD CONSTRAINT "refunds_pkey" PRIMARY KEY ("
 ALTER TABLE ONLY "public"."reservations" ADD CONSTRAINT "reservations_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."services" ADD CONSTRAINT "services_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."stock_items" ADD CONSTRAINT "stock_items_pkey" PRIMARY KEY ("id");
-ALTER TABLE ONLY "public"."tax_rates" ADD CONSTRAINT "tax_rates_pkey" PRIMARY KEY ("id");
+ALTER TABLE ONLY "public"."taxes" ADD CONSTRAINT "taxes_pkey" PRIMARY KEY ("id");
+ALTER TABLE ONLY "public"."order_taxes" ADD CONSTRAINT "order_taxes_pkey" PRIMARY KEY ("id");
+ALTER TABLE ONLY "public"."order_line_taxes" ADD CONSTRAINT "order_line_taxes_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."users" ADD CONSTRAINT "users_pkey" PRIMARY KEY ("id");
 
 -- ============================================================
@@ -336,6 +365,8 @@ ALTER TABLE ONLY "public"."admin_merchants" ADD CONSTRAINT "admin_merchants_admi
 ALTER TABLE ONLY "public"."employee_managers" ADD CONSTRAINT "employee_managers_employee_id_manager_id_key" UNIQUE ("employee_id", "manager_id");
 ALTER TABLE ONLY "public"."manager_admins" ADD CONSTRAINT "uk_manager_admins" UNIQUE ("manager_id", "admin_id");
 ALTER TABLE ONLY "public"."stock_items" ADD CONSTRAINT "ukrlkxsbja8dyh2b75374trcygc" UNIQUE ("product_id");
+ALTER TABLE ONLY "public"."order_taxes" ADD CONSTRAINT "order_taxes_unique" UNIQUE ("order_id", "tax_id");
+ALTER TABLE ONLY "public"."order_line_taxes" ADD CONSTRAINT "order_line_taxes_unique" UNIQUE ("order_line_id", "tax_id");
 
 -- ============================================================
 -- INDEXES
@@ -344,10 +375,7 @@ ALTER TABLE ONLY "public"."stock_items" ADD CONSTRAINT "ukrlkxsbja8dyh2b75374trc
 CREATE UNIQUE INDEX "idx_users_username" ON "public"."users" USING btree ("username");
 CREATE INDEX "idx_admin_merchants_admin_id" ON "public"."admin_merchants" USING btree ("admin_id");
 CREATE INDEX "idx_admin_merchants_merchant_id" ON "public"."admin_merchants" USING btree ("merchant_id");
-CREATE INDEX "idx_discount_products_discount" ON "public"."discount_products" USING btree ("discount_id");
-CREATE INDEX "idx_discount_products_product" ON "public"."discount_products" USING btree ("product_id");
-CREATE INDEX "idx_discount_services_discount" ON "public"."discount_services" USING btree ("discount_id");
-CREATE INDEX "idx_discount_services_service" ON "public"."discount_services" USING btree ("service_id");
+CREATE INDEX "idx_discounts_product_id" ON "public"."discounts" USING btree ("product_id");
 CREATE INDEX "idx_employee_managers_employee" ON "public"."employee_managers" USING btree ("employee_id");
 CREATE INDEX "idx_employee_managers_manager" ON "public"."employee_managers" USING btree ("manager_id");
 CREATE INDEX "idx_employees_merchant_id" ON "public"."employees" USING btree ("merchant_id");
@@ -359,9 +387,14 @@ CREATE INDEX "idx_managers_merchant_id" ON "public"."managers" USING btree ("mer
 CREATE INDEX "idx_order_line_discounts_id" ON "public"."order_lines" USING btree ("discounts_id");
 CREATE INDEX "idx_order_lines_variation" ON "public"."order_lines" USING btree ("variation_id");
 CREATE INDEX "idx_orders_discount" ON "public"."orders" USING btree ("discount_id");
-CREATE INDEX "idx_orders_tax_rate" ON "public"."orders" USING btree ("tax_rate_id");
 CREATE INDEX "idx_products_parent" ON "public"."products" USING btree ("parent_id");
 CREATE INDEX "idx_services_parent" ON "public"."services" USING btree ("parent_id");
+CREATE INDEX "idx_taxes_merchant" ON "public"."taxes" USING btree ("merchant_id");
+CREATE INDEX "idx_taxes_active" ON "public"."taxes" USING btree ("merchant_id", "is_active");
+CREATE INDEX "idx_order_taxes_order" ON "public"."order_taxes" USING btree ("order_id");
+CREATE INDEX "idx_order_taxes_tax" ON "public"."order_taxes" USING btree ("tax_id");
+CREATE INDEX "idx_order_line_taxes_line" ON "public"."order_line_taxes" USING btree ("order_line_id");
+CREATE INDEX "idx_order_line_taxes_tax" ON "public"."order_line_taxes" USING btree ("tax_id");
 
 -- ============================================================
 -- FOREIGN KEYS
@@ -387,25 +420,20 @@ ALTER TABLE ONLY "public"."manager_admins" ADD CONSTRAINT "manager_admins_manage
 ALTER TABLE ONLY "public"."employee_managers" ADD CONSTRAINT "employee_managers_employee_id_fkey" FOREIGN KEY ("employee_id") REFERENCES "public"."users"("id") ON DELETE CASCADE;
 ALTER TABLE ONLY "public"."employee_managers" ADD CONSTRAINT "employee_managers_manager_id_fkey" FOREIGN KEY ("manager_id") REFERENCES "public"."users"("id") ON DELETE CASCADE;
 
--- Tax rates
-ALTER TABLE ONLY "public"."tax_rates" ADD CONSTRAINT "fk12ll2eicfn7hj3w32t7gjl0ey" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id");
+-- Taxes
+ALTER TABLE ONLY "public"."taxes" ADD CONSTRAINT "taxes_merchant_id_fkey" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id") ON DELETE CASCADE;
 
 -- Discounts
-ALTER TABLE ONLY "public"."discounts" ADD CONSTRAINT "fkkajjmf5vl0krtbokkf4u1sixg" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id");
-ALTER TABLE ONLY "public"."discount_products" ADD CONSTRAINT "discount_products_discount_id_fkey" FOREIGN KEY ("discount_id") REFERENCES "public"."discounts"("id") ON DELETE CASCADE;
-ALTER TABLE ONLY "public"."discount_products" ADD CONSTRAINT "discount_products_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE CASCADE;
-ALTER TABLE ONLY "public"."discount_services" ADD CONSTRAINT "discount_services_discount_id_fkey" FOREIGN KEY ("discount_id") REFERENCES "public"."discounts"("id") ON DELETE CASCADE;
-ALTER TABLE ONLY "public"."discount_services" ADD CONSTRAINT "discount_services_service_id_fkey" FOREIGN KEY ("service_id") REFERENCES "public"."services"("id") ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."discounts" ADD CONSTRAINT "discounts_merchant_id_fkey" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id") ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."discounts" ADD CONSTRAINT "discounts_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE CASCADE;
 
 -- Products
 ALTER TABLE ONLY "public"."products" ADD CONSTRAINT "fkt1yvv81v320ba41fq28k7had2" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id");
-ALTER TABLE ONLY "public"."products" ADD CONSTRAINT "fk4b4af0ov0jw6r9xtq3tabt5a" FOREIGN KEY ("tax_rate_id") REFERENCES "public"."tax_rates"("id");
 ALTER TABLE ONLY "public"."products" ADD CONSTRAINT "products_parent_id_fkey" FOREIGN KEY ("parent_id") REFERENCES "public"."products"("id") ON DELETE SET NULL;
 ALTER TABLE ONLY "public"."product_variations" ADD CONSTRAINT "fktopipc5x691v9hjrughkfn6ff" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id");
 
 -- Services
 ALTER TABLE ONLY "public"."services" ADD CONSTRAINT "fk75g1a2am1qptb4tusqon3lfy3" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id");
-ALTER TABLE ONLY "public"."services" ADD CONSTRAINT "fk9a3yo8yc9xndu41ywomeya6ft" FOREIGN KEY ("tax_rate_id") REFERENCES "public"."tax_rates"("id");
 ALTER TABLE ONLY "public"."services" ADD CONSTRAINT "services_parent_id_fkey" FOREIGN KEY ("parent_id") REFERENCES "public"."services"("id") ON DELETE SET NULL;
 
 -- Stock
@@ -416,16 +444,22 @@ ALTER TABLE ONLY "public"."stock_items" ADD CONSTRAINT "fk2ak4gvkbwq1m0w2ys4xodt
 ALTER TABLE ONLY "public"."orders" ADD CONSTRAINT "fktqvpn5gy0ajx8fip3deoidfxd" FOREIGN KEY ("merchant_id") REFERENCES "public"."merchants"("id");
 ALTER TABLE ONLY "public"."orders" ADD CONSTRAINT "fktjwuphstqm46uffgc7l1r27a9" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id");
 ALTER TABLE ONLY "public"."orders" ADD CONSTRAINT "orders_discount_id_fkey" FOREIGN KEY ("discount_id") REFERENCES "public"."discounts"("id") ON DELETE SET NULL;
-ALTER TABLE ONLY "public"."orders" ADD CONSTRAINT "orders_tax_rate_id_fkey" FOREIGN KEY ("tax_rate_id") REFERENCES "public"."tax_rates"("id") ON DELETE SET NULL;
 
 -- Order lines
 ALTER TABLE ONLY "public"."order_lines" ADD CONSTRAINT "fk1smc0s578t2oih21yn9hw6usr" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id");
 ALTER TABLE ONLY "public"."order_lines" ADD CONSTRAINT "fk5v1oeejtgtf2n3toppm3tkuhh" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id");
 ALTER TABLE ONLY "public"."order_lines" ADD CONSTRAINT "fk9qv6jdcuwuy05echdrpbyg1f1" FOREIGN KEY ("service_id") REFERENCES "public"."services"("id");
 ALTER TABLE ONLY "public"."order_lines" ADD CONSTRAINT "fkb9yc3qax9n58ddm86wj5vakpu" FOREIGN KEY ("employee_id") REFERENCES "public"."users"("id");
-ALTER TABLE ONLY "public"."order_lines" ADD CONSTRAINT "fkp08ojedkb7megvjj61kna954a" FOREIGN KEY ("tax_rate_id") REFERENCES "public"."tax_rates"("id");
 ALTER TABLE ONLY "public"."order_lines" ADD CONSTRAINT "order_line_discounts_fk" FOREIGN KEY ("discounts_id") REFERENCES "public"."discounts"("id") ON UPDATE CASCADE ON DELETE SET NULL;
 ALTER TABLE ONLY "public"."order_lines" ADD CONSTRAINT "order_lines_variation_id_fkey" FOREIGN KEY ("variation_id") REFERENCES "public"."product_variations"("id") ON DELETE SET NULL;
+
+-- Order taxes junction
+ALTER TABLE ONLY "public"."order_taxes" ADD CONSTRAINT "order_taxes_order_id_fkey" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."order_taxes" ADD CONSTRAINT "order_taxes_tax_id_fkey" FOREIGN KEY ("tax_id") REFERENCES "public"."taxes"("id") ON DELETE RESTRICT;
+
+-- Order line taxes junction
+ALTER TABLE ONLY "public"."order_line_taxes" ADD CONSTRAINT "order_line_taxes_order_line_id_fkey" FOREIGN KEY ("order_line_id") REFERENCES "public"."order_lines"("id") ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."order_line_taxes" ADD CONSTRAINT "order_line_taxes_tax_id_fkey" FOREIGN KEY ("tax_id") REFERENCES "public"."taxes"("id") ON DELETE RESTRICT;
 
 -- Order payments
 ALTER TABLE ONLY "public"."order_payments" ADD CONSTRAINT "fk3s9vxneb3dk3plhpv9s213so0" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id");

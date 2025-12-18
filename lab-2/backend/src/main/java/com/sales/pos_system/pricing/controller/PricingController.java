@@ -17,13 +17,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import org.hibernate.Hibernate;
-
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
@@ -44,61 +41,82 @@ public class PricingController {
         return ResponseEntity.ok(response);
     }
 
-    // Tax Rates
-    @PostMapping("/tax-rates")
-    public ResponseEntity<TaxRateResponse> createTaxRate(
+    // Taxes
+    @PostMapping("/taxes")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    public ResponseEntity<TaxResponse> createTax(
             @RequestParam UUID merchantId,
-            @Valid @RequestBody TaxRateCreateRequest request) {
-        log.info("POST /api/pricing/tax-rates - Creating tax rate for merchant: {}, name: {}",
-                merchantId, request.getName());
-        TaxRateResponse response = mapToTaxRateResponse(pricingService.createTaxRate(merchantId, request));
-        log.info("Tax rate created successfully with ID: {}", response.getId());
+            @Valid @RequestBody TaxCreateRequest request) {
+        log.info("POST /api/pricing/taxes - Creating tax for merchant: {}, name: {}, type: {}",
+                merchantId, request.getName(), request.getType());
+        TaxResponse response = mapToTaxResponse(pricingService.createTax(merchantId, request));
+        log.info("Tax created successfully with ID: {}", response.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @GetMapping("/tax-rates/{id}")
-    public ResponseEntity<TaxRateResponse> getTaxRateById(@PathVariable UUID id) {
-        log.info("GET /api/pricing/tax-rates/{} - Fetching tax rate", id);
-        TaxRateResponse response = mapToTaxRateResponse(pricingService.getTaxRateById(id));
-        log.debug("Retrieved tax rate: {}", response.getName());
+    @GetMapping("/taxes/{id}")
+    public ResponseEntity<TaxResponse> getTaxById(@PathVariable UUID id) {
+        log.info("GET /api/pricing/taxes/{} - Fetching tax", id);
+        TaxResponse response = mapToTaxResponse(pricingService.getTaxById(id));
+        log.debug("Retrieved tax: {}", response.getName());
         return ResponseEntity.ok(response);
     }
 
-    @GetMapping("/tax-rates")
-    public ResponseEntity<List<TaxRateResponse>> getActiveTaxRates(@RequestParam UUID merchantId) {
-        log.info("GET /api/pricing/tax-rates - Fetching active tax rates for merchant: {}", merchantId);
-        List<TaxRate> taxRates = pricingService.getActiveTaxRates(merchantId);
-        log.info("Found {} active tax rates", taxRates.size());
-        List<TaxRateResponse> taxRateResponses = taxRates.stream()
-                .map(this::mapToTaxRateResponse)
-                .toList();
-        return ResponseEntity.ok(taxRateResponses);
+    @PutMapping("/taxes/{id}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    public ResponseEntity<TaxResponse> updateTax(
+            @PathVariable UUID id,
+            @Valid @RequestBody TaxUpdateRequest request) {
+        log.info("PUT /api/pricing/taxes/{} - Updating tax", id);
+        TaxResponse response = mapToTaxResponse(pricingService.updateTax(id, request));
+        log.info("Tax updated successfully: {}", id);
+        return ResponseEntity.ok(response);
     }
 
-    @GetMapping("/tax-rates/all")
-    public ResponseEntity<List<TaxRateResponse>> getAllTaxRatesDebug() {
-        log.info("GET /api/pricing/tax-rates/all - DEBUG endpoint");
-        List<TaxRate> taxRates = pricingService.getAllTaxRates();
-        log.info("Found {} total tax rates in database", taxRates.size());
-        List<TaxRateResponse> responses = taxRates.stream()
-                .map(this::mapToTaxRateResponse)
+    @GetMapping("/taxes")
+    public ResponseEntity<List<TaxResponse>> getActiveTaxes(@RequestParam UUID merchantId) {
+        log.info("GET /api/pricing/taxes - Fetching active taxes for merchant: {}", merchantId);
+        List<Tax> taxes = pricingService.getActiveTaxes(merchantId);
+        log.info("Found {} active taxes", taxes.size());
+        List<TaxResponse> taxResponses = taxes.stream()
+                .map(this::mapToTaxResponse)
+                .toList();
+        return ResponseEntity.ok(taxResponses);
+    }
+
+    @GetMapping("/taxes/all")
+    public ResponseEntity<List<TaxResponse>> getAllTaxes(@RequestParam UUID merchantId) {
+        log.info("GET /api/pricing/taxes/all - Fetching all taxes for merchant: {}", merchantId);
+        List<Tax> taxes = pricingService.getAllTaxes(merchantId);
+        log.info("Found {} total taxes for merchant", taxes.size());
+        List<TaxResponse> responses = taxes.stream()
+                .map(this::mapToTaxResponse)
                 .toList();
         return ResponseEntity.ok(responses);
     }
 
-    @GetMapping("/tax-rates/paged")
-    public ResponseEntity<Page<TaxRateResponse>> findAllActiveTaxRates(
+    @GetMapping("/taxes/paged")
+    public ResponseEntity<Page<TaxResponse>> getActiveTaxesPaged(
             @RequestParam UUID merchantId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
-            @RequestParam(defaultValue = "effectiveFrom") String sortBy,
-            @RequestParam(defaultValue = "false") boolean ascending
+            @RequestParam(defaultValue = "name") String sortBy,
+            @RequestParam(defaultValue = "true") boolean ascending
     ) {
         Sort sort = ascending ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
-        Page<TaxRate> taxRates = pricingService.findAllActiveTaxRates(merchantId, pageable);
-        Page<TaxRateResponse> responses = taxRates.map(this::mapToTaxRateResponse);
+        Page<Tax> taxes = pricingService.getActiveTaxesPaged(merchantId, pageable);
+        Page<TaxResponse> responses = taxes.map(this::mapToTaxResponse);
         return ResponseEntity.ok(responses);
+    }
+
+    @DeleteMapping("/taxes/{id}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    public ResponseEntity<Void> deactivateTax(@PathVariable UUID id) {
+        log.info("DELETE /api/pricing/taxes/{} - Deactivating tax", id);
+        pricingService.deactivateTax(id);
+        log.info("Tax deactivated successfully: {}", id);
+        return ResponseEntity.noContent().build();
     }
 
     // Discounts
@@ -197,35 +215,19 @@ public class PricingController {
         ));
     }
 
-    private TaxRateResponse mapToTaxRateResponse(TaxRate tax) {
-        return TaxRateResponse.builder()
+    private TaxResponse mapToTaxResponse(Tax tax) {
+        return TaxResponse.builder()
                 .id(tax.getId())
                 .name(tax.getName())
-                .ratePercent(tax.getRatePercent())
-                .effectiveFrom(tax.getEffectiveFrom())
-                .effectiveTo(tax.getEffectiveTo())
-                .isActive(tax.isActive())
+                .type(tax.getType())
+                .value(tax.getValue())
+                .isActive(tax.getIsActive())
+                .merchantId(tax.getMerchant().getId())
+                .displayValue(tax.getDisplayValue())
                 .build();
     }
 
     private DiscountResponse mapToDiscountResponse(Discount discount) {
-        List<UUID> productIds = List.of();
-        List<UUID> serviceIds = List.of();
-
-        // Only access eligibleProducts if it's initialized (avoid LazyInitializationException)
-        if (discount.getEligibleProducts() != null && Hibernate.isInitialized(discount.getEligibleProducts())) {
-            productIds = discount.getEligibleProducts().stream()
-                    .map(p -> p.getId())
-                    .collect(Collectors.toList());
-        }
-
-        // Only access eligibleServices if it's initialized (avoid LazyInitializationException)
-        if (discount.getEligibleServices() != null && Hibernate.isInitialized(discount.getEligibleServices())) {
-            serviceIds = discount.getEligibleServices().stream()
-                    .map(s -> s.getId())
-                    .collect(Collectors.toList());
-        }
-
         return DiscountResponse.builder()
                 .id(discount.getId())
                 .name(discount.getName())
@@ -236,8 +238,7 @@ public class PricingController {
                 .isActive(discount.getIsActive())
                 .effectiveFrom(discount.getEffectiveFrom())
                 .effectiveTo(discount.getEffectiveTo())
-                .eligibleProductIds(productIds)
-                .eligibleServiceIds(serviceIds)
+                .productId(discount.getProductId())
                 .build();
     }
 

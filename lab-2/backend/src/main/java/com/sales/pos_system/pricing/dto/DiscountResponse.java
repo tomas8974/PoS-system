@@ -4,9 +4,7 @@ import com.sales.pos_system.pricing.entity.Discount;
 import lombok.Builder;
 import lombok.Data;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -16,11 +14,18 @@ public class DiscountResponse {
     private String name;
     private String code;
     private Discount.DiscountType discountType;
-    private BigDecimal value;
+    /**
+     * For PERCENTAGE: whole number (10 = 10%)
+     * For FIXED_AMOUNT: cents (500 = €5.00)
+     */
+    private Integer value;
     private Boolean reusable;
     private Boolean isActive;
     private LocalDateTime effectiveFrom;
     private LocalDateTime effectiveTo;
-    private List<UUID> eligibleProductIds;
-    private List<UUID> eligibleServiceIds;
+    /**
+     * NULL = basket-wide (whole order)
+     * Specific ID = item-specific (only that product)
+     */
+    private UUID productId;
 }

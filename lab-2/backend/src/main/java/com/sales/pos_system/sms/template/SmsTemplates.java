@@ -9,7 +9,7 @@ public final class SmsTemplates {
     public static String reservationConfirmation(String customerName,
                                                  String serviceName, String dateTime) {
         return String.format(
-                "Hi %s! Your reservation for %s on %s has been confirmed. See you then!",
+                "Hi %s! Your reservation for \"%s\" on %s has been confirmed. See you then!",
                 customerName, serviceName, dateTime
         );
     }
@@ -19,7 +19,7 @@ public final class SmsTemplates {
                                                  String dateTime,
                                                  String merchantAddress) {
         return String.format(
-                "Hi %s! Your reservation for %s on %s has been confirmed at %s. See you then!",
+                "Hi %s! Your reservation for \"%s\" on %s has been confirmed.\n\nLocation: %s\n\nSee you then!",
                 customerName, serviceName, dateTime, merchantAddress
         );
     }
@@ -27,7 +27,7 @@ public final class SmsTemplates {
     public static String reservationCancellation(String customerName,
                                                  String serviceName) {
         return String.format(
-                "Hi %s, your reservation for %s has been cancelled. Contact us if you have questions.",
+                "Hi %s, your reservation for \"%s\" has been cancelled. Contact us if you have questions.",
                 customerName, serviceName
         );
     }
@@ -35,7 +35,7 @@ public final class SmsTemplates {
     public static String reservationStatusUpdate(String customerName,
                                                  String serviceName, String newStatus) {
         return String.format(
-                "Hi %s, your %s reservation status has been updated to: %s",
+                "Hi %s, your \"%s\" reservation status has been updated to: %s",
                 customerName, serviceName, newStatus
         );
     }

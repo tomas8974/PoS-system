@@ -5,6 +5,7 @@ import com.sales.pos_system.pricing.entity.*;
 import com.sales.pos_system.order.entity.OrderLine;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,18 +15,28 @@ import org.springframework.data.domain.Page;
 public interface PricingService {
 
     // Compute totals for order lines
-    PricingResponse computeTotals(UUID merchantId, List<OrderLine> items);
+    PricingResponse computeTotals(UUID merchantId, Collection<OrderLine> items);
 
-    // Tax rate management
-    TaxRate createTaxRate(UUID merchantId, TaxRateCreateRequest request);
+    // Tax management
+    Tax createTax(UUID merchantId, TaxCreateRequest request);
 
-    TaxRate getTaxRateById(UUID id);
+    Tax updateTax(UUID taxId, TaxUpdateRequest request);
 
-    List<TaxRate> getActiveTaxRates(UUID merchantId);
+    Tax getTaxById(UUID id);
 
-    List<TaxRate> getAllTaxRates();
+    List<Tax> getActiveTaxes(UUID merchantId);
 
-    Page<TaxRate> findAllActiveTaxRates(UUID merchantId, Pageable pageable);
+    List<Tax> getAllTaxes(UUID merchantId);
+
+    Page<Tax> getActiveTaxesPaged(UUID merchantId, Pageable pageable);
+
+    void deactivateTax(UUID taxId);
+
+    /**
+     * Calculate total tax amount for a list of taxes.
+     * Order: FLAT taxes first, then PERCENTAGE taxes applied to (subtotal + flat taxes).
+     */
+    int calculateTaxes(int subtotalCents, List<Tax> taxes);
 
     // Discount management
     Discount createDiscount(UUID merchantId, DiscountCreateRequest request);

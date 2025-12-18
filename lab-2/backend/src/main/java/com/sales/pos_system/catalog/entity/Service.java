@@ -2,7 +2,6 @@ package com.sales.pos_system.catalog.entity;
 
 import com.sales.pos_system.common.entity.BaseEntity;
 import com.sales.pos_system.merchant.entity.Merchant;
-import com.sales.pos_system.pricing.entity.TaxRate;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -33,10 +32,6 @@ public class Service extends BaseEntity {
 
     @Column(name = "base_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal basePrice;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "tax_rate_id")
-    private TaxRate taxRate;
 
     /**
      * Display flag indicating if this service is a fee (shown differently on receipts).

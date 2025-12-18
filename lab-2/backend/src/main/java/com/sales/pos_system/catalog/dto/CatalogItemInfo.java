@@ -15,5 +15,4 @@ public class CatalogItemInfo {
     private CatalogItemType type; // "PRODUCT" or "SERVICE"
     private String name;
     private BigDecimal price;
-    private UUID taxRateId;
 }

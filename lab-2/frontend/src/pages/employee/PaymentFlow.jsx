@@ -11,10 +11,13 @@ import {
   Tabs,
   Tab,
   TextField,
+  Collapse,
 } from "@mui/material";
 import CreditCardIcon from "@mui/icons-material/CreditCard";
 import CardGiftcardIcon from "@mui/icons-material/CardGiftcard";
 import LocalAtmIcon from "@mui/icons-material/LocalAtm";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Elements } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
@@ -25,6 +28,9 @@ import { formatApiError } from "../../utils/errorUtils";
 import giftCardApi from "../../api/giftCardApi";
 import paymentApi from "../../api/paymentApi";
 import { useAuth } from "../../context/AuthContext";
+import { fetchTaxes } from "../../api/pricingApi";
+import { applyOrderTaxes, removeOrderTax } from "../../api/orderApi";
+import TaxChipSelector, { calculateTaxes } from "../../components/common/TaxChipSelector";
 
 const stripePromise = loadStripe(STRIPE_CONFIG.publicKey);
 
@@ -40,6 +46,12 @@ export default function PaymentFlow() {
   const [giftCardBalance, setGiftCardBalance] = useState(null);
   const [checkingBalance, setCheckingBalance] = useState(false);
 
+  // Tax state
+  const [availableTaxes, setAvailableTaxes] = useState([]);
+  const [selectedTaxIds, setSelectedTaxIds] = useState([]);
+  const [showTaxSelector, setShowTaxSelector] = useState(false);
+  const [taxesLoading, setTaxesLoading] = useState(false);
+
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -51,6 +63,37 @@ export default function PaymentFlow() {
       navigate("/employee/orders");
     }
   }, [order, navigate]);
+
+  // Load available taxes and restore selection from order
+  useEffect(() => {
+    const loadTaxes = async () => {
+      const merchantId = order?.merchantId || user?.merchantId;
+      if (!merchantId) return;
+
+      setTaxesLoading(true);
+      try {
+        const taxes = await fetchTaxes(merchantId);
+        setAvailableTaxes(taxes);
+
+        // Restore selected taxes from order
+        if (order?.selectedTaxIds && order.selectedTaxIds.length > 0) {
+          setSelectedTaxIds(order.selectedTaxIds);
+        } else if (order?.taxes && order.taxes.length > 0) {
+          // Fallback: extract from order.taxes array
+          const taxIds = order.taxes.map(t => t.taxId || t.id);
+          setSelectedTaxIds(taxIds);
+        }
+      } catch (err) {
+        console.error("Failed to load taxes:", err);
+      } finally {
+        setTaxesLoading(false);
+      }
+    };
+
+    if (order) {
+      loadTaxes();
+    }
+  }, [order, user?.merchantId]);
 
   // Show loading while checking for order
   if (!order) {
@@ -84,9 +127,23 @@ export default function PaymentFlow() {
   }, 0);
 
   const afterDiscountCents = subtotalCents - discountCents;
-  const taxRate = 0.08;
-  const taxCents = Math.round(afterDiscountCents * taxRate);
+
+  // Calculate taxes dynamically from selected taxes
+  const selectedTaxes = availableTaxes.filter(t => selectedTaxIds.includes(t.id));
+  const { totalTaxCents, breakdown: taxBreakdown } = calculateTaxes(selectedTaxes, afterDiscountCents);
+
+  // Use calculated tax or fallback to passed taxCents from order
+  const taxCents = selectedTaxIds.length > 0 ? totalTaxCents : (order.taxCents || 0);
   const totalCents = afterDiscountCents + taxCents + tipCents;
+
+  // Tax toggle handler
+  const handleToggleTax = (taxId) => {
+    setSelectedTaxIds(prev =>
+      prev.includes(taxId)
+        ? prev.filter(id => id !== taxId)
+        : [...prev, taxId]
+    );
+  };
 
   const handlePaymentSuccess = () => {
     setSuccess(true);
@@ -244,15 +301,58 @@ export default function PaymentFlow() {
                 <Typography>-EUR {(discountCents / 100).toFixed(2)}</Typography>
               </Box>
             )}
-            <Box
-              sx={{
-                display: "flex",
-                justifyContent: "space-between",
-                color: "text.secondary",
-              }}
-            >
-              <Typography>Tax (8%):</Typography>
-              <Typography>EUR {(taxCents / 100).toFixed(2)}</Typography>
+            {/* Tax Section with breakdown */}
+            {taxBreakdown.length > 0 ? (
+              taxBreakdown.map(({ tax: t, amountCents }) => (
+                <Box
+                  key={t.id}
+                  sx={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    color: "text.secondary",
+                  }}
+                >
+                  <Typography>
+                    {t.name} ({t.type === "FLAT" ? `EUR ${(t.value / 100).toFixed(2)}` : `${t.value}%`}):
+                  </Typography>
+                  <Typography>EUR {(amountCents / 100).toFixed(2)}</Typography>
+                </Box>
+              ))
+            ) : taxCents > 0 ? (
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  color: "text.secondary",
+                }}
+              >
+                <Typography>Tax:</Typography>
+                <Typography>EUR {(taxCents / 100).toFixed(2)}</Typography>
+              </Box>
+            ) : null}
+
+            {/* Edit taxes button */}
+            <Box sx={{ mt: 1 }}>
+              <Button
+                size="small"
+                onClick={() => setShowTaxSelector(!showTaxSelector)}
+                endIcon={showTaxSelector ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                disabled={success || processing || taxesLoading}
+                sx={{ color: "text.secondary", textTransform: "none" }}
+              >
+                {showTaxSelector ? "Hide tax options" : "Edit taxes"}
+              </Button>
+              <Collapse in={showTaxSelector}>
+                <Box sx={{ mt: 1, p: 1, bgcolor: "#f5f5f5", borderRadius: 1 }}>
+                  <TaxChipSelector
+                    availableTaxes={availableTaxes}
+                    selectedTaxIds={selectedTaxIds}
+                    onToggle={handleToggleTax}
+                    disabled={success || processing}
+                    label=""
+                  />
+                </Box>
+              </Collapse>
             </Box>
             {tipCents > 0 && (
               <Box

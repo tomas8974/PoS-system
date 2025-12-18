@@ -308,8 +308,9 @@ public class ReservationServiceImpl implements ReservationService {
         String customerName = contact.getOrDefault("name", "Customer");
         String customerPhone = contact.get("phone");
         String serviceName = service.getName();
+        // Use 24-hour military time with UTC+2 timezone indicator
         String dateTime = reservation.getStartTime().format(
-                DateTimeFormatter.ofPattern("MMM d, yyyy 'at' h:mm a"));
+                DateTimeFormatter.ofPattern("MMM d, yyyy 'at' HH:mm")) + " (UTC+2)";
         String merchantAddress = formatMerchantAddress(merchant.getAddress());
 
         smsService.sendReservationConfirmation(

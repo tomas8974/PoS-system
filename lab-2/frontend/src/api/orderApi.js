@@ -97,3 +97,30 @@ export async function refundOrder(orderId) {
     const response = await apiClient.post(`/orders/${orderId}/refund`);
     return response.data;
 }
+
+// ============ TAX MANAGEMENT ============
+
+// Apply taxes to entire order
+// taxIds: array of tax UUIDs
+export async function applyOrderTaxes(orderId, taxIds) {
+    const response = await apiClient.post(`/orders/${orderId}/taxes`, { taxIds });
+    return response.data;
+}
+
+// Remove a tax from order
+export async function removeOrderTax(orderId, taxId) {
+    const response = await apiClient.delete(`/orders/${orderId}/taxes/${taxId}`);
+    return response.data;
+}
+
+// Apply taxes to a specific order line
+export async function applyLineTaxes(orderId, lineId, taxIds) {
+    const response = await apiClient.post(`/orders/${orderId}/lines/${lineId}/taxes`, { taxIds });
+    return response.data;
+}
+
+// Remove a tax from order line
+export async function removeLineTax(orderId, lineId, taxId) {
+    const response = await apiClient.delete(`/orders/${orderId}/lines/${lineId}/taxes/${taxId}`);
+    return response.data;
+}

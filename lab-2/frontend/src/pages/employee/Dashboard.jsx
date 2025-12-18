@@ -17,6 +17,8 @@ import {
 import RestaurantIcon from "@mui/icons-material/Restaurant";
 import SpaIcon from "@mui/icons-material/Spa";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import AddIcon from "@mui/icons-material/Add";
+import EventIcon from "@mui/icons-material/Event";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
@@ -296,7 +298,7 @@ export default function Dashboard() {
                 }
                 else
                 {
-                  navigate("/employee/orders", { state: { order: item.rawOrder || item } })
+                  navigate("/employee/processing", { state: { order: item.rawOrder || item } })
                 }
               }
             }
@@ -307,7 +309,7 @@ export default function Dashboard() {
             variant="contained"
             size="small"
             sx={{ bgcolor: config.color, "&:hover": { bgcolor: config.color, filter: "brightness(0.9)" } }}
-            onClick={() => navigate("/employee/payment", { state: { order: item.rawOrder || item.rawReservation || item } })}
+            onClick={() => navigate("/employee/processing", { state: { order: item.rawOrder || item.rawReservation || item } })}
           >
             {config.actionLabel}
           </Button>
@@ -320,14 +322,45 @@ export default function Dashboard() {
     <EmployeeLayout>
       {/* Date and section header */}
       <Container sx={{ mb: 2, ml: 12 }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1 }}>
-          <Typography variant="h5" sx={{ fontWeight: "bold" }}>
-            {isBeautySpa ? "Salon Schedule" : "My Orders"}
-          </Typography>
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1 }}>
+          <Box>
+            <Typography variant="h5" sx={{ fontWeight: "bold" }}>
+              {isBeautySpa ? "Salon Schedule" : "My Orders"}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {isBeautySpa ? "All appointments (yours are highlighted)" : "Your active orders"}
+            </Typography>
+          </Box>
+
+          {/* Action buttons */}
+          <Stack direction="row" spacing={2}>
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={() => navigate("/employee/new-order")}
+              sx={{
+                bgcolor: "#1976d2",
+                "&:hover": { bgcolor: "#1565c0" },
+              }}
+            >
+              New Order
+            </Button>
+            {isBeautySpa && (
+              <Button
+                variant="outlined"
+                startIcon={<EventIcon />}
+                onClick={() => navigate("/employee/new-reservation")}
+                sx={{
+                  borderColor: config.color,
+                  color: config.color,
+                  "&:hover": { borderColor: config.color, bgcolor: config.bgColor },
+                }}
+              >
+                New Appointment
+              </Button>
+            )}
+          </Stack>
         </Box>
-        <Typography variant="body2" color="text.secondary">
-          {isBeautySpa ? "All appointments (yours are highlighted)" : "Your active orders"}
-        </Typography>
       </Container>
 
       {/* Content */}

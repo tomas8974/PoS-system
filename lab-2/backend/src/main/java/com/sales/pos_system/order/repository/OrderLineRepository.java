@@ -17,7 +17,7 @@ public interface OrderLineRepository extends JpaRepository<OrderLine, UUID> {
             "product",
             "service",
             "employee",
-            "taxRate"
+            "taxes"
     })
     List<OrderLine> findByOrderId(@Param("orderId") UUID orderId);
 }

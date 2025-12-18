@@ -211,17 +211,15 @@ public class PaymentServiceImpl implements PaymentService {
             throw new BusinessException("Gift card is expired or inactive");
         }
 
-        // Check balance (value is in currency units, convert to cents)
-        int balanceCents = giftCard.getValue()
-                .multiply(java.math.BigDecimal.valueOf(100))
-                .intValue();
+        // Check balance (value is already in cents)
+        int balanceCents = giftCard.getValue();
         int paymentAmount = Math.min(request.getAmountCents(), balanceCents);
 
         if (paymentAmount <= 0) {
             throw new BusinessException("Gift card has insufficient balance");
         }
 
-        // Deduct from gift card
+        // Deduct from gift card (convert cents back to euros for the service)
         java.math.BigDecimal deductAmount = java.math.BigDecimal.valueOf(paymentAmount)
                 .divide(java.math.BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
         pricingService.deductFromDiscount(giftCard.getId(), deductAmount);

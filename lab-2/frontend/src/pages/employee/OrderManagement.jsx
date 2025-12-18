@@ -20,11 +20,15 @@ import {
   Snackbar,
   Divider,
   Stack,
+  Collapse,
+  Chip,
 } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
 import { useAuth } from "../../context/AuthContext";
 import {
@@ -32,9 +36,14 @@ import {
   removeOrderLine,
   applyTip,
   applyDiscount,
-  fetchOrderById
+  fetchOrderById,
+  applyOrderTaxes,
+  removeOrderTax,
+  applyLineTaxes,
+  removeLineTax,
 } from "../../api/orderApi";
-import { fetchDiscounts, fetchTaxRates } from "../../api/pricingApi";
+import { fetchDiscounts, fetchTaxes } from "../../api/pricingApi";
+import TaxChipSelector, { calculateTaxes } from "../../components/common/TaxChipSelector";
 import { createRefund, getRefundsByOrder } from "../../api/refundApi";
 
 export default function OrderManagement() {
@@ -48,11 +57,13 @@ export default function OrderManagement() {
   // Local state for editing
   const [orderData, setOrderData] = useState(null);
   const [editMode, setEditMode] = useState(false);
-  const [tipAmount, setTipAmount] = useState(0);
-  const [tipType, setTipType] = useState("percentage"); // "percentage" or "fixed"
+  const [tipAmountEur, setTipAmountEur] = useState(0); // Always stored as flat EUR amount
+  const [selectedTipPercent, setSelectedTipPercent] = useState(null); // 2, 5, 10, 'custom', or null
+  const [customPercent, setCustomPercent] = useState(""); // For custom % input
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
   const [editItemDialog, setEditItemDialog] = useState({ open: false, item: null, index: -1 });
   const [saving, setSaving] = useState(false);
+  const [expandedItemIndex, setExpandedItemIndex] = useState(null); // For per-item tax expansion
 
   // Refund dialog state
   const [refundDialogOpen, setRefundDialogOpen] = useState(false);
@@ -65,22 +76,22 @@ export default function OrderManagement() {
   const [availableDiscounts, setAvailableDiscounts] = useState([]);
   const [selectedDiscount, setSelectedDiscount] = useState(null);
 
-  // Tax rates from server
-  const [availableTaxRates, setAvailableTaxRates] = useState([]);
-  const [selectedTaxRate, setSelectedTaxRate] = useState(null);
+  // Taxes from server (multi-select)
+  const [availableTaxes, setAvailableTaxes] = useState([]);
+  const [selectedTaxIds, setSelectedTaxIds] = useState([]);
 
-  // Fetch available discounts and tax rates
+  // Fetch available discounts and taxes
   useEffect(() => {
     const loadPricingData = async () => {
       const merchantId = rawOrder?.merchantId || user?.merchantId;
       if (merchantId) {
         try {
-          const [discounts, taxRates] = await Promise.all([
+          const [discounts, taxes] = await Promise.all([
             fetchDiscounts(merchantId),
-            fetchTaxRates(merchantId)
+            fetchTaxes(merchantId)
           ]);
           setAvailableDiscounts(discounts);
-          setAvailableTaxRates(taxRates);
+          setAvailableTaxes(taxes);
         } catch (err) {
           console.error("Failed to load pricing data:", err);
         }
@@ -90,13 +101,13 @@ export default function OrderManagement() {
   }, [rawOrder?.merchantId, user?.merchantId]);
 
   useEffect(() => {
-    if (!rawOrder || !availableDiscounts.length || !availableTaxRates.length) return;
+    if (!rawOrder || !availableDiscounts.length) return;
 
     // Get discountId
     const discountId = rawOrder.discountId
       ? rawOrder.discountId
       : rawOrder.lines?.find(line => line.discountId)?.discountId;
-      
+
     if (!discountId) return;
 
     // Find discount from availableDiscounts
@@ -109,25 +120,21 @@ export default function OrderManagement() {
     setSelectedDiscount(discountFromServer);
   }, [rawOrder, availableDiscounts]);
 
+  // Restore selected taxes from order
   useEffect(() => {
-    if (!rawOrder || !availableTaxRates.length) return;
+    if (!rawOrder || !availableTaxes.length) return;
 
-    // Get taxRateId
-    const taxRateId = rawOrder.taxRateId
-      ? rawOrder.taxRateId
-      : rawOrder.lines?.find(line => line.taxRateId)?.taxRateId;
-      
-    if (!taxRateId) return;
+    // Get tax IDs from order's taxes array (new structure)
+    const orderTaxIds = rawOrder.taxes?.map(t => t.taxId || t.id) || [];
 
-    // Find taxRate from availableTaxRates
-    const taxRateFromServer = availableTaxRates.find(
-      tr => tr.id === taxRateId
-    );
-
-    if (!taxRateFromServer) return;
-
-    setSelectedTaxRate(taxRateFromServer);
-  }, [rawOrder, availableTaxRates]);
+    if (orderTaxIds.length > 0) {
+      // Filter to only include taxes that still exist
+      const validTaxIds = orderTaxIds.filter(id =>
+        availableTaxes.some(t => t.id === id)
+      );
+      setSelectedTaxIds(validTaxIds);
+    }
+  }, [rawOrder, availableTaxes]);
 
 
   // Load existing refunds for the order
@@ -159,7 +166,7 @@ export default function OrderManagement() {
           price: (line.lineTotalCents || line.unitPriceCents || line.price * 100 || 0) / 100,
           unitPrice: (line.unitPriceCents || line.price * 100 || 0) / 100,
           note: line.note || "",
-          taxRateId: line.taxRateId || null,
+          taxIds: line.taxes?.map(t => t.taxId || t.id) || [],
           discountId: line.discountId || null,
           isFee: line.isFee || false,
         })) || rawOrder.items || [],
@@ -169,7 +176,7 @@ export default function OrderManagement() {
         discount: selectedDiscount?.value || 0
       };
       setOrderData(mapped);
-      setTipAmount(mapped.tip);
+      setTipAmountEur(mapped.tip);
     }
   }, [rawOrder, selectedDiscount]);
 
@@ -205,10 +212,33 @@ export default function OrderManagement() {
     0
   );
 
-  // Calculate tip
-  const tipValue = tipType === "percentage" 
-    ? subtotal * (tipAmount / 100) 
-    : tipAmount;
+  // Tip is always a flat EUR amount now
+  const tipValue = tipAmountEur;
+
+  // Helper to apply percentage tip
+  const applyTipPercentage = (percent) => {
+    const calculatedTip = subtotal * (percent / 100);
+    setTipAmountEur(Math.round(calculatedTip * 100) / 100); // Round to 2 decimals
+    setSelectedTipPercent(percent);
+    setCustomPercent("");
+  };
+
+  // Helper to apply custom percentage
+  const applyCustomPercent = () => {
+    const percent = parseFloat(customPercent);
+    if (!isNaN(percent) && percent >= 0) {
+      const calculatedTip = subtotal * (percent / 100);
+      setTipAmountEur(Math.round(calculatedTip * 100) / 100);
+      setSelectedTipPercent("custom");
+    }
+  };
+
+  // Helper to set manual flat tip
+  const setManualTip = (value) => {
+    setTipAmountEur(Math.max(0, parseFloat(value) || 0));
+    setSelectedTipPercent(null);
+    setCustomPercent("");
+  };
 
   // Calculate discount from selected server discount
   let discountValue = 0;
@@ -220,19 +250,61 @@ export default function OrderManagement() {
     }
   }
 
-  // Calculate tax from selected tax rate
-  const taxRate = selectedTaxRate ? parseFloat(selectedTaxRate.ratePercent) / 100 : 0;
+  // Calculate tax from selected taxes (multi-select)
   const afterDiscount = subtotal - discountValue;
-  const tax = afterDiscount * taxRate;
+  const afterDiscountCents = Math.round(afterDiscount * 100);
+
+  // Calculate basket-wide taxes
+  const selectedTaxes = availableTaxes.filter(t => selectedTaxIds.includes(t.id));
+  const { totalTaxCents: basketTaxCents, breakdown: basketTaxBreakdown } = calculateTaxes(selectedTaxes, afterDiscountCents);
+
+  // Calculate per-item taxes
+  let itemTaxCents = 0;
+  const itemTaxBreakdowns = [];
+  (orderData?.items || []).forEach((item) => {
+    if (item.taxIds && item.taxIds.length > 0) {
+      const itemTaxes = availableTaxes.filter(t => item.taxIds.includes(t.id));
+      const itemSubtotalCents = Math.round((item.unitPrice || item.price || 0) * (item.qty || 1) * 100);
+      const { totalTaxCents: thisItemTax, breakdown } = calculateTaxes(itemTaxes, itemSubtotalCents);
+      itemTaxCents += thisItemTax;
+      breakdown.forEach(b => itemTaxBreakdowns.push({ ...b, itemName: item.name }));
+    }
+  });
+
+  // Combined tax
+  const totalTaxCents = basketTaxCents + itemTaxCents;
+  const taxBreakdown = [...basketTaxBreakdown, ...itemTaxBreakdowns];
+  const tax = totalTaxCents / 100;
   const total = afterDiscount + tax + tipValue;
 
-  // Tax rate handlers
-  const handleSelectTaxRate = (taxRate) => {
-    setSelectedTaxRate(taxRate);
+  // Tax toggle handler
+  const handleToggleTax = (taxId) => {
+    setSelectedTaxIds(prev =>
+      prev.includes(taxId)
+        ? prev.filter(id => id !== taxId)
+        : [...prev, taxId]
+    );
   };
 
-  const handleClearTaxRate = () => {
-    setSelectedTaxRate(null);
+  // Clear all taxes
+  const handleClearTaxes = () => {
+    setSelectedTaxIds([]);
+  };
+
+  // Handle per-item tax toggle
+  const handleItemTaxToggle = (itemIndex, taxId) => {
+    const newItems = [...orderData.items];
+    const item = newItems[itemIndex];
+    const currentTaxIds = item.taxIds || [];
+    item.taxIds = currentTaxIds.includes(taxId)
+      ? currentTaxIds.filter(id => id !== taxId)
+      : [...currentTaxIds, taxId];
+    setOrderData({ ...orderData, items: newItems });
+  };
+
+  // Toggle item tax expansion
+  const toggleItemExpand = (index) => {
+    setExpandedItemIndex(expandedItemIndex === index ? null : index);
   };
 
   // Handle item quantity change
@@ -334,23 +406,21 @@ export default function OrderManagement() {
         tipCents: Math.round(tipValue * 100),
         discountCents: Math.round(discountValue * 100),
         discountId: selectedDiscount?.id || null,
-        taxRateId: selectedTaxRate?.id || null,
         items: orderData.items.map(item => ({
           id: item.id,
           quantity: item.qty,
           note: item.note,
-          taxRateId: item.taxRateId || null,
           discountId: item.discountId || null,
         })),
       };
 
-      // Try to apply tip
+      // Try to apply tip (always as fixed amount now)
       if (tipValue > 0) {
         try {
           await applyTip(rawOrder.id, {
             tipCents: Math.round(tipValue * 100),
-            tipType: tipType.toUpperCase(),
-            tipPercentage: tipType === "percentage" ? tipAmount : null,
+            tipType: "FIXED",
+            tipPercentage: null,
           });
         } catch (e) {
           console.log("Tip API not available, storing locally");
@@ -363,11 +433,20 @@ export default function OrderManagement() {
           await applyDiscount(rawOrder.id, {
             discountId: selectedDiscount?.id || null,
             discountCents: Math.round(discountValue * 100),
-            discountType: selectedDiscount?.discountType || discountType.toUpperCase(),
-            discountPercentage: discountType === "percentage" ? discountAmount : null,
+            discountType: selectedDiscount?.discountType || "FIXED_AMOUNT",
+            discountPercentage: selectedDiscount?.discountType === "PERCENTAGE" ? selectedDiscount?.value : null,
           });
         } catch (e) {
           console.log("Discount API not available, storing locally");
+        }
+      }
+
+      // Apply selected taxes to order
+      if (selectedTaxIds.length > 0) {
+        try {
+          await applyOrderTaxes(rawOrder.id, selectedTaxIds);
+        } catch (e) {
+          console.log("Tax API not available, storing locally");
         }
       }
 
@@ -381,10 +460,10 @@ export default function OrderManagement() {
       setEditMode(false);
       setSnackbar({ open: true, message: "Order updated successfully!", severity: "success" });
     } catch (err) {
-      setSnackbar({ 
-        open: true, 
-        message: err.response?.data?.message || "Failed to save changes", 
-        severity: "error" 
+      setSnackbar({
+        open: true,
+        message: err.response?.data?.message || "Failed to save changes",
+        severity: "error"
       });
     } finally {
       setSaving(false);
@@ -406,7 +485,7 @@ export default function OrderManagement() {
           price: (line.lineTotalCents || line.unitPriceCents || line.price * 100 || 0) / 100,
           unitPrice: (line.unitPriceCents || line.price * 100 || 0) / 100,
           note: line.note || "",
-          taxRateId: line.taxRateId || null,
+          taxIds: line.taxes?.map(t => t.taxId || t.id) || [],
           discountId: line.discountId || null,
           isFee: line.isFee || false,
         })) || rawOrder.items || [],
@@ -414,7 +493,9 @@ export default function OrderManagement() {
         paymentStatus: rawOrder.paymentStatus,
       };
       setOrderData(mapped);
-      setTipAmount(rawOrder.tipCents ? rawOrder.tipCents / 100 : 0);
+      setTipAmountEur(rawOrder.tipCents ? rawOrder.tipCents / 100 : 0);
+      setSelectedTipPercent(null);
+      setCustomPercent("");
     }
     setEditMode(false);
   };
@@ -524,11 +605,51 @@ export default function OrderManagement() {
                       - Note: {item.note}
                     </Typography>
                   )}
-                  {item.taxRateId && (
-                    <Typography variant="body2" color="text.secondary" sx={{ ml: editMode ? 12 : 2 }}>
-                      - Tax: {availableTaxRates.find(t => t.id === item.taxRateId)?.name || "Custom"} ({availableTaxRates.find(t => t.id === item.taxRateId)?.ratePercent || "?"}%)
-                    </Typography>
+
+                  {/* Per-item tax with pencil icon */}
+                  <Box sx={{ ml: editMode ? 12 : 2, mt: 0.5, display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
+                    <Typography variant="body2" color="text.secondary">Tax:</Typography>
+                    {item.taxIds && item.taxIds.length > 0 ? (
+                      item.taxIds.map(taxId => {
+                        const taxObj = availableTaxes.find(t => t.id === taxId);
+                        if (!taxObj) return null;
+                        return (
+                          <Chip
+                            key={taxId}
+                            label={taxObj.type === "FLAT" ? `${taxObj.name} €${(taxObj.value / 100).toFixed(2)}` : `${taxObj.name} ${taxObj.value}%`}
+                            size="small"
+                            variant="outlined"
+                            color="primary"
+                            sx={{ height: 20, fontSize: "0.7rem" }}
+                          />
+                        );
+                      })
+                    ) : (
+                      <Typography variant="body2" color="text.disabled">None</Typography>
+                    )}
+                    {editMode && (
+                      <IconButton size="small" onClick={() => toggleItemExpand(i)} sx={{ p: 0.25 }}>
+                        <EditIcon fontSize="small" sx={{ fontSize: 14 }} />
+                      </IconButton>
+                    )}
+                  </Box>
+
+                  {/* Tax selector (expanded) */}
+                  {editMode && (
+                    <Collapse in={expandedItemIndex === i}>
+                      <Box sx={{ ml: editMode ? 12 : 2, mt: 1, p: 1, bgcolor: "#f9f9f9", borderRadius: 1, border: "1px solid #e0e0e0" }}>
+                        <TaxChipSelector
+                          availableTaxes={availableTaxes}
+                          selectedTaxIds={item.taxIds || []}
+                          onToggle={(taxId) => handleItemTaxToggle(i, taxId)}
+                          disabled={false}
+                          label=""
+                          size="small"
+                        />
+                      </Box>
+                    </Collapse>
                   )}
+
                   {item.discountId && (
                     <Typography variant="body2" sx={{ ml: editMode ? 12 : 2, color: "success.main" }}>
                       - Discount: {availableDiscounts.find(d => d.id === item.discountId)?.name || "Applied"}
@@ -547,50 +668,69 @@ export default function OrderManagement() {
               Tip
             </Typography>
             {editMode ? (
-              <Stack direction="row" spacing={2} alignItems="center">
-                <FormControl size="small" sx={{ minWidth: 120 }}>
-                  <InputLabel>Type</InputLabel>
-                  <Select
-                    value={tipType}
-                    label="Type"
-                    onChange={(e) => setTipType(e.target.value)}
-                  >
-                    <MenuItem value="percentage">Percentage</MenuItem>
-                    <MenuItem value="fixed">Fixed Amount</MenuItem>
-                  </Select>
-                </FormControl>
-                <TextField
-                  size="small"
-                  type="number"
-                  value={tipAmount}
-                  onChange={(e) => setTipAmount(Math.max(0, parseFloat(e.target.value) || 0))}
-                  InputProps={{
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        {tipType === "percentage" ? "%" : "€"}
-                      </InputAdornment>
-                    ),
-                  }}
-                  sx={{ width: 120 }}
-                />
-                <Stack direction="row" spacing={1}>
-                  {[10, 15, 20].map((pct) => (
+              <Box>
+                {/* Percentage quick buttons */}
+                <Stack direction="row" spacing={1} sx={{ mb: 2 }} flexWrap="wrap">
+                  {[2, 5, 10].map((pct) => (
                     <Button
                       key={pct}
                       size="small"
-                      variant={tipType === "percentage" && tipAmount === pct ? "contained" : "outlined"}
-                      onClick={() => {
-                        setTipType("percentage");
-                        setTipAmount(pct);
-                      }}
+                      variant={selectedTipPercent === pct ? "contained" : "outlined"}
+                      onClick={() => applyTipPercentage(pct)}
                     >
                       {pct}%
                     </Button>
                   ))}
+                  {/* Custom percentage input */}
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                    <TextField
+                      size="small"
+                      type="number"
+                      placeholder="Custom"
+                      value={customPercent}
+                      onChange={(e) => setCustomPercent(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && applyCustomPercent()}
+                      InputProps={{
+                        endAdornment: <InputAdornment position="end">%</InputAdornment>,
+                      }}
+                      sx={{ width: 100 }}
+                    />
+                    <Button
+                      size="small"
+                      variant={selectedTipPercent === "custom" ? "contained" : "outlined"}
+                      onClick={applyCustomPercent}
+                      disabled={!customPercent}
+                    >
+                      Apply
+                    </Button>
+                  </Box>
                 </Stack>
-              </Stack>
+
+                {/* Calculated flat amount display/input */}
+                <Stack direction="row" spacing={2} alignItems="center">
+                  <Typography variant="body2" color="text.secondary">
+                    Tip Amount:
+                  </Typography>
+                  <TextField
+                    size="small"
+                    type="number"
+                    value={tipAmountEur}
+                    onChange={(e) => setManualTip(e.target.value)}
+                    InputProps={{
+                      startAdornment: <InputAdornment position="start">€</InputAdornment>,
+                    }}
+                    sx={{ width: 120 }}
+                    inputProps={{ step: 0.01, min: 0 }}
+                  />
+                  {selectedTipPercent && (
+                    <Typography variant="body2" color="text.secondary">
+                      ({selectedTipPercent === "custom" ? customPercent : selectedTipPercent}% of €{subtotal.toFixed(2)})
+                    </Typography>
+                  )}
+                </Stack>
+              </Box>
             ) : (
-              <Box sx={{ display: "flex", justifyContent: "space-between", color: "gray" }}>
+              <Box sx={{ display: "flex", justifyContent: "space-between", color: tipValue > 0 ? "primary.main" : "gray" }}>
                 <Typography>Tip:</Typography>
                 <Typography>€{tipValue.toFixed(2)}</Typography>
               </Box>
@@ -650,51 +790,61 @@ export default function OrderManagement() {
             )}
           </Box>
 
-          {/* Tax Rate Section */}
+          {/* Tax Section - Multi-select chips */}
           <Box sx={{ mb: 2 }}>
             <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>
-              Tax Rate
+              Taxes
             </Typography>
             {editMode ? (
-              <Stack spacing={2}>
-                {/* Selected tax rate display */}
-                {selectedTaxRate && (
-                  <Alert 
-                    severity="info" 
-                    onClose={handleClearTaxRate}
-                    sx={{ py: 0.5 }}
+              <Box>
+                <TaxChipSelector
+                  availableTaxes={availableTaxes}
+                  selectedTaxIds={selectedTaxIds}
+                  onToggle={handleToggleTax}
+                  disabled={false}
+                  label=""
+                />
+                {selectedTaxIds.length > 0 && (
+                  <Button
+                    size="small"
+                    onClick={handleClearTaxes}
+                    sx={{ mt: 1, color: "text.secondary" }}
                   >
-                    <strong>{selectedTaxRate.name}</strong> - {selectedTaxRate.ratePercent}%
-                  </Alert>
+                    Clear all taxes
+                  </Button>
                 )}
-
-                {/* Select from available tax rates */}
-                {!selectedTaxRate && (
-                  <FormControl size="small" fullWidth>
-                    <InputLabel>Available Tax Rates</InputLabel>
-                    <Select
-                      value=""
-                      label="Available Tax Rates"
-                      onChange={(e) => handleSelectTaxRate(availableTaxRates.find(t => t.id === e.target.value))}
-                    >
-                      <MenuItem value="">
-                        <em>No tax</em>
-                      </MenuItem>
-                      {availableTaxRates.map((taxRate) => (
-                        <MenuItem key={taxRate.id} value={taxRate.id}>
-                          {taxRate.name} - {taxRate.ratePercent}%
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                )}
-              </Stack>
+              </Box>
             ) : (
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: tax > 0 ? "text.primary" : "gray" }}>
-                <Typography>
-                  Tax{selectedTaxRate ? ` (${selectedTaxRate.name} - ${selectedTaxRate.ratePercent}%)` : ""}:
-                </Typography>
-                <Typography>€{tax.toFixed(2)}</Typography>
+              <Box>
+                {taxBreakdown.length > 0 ? (
+                  taxBreakdown.map(({ tax: t, amountCents }) => (
+                    <Box
+                      key={t.id}
+                      sx={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        color: "text.primary",
+                        mb: 0.5,
+                      }}
+                    >
+                      <Typography>
+                        {t.name} ({t.type === "FLAT" ? `€${(t.value / 100).toFixed(2)}` : `${t.value}%`}):
+                      </Typography>
+                      <Typography>€{(amountCents / 100).toFixed(2)}</Typography>
+                    </Box>
+                  ))
+                ) : (
+                  <Box
+                    sx={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      color: "gray",
+                    }}
+                  >
+                    <Typography>Tax:</Typography>
+                    <Typography>€0.00</Typography>
+                  </Box>
+                )}
               </Box>
             )}
           </Box>
@@ -735,7 +885,9 @@ export default function OrderManagement() {
                 mb: 0.5,
               }}
             >
-              <Typography>Tax{selectedTaxRate ? ` (${selectedTaxRate.ratePercent}%)` : ""}:</Typography>
+              <Typography>
+                Tax{selectedTaxes.length > 0 ? ` (${selectedTaxes.length} applied)` : ""}:
+              </Typography>
               <Typography>€{tax.toFixed(2)}</Typography>
             </Box>
 
@@ -796,20 +948,20 @@ export default function OrderManagement() {
                       color: "black",
                       "&:hover": { bgcolor: "#9e9e9e" },
                     }}
-                    onClick={() => navigate("/employee/payment", { 
-                      state: { 
+                    onClick={() => navigate("/employee/payment", {
+                      state: {
                         order: {
                           ...rawOrder,
                           tipCents: Math.round(tipValue * 100),
                           discountCents: Math.round(discountValue * 100),
                           discountId: selectedDiscount?.id || null,
                           discountName: selectedDiscount?.name || null,
-                          taxCents: Math.round(tax * 100),
-                          taxRateId: selectedTaxRate?.id || null,
-                          taxRateName: selectedTaxRate?.name || null,
-                          taxRatePercent: selectedTaxRate?.ratePercent || 0,
+                          taxCents: totalTaxCents,
+                          selectedTaxIds: selectedTaxIds,
+                          selectedTaxes: selectedTaxes,
+                          taxBreakdown: taxBreakdown,
                         }
-                      } 
+                      }
                     })}
                   >
                     Go to Payment
@@ -920,24 +1072,25 @@ export default function OrderManagement() {
                 multiline
                 rows={2}
               />
-              <FormControl size="small" fullWidth>
-                <InputLabel>Tax Rate</InputLabel>
-                <Select
-                  value={editItemDialog.item.taxRateId || ""}
-                  label="Tax Rate"
-                  onChange={(e) => setEditItemDialog({
-                    ...editItemDialog,
-                    item: { ...editItemDialog.item, taxRateId: e.target.value || null }
-                  })}
-                >
-                  <MenuItem value="">None (use order default)</MenuItem>
-                  {availableTaxRates.map((tr) => (
-                    <MenuItem key={tr.id} value={tr.id}>
-                      {tr.name} ({tr.ratePercent}%)
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
+              {/* Per-item taxes */}
+              <Box>
+                <TaxChipSelector
+                  availableTaxes={availableTaxes}
+                  selectedTaxIds={editItemDialog.item.taxIds || []}
+                  onToggle={(taxId) => {
+                    const currentTaxIds = editItemDialog.item.taxIds || [];
+                    const newTaxIds = currentTaxIds.includes(taxId)
+                      ? currentTaxIds.filter(id => id !== taxId)
+                      : [...currentTaxIds, taxId];
+                    setEditItemDialog({
+                      ...editItemDialog,
+                      item: { ...editItemDialog.item, taxIds: newTaxIds }
+                    });
+                  }}
+                  disabled={false}
+                  label="Item Taxes (leave empty to use order default)"
+                />
+              </Box>
               <FormControl size="small" fullWidth>
                 <InputLabel>Discount</InputLabel>
                 <Select

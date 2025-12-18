@@ -241,9 +241,9 @@ export default function ReservationManagement() {
         message: "Order generated successfully!",
         severity: "success"
       });
-      // Fetch the created order and navigate to order management
+      // Fetch the created order and navigate to order processing
       const order = await fetchOrderById(orderId);
-      navigate("/employee/orders", { state: { order } });
+      navigate("/employee/processing", { state: { order } });
     } catch (err) {
       setSnackbar({
         open: true,

@@ -2,6 +2,8 @@ package com.sales.pos_system.order.service;
 
 import com.sales.pos_system.order.dto.*;
 import com.sales.pos_system.order.entity.*;
+import com.sales.pos_system.payment.dto.InitiatePaymentRequest;
+import com.sales.pos_system.payment.dto.PaymentIntentResponse;
 
 import java.util.List;
 import java.util.UUID;
@@ -37,9 +39,20 @@ public interface OrderService {
 
     Order applyDiscount(UUID orderId, UUID discountId);
 
+    // Tax application
+    Order applyTaxesToOrder(UUID orderId, List<UUID> taxIds);
+
+    Order removeTaxFromOrder(UUID orderId, UUID taxId);
+
+    Order applyTaxesToLine(UUID orderId, UUID lineId, List<UUID> taxIds);
+
+    Order removeTaxFromLine(UUID orderId, UUID lineId, UUID taxId);
+
     Page<Order> getActiveOrders(UUID merchantId, Pageable pageable);
 
     Page<Order> getOrderHistory(UUID merchantId, Pageable pageable);
 
     Order refundOrder(UUID orderId);
+
+    PaymentIntentResponse initiatePayment(UUID orderId, InitiatePaymentRequest request);
 }

@@ -24,8 +24,6 @@ public class ServiceCreateRequest {
     @Positive
     private BigDecimal basePrice;
 
-    private UUID taxRateId;
-
     /**
      * Display flag: true = shown as fee on receipt, false = regular service (default)
      */

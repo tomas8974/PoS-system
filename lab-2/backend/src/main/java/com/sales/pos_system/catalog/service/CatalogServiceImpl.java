@@ -11,8 +11,6 @@ import com.sales.pos_system.common.exception.ResourceNotFoundException;
 import com.sales.pos_system.inventory.service.InventoryService;
 import com.sales.pos_system.merchant.entity.Merchant;
 import com.sales.pos_system.merchant.service.MerchantService;
-import com.sales.pos_system.pricing.entity.TaxRate;
-import com.sales.pos_system.pricing.repository.TaxRateRepository;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.data.domain.Page;
@@ -32,17 +30,11 @@ public class CatalogServiceImpl implements CatalogService {
     private final ProductRepository productRepository;
     private final ServiceRepository serviceRepository;
     private final MerchantService merchantService;
-    private final TaxRateRepository taxRateRepository;
     private final InventoryService inventoryService;
 
     @Override
     public Product createProduct(UUID merchantId, ProductCreateRequest request) {
         Merchant merchant = merchantService.getMerchantById(merchantId);
-        TaxRate taxRate = null;
-        if (request.getTaxRateId() != null) {
-            taxRate = taxRateRepository.findById(request.getTaxRateId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Tax Rate", request.getTaxRateId()));
-        }
 
         // Handle parent product for sub-variants
         Product parentProduct = null;
@@ -61,7 +53,6 @@ public class CatalogServiceImpl implements CatalogService {
                 .sku(request.getSku())
                 .description(request.getDescription())
                 .basePrice(request.getBasePrice())
-                .taxRate(taxRate)
                 .parent(parentProduct)
                 .build();
 
@@ -135,11 +126,6 @@ public class CatalogServiceImpl implements CatalogService {
     @Override
     public Service createService(UUID merchantId, ServiceCreateRequest request) {
         Merchant merchant = merchantService.getMerchantById(merchantId);
-        TaxRate taxRate = null;
-        if (request.getTaxRateId() != null) {
-            taxRate = taxRateRepository.findById(request.getTaxRateId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Tax Rate", request.getTaxRateId()));
-        }
 
         // Handle parent service for sub-variants
         Service parentService = null;
@@ -158,7 +144,6 @@ public class CatalogServiceImpl implements CatalogService {
                 .description(request.getDescription())
                 .durationMinutes(request.getDurationMinutes())
                 .basePrice(request.getBasePrice())
-                .taxRate(taxRate)
                 .isFee(request.getIsFee() != null ? request.getIsFee() : false)
                 .parent(parentService)
                 .build();
@@ -228,7 +213,7 @@ public class CatalogServiceImpl implements CatalogService {
     @Override
     @Transactional(readOnly = true)
     public List<CatalogItemInfo> resolveItems(List<UUID> itemIds) {
-        // Return pricing and tax info for each item
+        // Return pricing info for each item
         List<CatalogItemInfo> catalogItems = new ArrayList<>();
         for (UUID id : itemIds) {
             Service service = serviceRepository.findById(id).orElse(null);
@@ -236,24 +221,20 @@ public class CatalogServiceImpl implements CatalogService {
             CatalogItemType type = null;
             String name = "";
             BigDecimal price = BigDecimal.ZERO;
-            UUID taxRateId = null;
             if (service != null) {
                 type = CatalogItemType.SERVICE;
                 name = service.getName();
                 price = service.getBasePrice();
-                taxRateId = service.getTaxRate() != null ? service.getTaxRate().getId() : null;
             } else if (product != null) {
                 type = CatalogItemType.PRODUCT;
                 name = product.getName();
                 price = product.getBasePrice();
-                taxRateId = product.getTaxRate() != null ? product.getTaxRate().getId() : null;
             }
             CatalogItemInfo catalogItem = CatalogItemInfo.builder()
                     .id(id)
                     .name(name)
                     .type(type)
                     .price(price)
-                    .taxRateId(taxRateId)
                     .build();
             catalogItems.add(catalogItem);
         }

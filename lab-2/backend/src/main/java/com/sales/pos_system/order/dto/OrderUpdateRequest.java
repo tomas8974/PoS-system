@@ -16,7 +16,6 @@ public class OrderUpdateRequest {
     private Integer tipCents;
     private Integer discountCents;
     private UUID discountId;      // Order-level discount
-    private UUID taxRateId;       // Order-level tax rate
     private List<OrderLineUpdateRequest> items;
 
     @Data
@@ -26,7 +25,6 @@ public class OrderUpdateRequest {
     public static class OrderLineUpdateRequest {
         private UUID id;
         private Integer quantity;
-        private UUID taxRateId;   // Line-level tax rate
         private UUID discountId;  // Line-level discount
     }
 }
