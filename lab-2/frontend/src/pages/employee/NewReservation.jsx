@@ -232,8 +232,8 @@ export default function NewReservation() {
             </Typography>
             <ServiceMenu
               services={services}
-              selectedService={selectedService}
-              onSelectService={setSelectedService}
+              onAddItem={setSelectedService}
+              cartItems={selectedService ? [{ type: "service", item: selectedService, quantity: 1 }] : []}
             />
           </Paper>
 

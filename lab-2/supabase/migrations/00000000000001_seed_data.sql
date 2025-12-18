@@ -422,19 +422,15 @@ BEGIN
     INSERT INTO order_payments (id, order_id, amount_cents, payment_method, status, created_at, updated_at)
     VALUES (gen_random_uuid(), food_order2_id, 1350, 'CASH', 'CAPTURED', NOW() - INTERVAL '1 hour', NOW());
 
-    -- CPS Beauty Order 1: CLOSED (paid with discount)
-    INSERT INTO orders (id, status, payment_status, created_by, merchant_id, discount_id, closed_at, created_at, updated_at, version)
-    VALUES (beauty_order1_id, 'CLOSED', 'PAID', beauty_emp1_id, cps_beauty_id, spaday15_id, NOW() - INTERVAL '30 minutes', NOW() - INTERVAL '1 hour', NOW(), 0);
+    -- CPS Beauty Order 1: OPEN (ready for testing)
+    INSERT INTO orders (id, status, payment_status, created_by, merchant_id, subtotal_cents, tax_cents, fee_cents, tip_cents, discount_cents, total_cents, created_at, updated_at, version)
+    VALUES (beauty_order1_id, 'OPEN', 'UNPAID', beauty_emp1_id, cps_beauty_id, 2700, 0, 0, 0, 0, 2700, NOW() - INTERVAL '10 minutes', NOW(), 0);
 
     -- Order lines for Beauty Order 1 (products)
     INSERT INTO order_lines (id, order_id, product_id, quantity, unit_price_cents, line_total_cents, created_at, updated_at, version)
     VALUES
         (gen_random_uuid(), beauty_order1_id, shampoo_normal_id, 1, 1500, 1500, NOW(), NOW(), 0),
         (gen_random_uuid(), beauty_order1_id, gel_strong_id, 1, 1200, 1200, NOW(), NOW(), 0);
-
-    -- Payment for Beauty Order 1 (15% discount applied: 2700 - 405 = 2295 cents)
-    INSERT INTO order_payments (id, order_id, amount_cents, payment_method, status, gateway_ref_id, created_at, updated_at)
-    VALUES (gen_random_uuid(), beauty_order1_id, 2295, 'CARD', 'CAPTURED', 'pi_mock_12345', NOW() - INTERVAL '30 minutes', NOW());
 
     -- ============================================================
     -- COMPREHENSIVE TEST ORDERS
