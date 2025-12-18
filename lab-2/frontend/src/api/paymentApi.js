@@ -76,6 +76,22 @@ const paymentApi = {
       throw error;
     }
   },
+
+  /**
+   * Get order balance (total, paid, remaining)
+   * Used for split payment tracking
+   * @param {string} orderId - Order ID
+   * @returns {object} Balance info { totalCents, paidCents, remainingCents, paymentStatus }
+   */
+  getOrderBalance: async (orderId) => {
+    try {
+      const response = await apiClient.get(`/payments/orders/${orderId}/balance`);
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching order balance:', error);
+      throw error;
+    }
+  },
 };
 
 export default paymentApi;

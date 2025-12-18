@@ -15,6 +15,7 @@ import FeeManagement from "../pages/admin/FeeManagement";
 import StockManagement from "../pages/admin/StockManagement";
 import ActionLogs from "../pages/admin/ActionLogs";
 import PaymentFlow from "../pages/employee/PaymentFlow";
+import SplitPaymentFlow from "../pages/employee/SplitPaymentFlow";
 import OrderHistory from "../pages/employee/OrderHistory";
 import EmployeeOrderManagement from "../pages/employee/OrderManagement";
 import OrderProcessing from "../pages/employee/OrderProcessing";
@@ -38,6 +39,7 @@ export default function AppRouter() {
         <Route path="/employee/orders" element={<EmployeeOrderManagement />} />
         <Route path="/employee/reservations" element={<EmployeeReservationManagement />} />
         <Route path="/employee/payment" element={<PaymentFlow />} />
+        <Route path="/employee/split-payment" element={<SplitPaymentFlow />} />
         <Route path="/employee/history" element={<OrderHistory />} />
         {/* New unified order processing route */}
         <Route path="/employee/processing" element={<OrderProcessing />} />

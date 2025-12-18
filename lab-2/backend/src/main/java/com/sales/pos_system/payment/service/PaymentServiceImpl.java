@@ -132,15 +132,14 @@ public class PaymentServiceImpl implements PaymentService {
     /**
      * Records a cash payment for an order.
      * Cash payments are immediately recorded as CAPTURED.
+     * Supports partial payments for split checks.
      *
      * @param orderId the order ID
-     * @param request contains the cash amount in cents
+     * @param request contains the cash amount in cents (null = pay remaining balance)
      * @return PaymentResponse with payment details
      */
     @Override
     public PaymentResponse recordCashPayment(UUID orderId, CashPaymentRequest request) {
-        log.info("Recording cash payment for order: {}, amount: {} cents", orderId, request.getAmountCents());
-
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> {
                     log.error("Order not found for cash payment: {}", orderId);
@@ -148,10 +147,26 @@ public class PaymentServiceImpl implements PaymentService {
                 });
         log.debug("Found order: {}, current payment status: {}", orderId, order.getPaymentStatus());
 
+        // Determine payment amount: use provided amount or remaining balance
+        int amountCents;
+        if (request != null && request.getAmountCents() != null) {
+            amountCents = request.getAmountCents();
+            // Validate against overpayment
+            validatePaymentAmount(order, amountCents);
+        } else {
+            // No amount specified - pay remaining balance (backwards compatible)
+            amountCents = getRemainingCentsForOrder(order);
+            if (amountCents <= 0) {
+                throw new BusinessException("Order is already fully paid");
+            }
+        }
+
+        log.info("Recording cash payment for order: {}, amount: {} cents", orderId, amountCents);
+
         OrderPayment payment = OrderPayment.builder()
                 .order(order)
                 .paymentMethod(PaymentMethod.CASH)
-                .amountCents(request.getAmountCents())
+                .amountCents(amountCents)
                 .status(PaymentTransactionStatus.CAPTURED)
                 .build();
 
@@ -162,10 +177,18 @@ public class PaymentServiceImpl implements PaymentService {
         log.debug("Updating order {} payment status after cash payment", orderId);
         updateOrderPaymentStatus(order);
         orderRepository.save(order);
-        orderService.closeOrder(orderId);
+
+        // Only close order if fully paid
+        if (order.getPaymentStatus() == PaymentStatus.PAID) {
+            log.info("Order {} fully paid, closing order", orderId);
+            orderService.closeOrder(orderId);
+        } else {
+            log.info("Order {} partially paid ({}/{}), not closing yet",
+                    orderId, getTotalPaidCentsForOrder(order), order.getTotalCents());
+        }
 
         log.info("Cash payment recorded successfully - paymentId: {}, order: {}, amount: {} cents",
-                savedPayment.getId(), orderId, request.getAmountCents());
+                savedPayment.getId(), orderId, amountCents);
 
         // Audit log: cash payment captured
         auditService.logAction(
@@ -213,7 +236,16 @@ public class PaymentServiceImpl implements PaymentService {
 
         // Check balance (value is already in cents)
         int balanceCents = giftCard.getValue();
-        int paymentAmount = Math.min(request.getAmountCents(), balanceCents);
+        int requestedAmount = request.getAmountCents();
+
+        // Also validate against remaining order balance
+        int remainingOrderBalance = getRemainingCentsForOrder(order);
+        if (remainingOrderBalance <= 0) {
+            throw new BusinessException("Order is already fully paid");
+        }
+
+        // Payment is the minimum of: requested, gift card balance, remaining order balance
+        int paymentAmount = Math.min(requestedAmount, Math.min(balanceCents, remainingOrderBalance));
 
         if (paymentAmount <= 0) {
             throw new BusinessException("Gift card has insufficient balance");
@@ -239,7 +271,15 @@ public class PaymentServiceImpl implements PaymentService {
 
         updateOrderPaymentStatus(order);
         orderRepository.save(order);
-        orderService.closeOrder(orderId);
+
+        // Only close order if fully paid
+        if (order.getPaymentStatus() == PaymentStatus.PAID) {
+            log.info("Order {} fully paid, closing order", orderId);
+            orderService.closeOrder(orderId);
+        } else {
+            log.info("Order {} partially paid ({}/{}), not closing yet",
+                    orderId, getTotalPaidCentsForOrder(order), order.getTotalCents());
+        }
 
         log.info("Gift card payment recorded - paymentId: {}, order: {}, amount: {} cents",
                 savedPayment.getId(), orderId, paymentAmount);
@@ -276,6 +316,38 @@ public class PaymentServiceImpl implements PaymentService {
         log.debug("Found payment: {}, method: {}, status: {}, amount: {} cents",
                 paymentId, payment.getPaymentMethod(), payment.getStatus(), payment.getAmountCents());
         return mapToPaymentResponse(payment);
+    }
+
+    /**
+     * Gets the remaining balance for an order.
+     * Used by split payment UI to track payment progress.
+     *
+     * @param orderId the order ID
+     * @return BalanceResponse with total, paid, remaining amounts and status
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public BalanceResponse getOrderBalance(UUID orderId) {
+        log.debug("Getting balance for order: {}", orderId);
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> {
+                    log.error("Order not found for balance check: {}", orderId);
+                    return new ResourceNotFoundException("Order", orderId);
+                });
+
+        int totalCents = order.getTotalCents();
+        int paidCents = getTotalPaidCentsForOrder(order);
+        int remainingCents = totalCents - paidCents;
+
+        log.debug("Order {} balance: total={}, paid={}, remaining={}",
+                orderId, totalCents, paidCents, remainingCents);
+
+        return BalanceResponse.builder()
+                .totalCents(totalCents)
+                .paidCents(paidCents)
+                .remainingCents(remainingCents)
+                .paymentStatus(order.getPaymentStatus())
+                .build();
     }
 
     // ======================== PRIVATE HELPER METHODS ========================
@@ -347,7 +419,15 @@ public class PaymentServiceImpl implements PaymentService {
             log.debug("Updating order payment status");
             updateOrderPaymentStatus(order);
             orderRepository.save(order);
-            orderService.closeOrder(parsedOrderId);
+
+            // Only close order if fully paid
+            if (order.getPaymentStatus() == PaymentStatus.PAID) {
+                log.info("Order {} fully paid, closing order", parsedOrderId);
+                orderService.closeOrder(parsedOrderId);
+            } else {
+                log.info("Order {} partially paid ({}/{}), not closing yet",
+                        parsedOrderId, getTotalPaidCentsForOrder(order), order.getTotalCents());
+            }
 
             log.info("Successfully processed card payment via intent {} for order {}",
                     paymentIntent.getId(), parsedOrderId);
@@ -416,21 +496,59 @@ public class PaymentServiceImpl implements PaymentService {
 
     /**
      * Updates order payment status based on captured payments.
+     * Sets PARTIALLY_PAID if some but not all paid, PAID if fully paid.
      */
     private void updateOrderPaymentStatus(Order order) {
         log.debug("Calculating total captured payments for order: {}", order.getId());
-        long totalPaidCents = order.getPayments().stream()
-                .filter(p -> p.getStatus() == PaymentTransactionStatus.CAPTURED)
-                .mapToLong(OrderPayment::getAmountCents)
-                .sum();
+        int totalPaidCents = getTotalPaidCentsForOrder(order);
+        int totalCents = order.getTotalCents();
 
-        log.debug("Order {} - Total captured payments: {} cents, payment count: {}",
-                order.getId(), totalPaidCents, order.getPayments().size());
+        log.debug("Order {} - Total captured: {} cents, order total: {} cents",
+                order.getId(), totalPaidCents, totalCents);
 
-        if (totalPaidCents > 0) {
-            log.info("Updating order {} payment status to PAID (total: {} cents)", order.getId(), totalPaidCents);
+        if (totalPaidCents >= totalCents) {
+            log.info("Updating order {} payment status to PAID (paid: {} >= total: {})",
+                    order.getId(), totalPaidCents, totalCents);
             order.setPaymentStatus(PaymentStatus.PAID);
+        } else if (totalPaidCents > 0) {
+            log.info("Updating order {} payment status to PARTIALLY_PAID (paid: {} / total: {})",
+                    order.getId(), totalPaidCents, totalCents);
+            order.setPaymentStatus(PaymentStatus.PARTIALLY_PAID);
         }
+    }
+
+    /**
+     * Calculates total captured payments for an order.
+     */
+    private int getTotalPaidCentsForOrder(Order order) {
+        return order.getPayments().stream()
+                .filter(p -> p.getStatus() == PaymentTransactionStatus.CAPTURED)
+                .mapToInt(OrderPayment::getAmountCents)
+                .sum();
+    }
+
+    /**
+     * Validates that the payment amount doesn't exceed remaining balance.
+     * @throws BusinessException if payment would exceed remaining balance
+     */
+    private void validatePaymentAmount(Order order, int amountCents) {
+        int totalPaid = getTotalPaidCentsForOrder(order);
+        int remaining = order.getTotalCents() - totalPaid;
+
+        if (amountCents > remaining) {
+            log.warn("Payment amount {} exceeds remaining balance {} for order {}",
+                    amountCents, remaining, order.getId());
+            throw new BusinessException(
+                    String.format("Payment amount (%d cents) exceeds remaining balance (%d cents)",
+                            amountCents, remaining));
+        }
+    }
+
+    /**
+     * Calculates remaining balance for an order.
+     */
+    private int getRemainingCentsForOrder(Order order) {
+        return order.getTotalCents() - getTotalPaidCentsForOrder(order);
     }
 
     /**

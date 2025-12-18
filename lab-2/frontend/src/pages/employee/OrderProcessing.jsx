@@ -28,6 +28,7 @@ import {
   Step,
   StepLabel,
   CircularProgress,
+  Checkbox,
 } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -38,10 +39,14 @@ import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import CreditCardIcon from "@mui/icons-material/CreditCard";
 import LocalAtmIcon from "@mui/icons-material/LocalAtm";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import PersonAddIcon from "@mui/icons-material/PersonAdd";
+import PersonRemoveIcon from "@mui/icons-material/PersonRemove";
+import CallSplitIcon from "@mui/icons-material/CallSplit";
 import { Elements } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
 import EmployeeLayout from "../../components/layout/EmployeeLayout";
 import StripePaymentForm from "../../components/forms/StripePaymentForm";
+import PaymentCollector from "../../components/payment/PaymentCollector";
 import { STRIPE_CONFIG } from "../../config/stripe";
 import { useAuth } from "../../context/AuthContext";
 import {
@@ -115,6 +120,11 @@ export default function OrderProcessing() {
   const [processing, setProcessing] = useState(false);
   const [paymentError, setPaymentError] = useState(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+
+  // Split payment state
+  const [splitMode, setSplitMode] = useState(false);
+  const [numberOfPeople, setNumberOfPeople] = useState(2);
+  const [itemAssignments, setItemAssignments] = useState({});
 
   // Fetch pricing data
   useEffect(() => {
@@ -593,6 +603,94 @@ export default function OrderProcessing() {
     setPaymentError(null);
   };
 
+  // ============ SPLIT PAYMENT HANDLERS ============
+
+  const handleToggleSplitMode = () => {
+    if (!splitMode) {
+      // Initialize all items assigned to person 0
+      const initial = {};
+      (orderData?.items || []).forEach((_, index) => {
+        initial[index] = [0];
+      });
+      setItemAssignments(initial);
+    }
+    setSplitMode(!splitMode);
+  };
+
+  const handleAddPerson = () => {
+    if (numberOfPeople < 10) setNumberOfPeople((prev) => prev + 1);
+  };
+
+  const handleRemovePerson = () => {
+    if (numberOfPeople > 2) {
+      const removedIndex = numberOfPeople - 1;
+      setNumberOfPeople((prev) => prev - 1);
+      setItemAssignments((prev) => {
+        const updated = { ...prev };
+        Object.keys(updated).forEach((key) => {
+          updated[key] = updated[key].filter((p) => p !== removedIndex);
+          if (updated[key].length === 0) updated[key] = [0];
+        });
+        return updated;
+      });
+    }
+  };
+
+  const handleToggleItemAssignment = (itemIndex, personIndex) => {
+    setItemAssignments((prev) => {
+      const current = prev[itemIndex] || [];
+      const isAssigned = current.includes(personIndex);
+      let newAssignment;
+      if (isAssigned) {
+        newAssignment = current.filter((p) => p !== personIndex);
+        if (newAssignment.length === 0) newAssignment = [personIndex];
+      } else {
+        newAssignment = [...current, personIndex];
+      }
+      return { ...prev, [itemIndex]: newAssignment };
+    });
+  };
+
+  // Calculate splits
+  const calculateSplits = () => {
+    if (!splitMode || !orderData?.items) return [];
+    const items = orderData.items;
+    const subtotalByPerson = Array(numberOfPeople).fill(0);
+
+    items.forEach((item, index) => {
+      const assignedTo = itemAssignments[index] || [0];
+      const itemTotalCents = Math.round((item.unitPrice || item.price || 0) * (item.qty || 1) * 100);
+      const splitAmount = Math.floor(itemTotalCents / assignedTo.length);
+      const remainder = itemTotalCents % assignedTo.length;
+      assignedTo.forEach((personIdx, i) => {
+        subtotalByPerson[personIdx] += splitAmount + (i === assignedTo.length - 1 ? remainder : 0);
+      });
+    });
+
+    const itemsSubtotal = subtotalByPerson.reduce((sum, val) => sum + val, 0);
+    const extras = totalTaxCents + Math.round(tipValue * 100) + totalFeeCents - Math.round(discountValue * 100);
+
+    return subtotalByPerson.map((subtotalCents, personIdx) => {
+      const proportion = itemsSubtotal > 0 ? subtotalCents / itemsSubtotal : 0;
+      const extraShare = Math.round(extras * proportion);
+      return {
+        partIndex: personIdx + 1,
+        label: `Person ${personIdx + 1}`,
+        subtotalCents,
+        extrasCents: extraShare,
+        amountCents: subtotalCents + extraShare,
+      };
+    });
+  };
+
+  const splits = calculateSplits();
+
+  const handleSplitPaymentComplete = () => {};
+  const handleAllSplitsComplete = () => {
+    setPaymentSuccess(true);
+    setTimeout(() => navigate("/employee/dashboard"), 2000);
+  };
+
   // Step navigation
   const canGoToReview = orderData.items.length > 0;
   const canGoToPayment = orderData.status === "OPEN" && orderData.paymentStatus !== "PAID";
@@ -1044,10 +1142,119 @@ export default function OrderProcessing() {
             </Box>
           </Box>
 
+          {/* SPLIT PAYMENT SECTION */}
+          {!isClosedOrder && (currentStep === STEPS.EDITING || currentStep === STEPS.REVIEW) && (
+            <Box sx={{ mt: 3 }}>
+              <Divider sx={{ my: 2 }} />
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: "bold" }}>Split Payment</Typography>
+                <Button
+                  variant={splitMode ? "contained" : "outlined"}
+                  color={splitMode ? "primary" : "inherit"}
+                  startIcon={<CallSplitIcon />}
+                  onClick={handleToggleSplitMode}
+                  size="small"
+                >
+                  {splitMode ? "Cancel Split" : "Split Bill"}
+                </Button>
+              </Box>
+
+              {splitMode && (
+                <Paper sx={{ p: 2, bgcolor: "#f5f5f5", borderRadius: 2 }}>
+                  {/* People Controls */}
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 2 }}>
+                    <Typography variant="body2">Number of people:</Typography>
+                    <IconButton size="small" onClick={handleRemovePerson} disabled={numberOfPeople <= 2}>
+                      <PersonRemoveIcon />
+                    </IconButton>
+                    <Chip label={numberOfPeople} color="primary" />
+                    <IconButton size="small" onClick={handleAddPerson} disabled={numberOfPeople >= 10}>
+                      <PersonAddIcon />
+                    </IconButton>
+                  </Box>
+
+                  {/* Item Assignment Grid */}
+                  <Paper sx={{ p: 1, bgcolor: "#fff", mb: 2 }}>
+                    <Box sx={{ display: "flex", borderBottom: "2px solid #ddd", pb: 1, mb: 1 }}>
+                      <Box sx={{ flex: 2, minWidth: 150 }}>
+                        <Typography variant="caption" sx={{ fontWeight: "bold" }}>Item</Typography>
+                      </Box>
+                      {Array(numberOfPeople).fill(0).map((_, pIdx) => (
+                        <Box key={pIdx} sx={{ flex: 1, textAlign: "center", minWidth: 60 }}>
+                          <Typography variant="caption" sx={{ fontWeight: "bold" }}>#{pIdx + 1}</Typography>
+                        </Box>
+                      ))}
+                    </Box>
+                    {(orderData?.items || []).map((item, itemIdx) => {
+                      const assignedTo = itemAssignments[itemIdx] || [0];
+                      const isShared = assignedTo.length > 1;
+                      const itemTotal = (item.unitPrice || item.price || 0) * (item.qty || 1);
+                      return (
+                        <Box key={itemIdx} sx={{ display: "flex", alignItems: "center", py: 0.5, borderBottom: "1px solid #eee" }}>
+                          <Box sx={{ flex: 2, minWidth: 150 }}>
+                            <Typography variant="body2">{item.qty}x {item.name}</Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              {itemTotal.toFixed(2)} €{isShared && ` (${(itemTotal / assignedTo.length).toFixed(2)} € each)`}
+                            </Typography>
+                          </Box>
+                          {Array(numberOfPeople).fill(0).map((_, pIdx) => (
+                            <Box key={pIdx} sx={{ flex: 1, textAlign: "center", minWidth: 60 }}>
+                              <Checkbox
+                                size="small"
+                                checked={assignedTo.includes(pIdx)}
+                                onChange={() => handleToggleItemAssignment(itemIdx, pIdx)}
+                              />
+                            </Box>
+                          ))}
+                        </Box>
+                      );
+                    })}
+                  </Paper>
+
+                  {/* Per-Person Totals */}
+                  <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>Payment Summary</Typography>
+                  <Stack spacing={1}>
+                    {splits.map((split) => (
+                      <Box key={split.partIndex} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", p: 1.5, bgcolor: "#fff", borderRadius: 1, border: "1px solid #e0e0e0" }}>
+                        <Box>
+                          <Typography sx={{ fontWeight: "bold" }}>{split.label}</Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            Items: {(split.subtotalCents / 100).toFixed(2)} €
+                            {split.extrasCents !== 0 && <> {split.extrasCents > 0 ? "+" : ""} Extras: {(split.extrasCents / 100).toFixed(2)} €</>}
+                          </Typography>
+                        </Box>
+                        <Typography variant="h6" sx={{ fontWeight: "bold", color: "primary.main" }}>
+                          {(split.amountCents / 100).toFixed(2)} €
+                        </Typography>
+                      </Box>
+                    ))}
+                  </Stack>
+                </Paper>
+              )}
+            </Box>
+          )}
+
           {/* PAYMENT SECTION - Only in Payment Step */}
           {currentStep === STEPS.PAYMENT && !isClosedOrder && (
             <Box sx={{ mt: 4 }}>
               <Divider sx={{ my: 3 }} />
+
+              {/* Split Payment Mode */}
+              {splitMode && splits.length > 0 ? (
+                <Box>
+                  <Typography variant="h6" sx={{ mb: 2, color: "text.secondary" }}>
+                    Split Payment ({splits.length} payments)
+                  </Typography>
+                  <PaymentCollector
+                    order={{ ...rawOrder, totalCents }}
+                    splits={splits}
+                    onPaymentComplete={handleSplitPaymentComplete}
+                    onAllComplete={handleAllSplitsComplete}
+                    onError={setPaymentError}
+                  />
+                </Box>
+              ) : (
+              <>
               <Typography variant="h6" sx={{ mb: 2, color: "text.secondary" }}>Payment Method</Typography>
 
               {/* Zero-total order - fully covered by discounts */}
@@ -1107,6 +1314,8 @@ export default function OrderProcessing() {
                     </Box>
                   )}
                 </>
+              )}
+              </>
               )}
             </Box>
           )}
