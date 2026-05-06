@@ -1,12 +1,62 @@
-# Team: Central Sales System
+# Point of Sales System
 
-# /lab-1
-Labaratory 1 documents.
-`LINKS.md` > Links to Google drive with technical document and to the api, wireframes.
-`API.yaml`  > API file 
-`Central_sales_system.pdf` > Lab-1 technical document (ours)
+**Team members:** Kipras Kazarinas, Lukas Jasiulionis, Matas Sipavičius, Nikita Savickis, Tomas Kazonas
 
-# /lab-2
+This project was part of the Software Design course at Vilnius University in 2025 Autumn semester.
+
+[Old readme](README.old.md)
+
+[Source code is located in /lab-2](/lab-2/)
+
+## Project Description
+
+Simulating a Software-as-a-Service (SaaS) startup platform designed for small and medium businesses in the **catering** (restaurants, bars, cafés) and **beauty** (barbers, hairdressers, spas) sectors. Businesses subscribe to a plan and get access to a tailored management portal for their employees and administrators.
+
+The system is operated entirely by business employees — customers only provide payment and contact information for bookings.
+
+## Demos
+- [Demo of PoS catering business employee (Youtube)](https://youtu.be/T-BLIP4QIgA)<br>
+- [Demo of PoS beauty business employee (Youtube)](https://youtu.be/uaVZvT8Nepg)<br>
+- [Demo of PoS business admin (Youtube)](https://youtu.be/jtyYG1pn98A)
+
+## Features
+
+### Order Management
+- Create, modify, and cancel orders
+- Split bill across multiple payments
+- Accept cash, card (Stripe), and gift card payments
+- Apply discounts and tips to orders
+- Immutable closed orders — tax and discount changes never affect historical records
+- Receipt with costs, taxes, discounts, and service charges
+- Refund support for closed orders
+
+### Reservation Management
+- Book appointments with time, employee, service, and customer details
+- Modify or cancel reservations on customer request
+- SMS notifications on booking confirmation (Twilio)
+
+### Business Management
+- Manage employees
+- Manage products/services with variations
+- Tax management with time-bounded effective dates
+- Service charge and discount management (per-item or per-order, time-limited)
+- Dynamic inventory tracking — stock reduced automatically on purchase
+- Multi-business support — each business managed independently
+
+### User Roles
+- **Super Admin** — full system access, can manage any business
+- **Manager/Owner** — manages their own business, employees, and settings
+- **Employee** — handles orders and reservations within their assigned business
+
+## Technologies
+
+- **Java Spring Boot** — REST API backend
+- **React + MUI** — frontend (Worker and Manager portals)
+- **Stripe** — card payment processing
+- **Twilio** — SMS notifications for reservations
+
+# How to run
+
 Running the project 
 \*Note, you need the correct .env variables to run the project sorry :(
 
@@ -31,29 +81,6 @@ docker compose down -v
 ```
 
 ## Folders
-`frontend` > The frontend code part of lab-2 (React+MUI)
-`backend` > The backend endpoints for the system
+`frontend` > The frontend code part of lab-2 (React+MUI)<br>
+`backend` > The backend endpoints for the system<br>
 `impl-docs` > Short for "Implementation documents", contains the original documents we inherited from team *ChillBill* (API yaml file + technical document) for lab-2.
-
-# Team Agreement
-**Designated leader:** Lukas Jasiulionis (lukas.jasiulionis@mif.stud.vu.lt)
-  *Election process:* Vote casting in Discord chat.
-  *Team lead responsabilities & authorities:* 
-    - Responsible, for - handing out tasks to team members and encouraging them, communication between client (teacher) and team members, meeting organization and scheduling.
-    - Authorities, on - initiating votes for punishement, calling meetings, setting deadlines.
-
-**Team's desired grade:** 7.00
-
-**Implementation part programming language / framework:** Java + Spring Boot
-
-**Decision making approach and key team rules:** Be helpful, get the bare-minimum done, but do more when possible. Get tasks done before the deadline. Communicate what you are working on and are having trouble with.
-
-**Work distribution principles:** Leader hands out tasks to team members, based off their preferences and areas of expertise.
-
-**Capacity restraints:** Varied schedules make consistent attendance of meetings unlikely for members. Because of that, internal team calls should be avoided and text based communication is prefered.
-
-**Team meeting times:** Tuesdays, 18.00 (UTC+3). In-person meetings Thursday, 16.00 (UTC+3) (Didlaukis MIF Faculty. Room 319).
-
-**Progress tracking:** Weekly updates from team leader.
-
-**Punishement for agreement violators:** Buy beer for the rest of the team (1 can per person).
